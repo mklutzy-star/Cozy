@@ -1,11 +1,21 @@
 {
 	"item.cozywitch.spellbook": "Cozy Witch's Spellbook",
+	"screen.cozywitch.spell_list": "✦ The Cozy Witch's Spellbook ✦",
+	"screen.cozywitch.spell_list.hint": "Tap a spell to open the book to it",
 	"spell.cozywitch.rain_circle": "Rain Circle",
+	"spell.cozywitch.rain_circle.desc": "A rune circle calls a little rain cloud where you look. Puts out fires, waters crops, and ends with a rainbow.",
 	"spell.cozywitch.fire_wall": "Fire Wall",
+	"spell.cozywitch.fire_wall.desc": "A line of fire races out in front of you and rises into a wall of flame for 8 seconds.",
 	"spell.cozywitch.bloom": "Bloom",
+	"spell.cozywitch.bloom.desc": "A green wave ripples out and the garden grows. Heals you a little.",
 	"spell.cozywitch.gust": "Gust",
+	"spell.cozywitch.gust.desc": "A ring of wind bursts out and pushes creatures away.",
 	"spell.cozywitch.featherstep": "Featherstep",
+	"spell.cozywitch.featherstep.desc": "Hop forward on the wind and drift down softly.",
 	"spell.cozywitch.familiar": "Call Familiar",
+	"spell.cozywitch.familiar.desc": "A summoning circle spins up and a tamed cat pops out.",
+	"spell.cozywitch.grasping_hand": "Grasping Hand",
+	"spell.cozywitch.grasping_hand.desc": "A giant spectral hand grabs the mob or block you look at and follows your aim. Cast again to toss it. Sneak to pull it closer.",
 	"spell.cozywitch.selected": "Spell: %s",
 	"spell.cozywitch.resting": "The spellbook is resting..."
 }

@@ -9,8 +9,10 @@
 	"icon": "assets/cozywitch/icon.png",
 	"environment": "*",
 	"entrypoints": {
-		"main": ["dev.cozywitch.CozyWitch"]
+		"main": ["dev.cozywitch.CozyWitch"],
+		"client": ["dev.cozywitch.client.CozyWitchClient"]
 	},
+	"accessWidener": "cozywitch.classtweaker",
 	"depends": {
 		"fabricloader": ">=0.20.1",
 		"minecraft": "~26.2",

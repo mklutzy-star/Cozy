@@ -6,6 +6,19 @@ base {
 	archivesName = "cozy-witch-magic"
 }
 
+loom {
+	splitEnvironmentSourceSets()
+
+	mods {
+		"cozywitch" {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+
+	accessWidenerPath = file("src/main/resources/cozywitch.classtweaker")
+}
+
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
