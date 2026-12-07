@@ -118,7 +118,7 @@ public final class GraspingHand implements SpellEffects.Lingering {
 	}
 
 	public static boolean isHandPart(Entity entity) {
-		return entity.getTags().contains(TAG);
+		return entity.entityTags().contains(TAG);
 	}
 
 	// ------------------------------------------------------------------
@@ -128,7 +128,7 @@ public final class GraspingHand implements SpellEffects.Lingering {
 	private void build() {
 		BlockState skin = Blocks.AMETHYST_BLOCK.defaultBlockState();
 		for (int i = 0; i < 6; i++) { // palm, four fingers, thumb
-			parts.add(spawnPart(i == 0 ? Blocks.PURPLE_STAINED_GLASS.defaultBlockState() : skin));
+			parts.add(spawnPart(i == 0 ? Blocks.STAINED_GLASS.purple().defaultBlockState() : skin));
 		}
 		pose(curl, 0.05F, 0);
 	}
