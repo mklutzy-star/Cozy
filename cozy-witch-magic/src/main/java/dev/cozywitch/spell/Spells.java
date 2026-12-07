@@ -15,12 +15,13 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.BonemealableBlock;
 import net.minecraft.world.level.block.CropBlock;
-import net.minecraft.world.level.block.FarmBlock;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.GrassBlock;
 import net.minecraft.world.level.block.SaplingBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -104,8 +105,8 @@ final class Spells {
 						BlockState state = level.getBlockState(pos);
 						if (state.getBlock() instanceof BaseFireBlock) {
 							level.removeBlock(pos, false);
-						} else if (state.getBlock() instanceof FarmBlock) {
-							level.setBlock(pos, state.setValue(FarmBlock.MOISTURE, 7), 2);
+						} else if (state.is(Blocks.FARMLAND)) {
+							level.setBlock(pos, state.setValue(BlockStateProperties.MOISTURE, 7), 2);
 						} else if (state.getBlock() instanceof CropBlock crop
 								&& crop.isValidBonemealTarget(level, pos, state)
 								&& random.nextFloat() < 0.12F) {
@@ -122,7 +123,7 @@ final class Spells {
 				if (entity.isOnFire()) {
 					entity.clearFire();
 				}
-				if (entity.getType() == EntityType.ENDERMAN || entity.getType() == EntityType.BLAZE) {
+				if (entity.getType() == EntityTypes.ENDERMAN || entity.getType() == EntityTypes.BLAZE) {
 					entity.hurtServer(level, level.damageSources().drown(), 1.0F);
 				}
 			}
@@ -278,7 +279,7 @@ final class Spells {
 	// ------------------------------------------------------------------
 
 	static boolean familiar(ServerLevel level, ServerPlayer player) {
-		var cat = EntityType.CAT.create(level, EntitySpawnReason.MOB_SUMMONED);
+		var cat = EntityTypes.CAT.create(level, EntitySpawnReason.MOB_SUMMONED);
 		if (cat == null) {
 			return false;
 		}
@@ -287,7 +288,7 @@ final class Spells {
 		cat.tame(player);
 		level.addFreshEntity(cat);
 		level.sendParticles(ParticleTypes.WITCH, cat.getX(), cat.getY() + 0.5, cat.getZ(), 30, 0.4, 0.4, 0.4, 0.05);
-		level.playSound(null, cat.blockPosition(), SoundEvents.CAT_AMBIENT, SoundSource.NEUTRAL, 1.0F, 1.0F);
+		level.playSound(null, cat.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.NEUTRAL, 1.0F, 1.5F);
 		return true;
 	}
 
