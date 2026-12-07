@@ -1,0 +1,20 @@
+{
+	"schemaVersion": 1,
+	"id": "cozywitch",
+	"version": "${version}",
+	"name": "Cozy Witch Magic",
+	"description": "A cozy witch's spellbook with simple, playful spells: rain circles, fire walls, blooming gardens and more.",
+	"authors": ["Jullien"],
+	"license": "MIT",
+	"icon": "assets/cozywitch/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": ["dev.cozywitch.CozyWitch"]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.2",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

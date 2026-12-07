@@ -1,0 +1,11 @@
+{
+	"item.cozywitch.spellbook": "Cozy Witch's Spellbook",
+	"spell.cozywitch.rain_circle": "Rain Circle",
+	"spell.cozywitch.fire_wall": "Fire Wall",
+	"spell.cozywitch.bloom": "Bloom",
+	"spell.cozywitch.gust": "Gust",
+	"spell.cozywitch.featherstep": "Featherstep",
+	"spell.cozywitch.familiar": "Call Familiar",
+	"spell.cozywitch.selected": "Spell: %s",
+	"spell.cozywitch.resting": "The spellbook is resting..."
+}
