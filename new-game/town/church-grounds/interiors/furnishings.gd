@@ -181,14 +181,15 @@ static func lamp_at(aim: Aim, reach: float) -> Dictionary:
 	return best
 
 
-## Every flame that a fire here would light, by where its wick is. A fire is as big as
-## its reach, so that something as large as a ball doesn't have to hit the wick.
-static func wicks(at: Vector3, reach: float) -> Array[Vector3]:
+## Every flame that a fire here would light, by where its wick is, or every one that is
+## `lit`. A fire is as big as its reach, so that something as large as a ball doesn't have
+## to hit the wick.
+static func wicks(at: Vector3, reach: float, lit := false) -> Array[Vector3]:
 	var found: Array[Vector3] = []
 	for body in all:
 		if body._around.has_point(at):
 			for piece in body._lights:
-				if not piece.lit and piece.feels(at, reach):
+				if piece.lit == lit and piece.feels(at, reach):
 					found.append(piece.wick())
 	return found
 

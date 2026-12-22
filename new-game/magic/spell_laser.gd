@@ -14,6 +14,10 @@ const THICK := 0.25
 const STEP := 0.07
 ## Seconds of it that go into a wall of another spell before the two mix.
 const MIXES := 0.7
+## Radians a second that it swings with Homing, and how many things it looks at to find one
+## that nothing hides.
+const SWINGS := 1.6
+const LOOKS_AT := 6
 const STOPS := Matter.GROUND | Matter.SMALL | Matter.BIG | Matter.BARRIER | Matter.SHELL
 
 var ball: SpellBall
@@ -33,6 +37,10 @@ var _is_gone := false
 var _far := 0.0
 var _since_touch := 0.0
 var _since_blown := 1.0
+## With Homing: what it is after, and which way that has brought it.
+var _wants: Scent
+var _swung := Vector3.ZERO
+var _since_sniff := INF
 ## How long it has been on one ball of another spell's wall, and which.
 var _soaked := 0.0
 var _into: SpellBall
@@ -70,6 +78,8 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	if not Matter.current.paused and not _is_gone and ball.is_inside_tree():
+		if ball.group.orders.homing:
+			_hunt(delta)
 		_reach_out(delta)
 		if ball.ball.can("blow") and not _is_bar:
 			_blow(delta)
@@ -81,6 +91,38 @@ func _physics_process(delta: float) -> void:
 
 ## Which way it points now.
 func way() -> Vector3:
+	return _swung if _swung else _rests()
+
+
+## Homing swings it to the nearest thing that its elements want and that it can reach.
+func _hunt(delta: float) -> void:
+	_since_sniff += delta
+	if _since_sniff > SpellNose.SNIFFS:
+		_since_sniff = 0.0
+		var hidden: Array[Scent] = []
+		for n in LOOKS_AT:
+			_wants = Scent.nearest(ball.ball, ball.global_position, LONG, hidden, ball.cast.player)
+			if _wants == null or _is_in_sight(_wants):
+				break
+			hidden.append(_wants)
+			_wants = null
+	var now := _swung if _swung else _rests()
+	var to := ball.global_position.direction_to(_wants.at()) if _wants and _wants.is_fresh() else _rests()
+	var off := now.angle_to(to)
+	var axis := now.cross(to)
+	_swung = now.rotated(axis.normalized() if axis.length() > 0.001 else Vector3.UP, minf(off, SWINGS * delta)) if off > 0.001 else to
+
+
+func _is_in_sight(scent: Scent) -> bool:
+	var past: Array[RID] = []
+	if is_instance_valid(ball.wall):
+		past.append(ball.wall.get_rid())
+	var there := scent.at()
+	return Matter.current.ray(ball.global_position, there + there.direction_to(ball.global_position) * 0.15, Matter.GROUND | Matter.BARRIER, past).is_empty()
+
+
+## Which way it points when nothing swings it.
+func _rests() -> Vector3:
 	var ahead := ball.group.beams[_which]
 	if ball.group.how == "hand":
 		var aim := Aim.from(ball.cast.player)

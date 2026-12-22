@@ -15,6 +15,8 @@ const COLOR := Color("fbf6e6")
 var speed := 8.0
 ## Where it runs to. Zero for all round.
 var way := Vector3.ZERO
+## How far it goes. 0 for as far as its speed takes it.
+var far := 0.0
 
 var _reach := 3.0
 var _age := 0.0
@@ -23,7 +25,7 @@ var _age := 0.0
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var matter := Matter.current
-	_reach = 1.5 + speed * (0.42 if way else 0.25)
+	_reach = far if far > 0.0 else 1.5 + speed * (0.42 if way else 0.25)
 	if way:
 		var wall := matter.ray(global_position + Vector3.UP * 0.2, global_position + Vector3.UP * 0.2 + way * _reach, Matter.GROUND | Matter.BARRIER)
 		if wall:
@@ -83,11 +85,11 @@ func _show_round() -> void:
 		hoop.material_override = SpellLook.shared("gust round", _torn_air)
 		hoop.rotation.y = n * 2.1
 		add_child(hoop)
-		var far: float = _reach * [1.0, 0.74, 0.5][n]
+		var rim: float = _reach * [1.0, 0.74, 0.5][n]
 		var high: float = [0.5, 0.75, 1.0][n]
 		var run := hoop.create_tween()
 		run.tween_method(func(t: float) -> void:
-			var out := lerpf(0.15, far, 1.0 - (1.0 - t) * (1.0 - t))
+			var out := lerpf(0.15, rim, 1.0 - (1.0 - t) * (1.0 - t))
 			hoop.scale = Vector3(out, high * minf(minf(t * 5.0, (1.0 - t) * 2.5), 1.0) + 0.01, out), 0.0, 1.0, LASTS - 0.05)
 
 

@@ -84,6 +84,11 @@ static func pick(aim: Aim) -> Dictionary:
 	return best
 
 
+## True if any of them could be this near.
+func reaches(from: Vector3, far: float) -> bool:
+	return _around.grow(far).has_point(from)
+
+
 func _init() -> void:
 	collision_layer = Matter.GROUND
 	collision_mask = 0

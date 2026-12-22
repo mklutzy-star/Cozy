@@ -12,7 +12,7 @@ const STEEP := 0.38
 const COOLS := 10.0
 const BURNS := 6.0
 
-static var _all: Array[Mound] = []
+static var all: Array[Mound] = []
 
 ## Matches the ground or floor it comes out of.
 var skin: Material
@@ -80,9 +80,9 @@ func _ready() -> void:
 	var shape := CollisionShape3D.new()
 	shape.shape = hull
 	add_child(shape)
-	_all.append(self)
-	if _all.size() > MOST:
-		_all[0].sink()
+	all.append(self)
+	if all.size() > MOST:
+		all[0].sink()
 	var foot := position.y
 	top = foot + tall
 	position.y = foot - tall - 0.1
@@ -135,13 +135,13 @@ func _patch(point: Vector3) -> Vector2:
 
 
 func _exit_tree() -> void:
-	_all.erase(self)
+	all.erase(self)
 
 
 func sink() -> void:
-	if not _all.has(self):
+	if not all.has(self):
 		return
-	_all.erase(self)
+	all.erase(self)
 	if is_instance_valid(spell):
 		spell.part(self)
 	# What grew on it has nothing to stand on any more.

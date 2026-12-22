@@ -85,6 +85,8 @@ class Group:
 	var turns: Array[float] = []
 	## The way each of its beams points, in the world. In the hand they follow the aim.
 	var beams: Array[Vector3] = []
+	## With Homing, what the ball in the middle goes for first. The others find their own.
+	var scent: Scent
 	## True for what happens outside the ring of the page, once the first ones have landed.
 	var landed := false
 	var balls: Array[SpellBall] = []
@@ -113,7 +115,12 @@ func look(aim: Aim) -> Dictionary:
 	var turn := Basis(Vector3.UP, atan2(-aim.way.x, -aim.way.z))
 	var hand := aim.feet + Vector3.UP * HAND
 	var found := {things = [] as Array[Thing], at = aim.point, groups = [] as Array[Group], label = ""}
-	if orders.goes():
+	var scent: Scent = null
+	if orders.homing and not orders.stays and (orders.goes() or orders.orbits.is_empty() and orders.lasers.is_empty()):
+		scent = Scent.aimed(aim, plan.ball, player)
+	if scent:
+		_send_after(scent, orders, found, hand, turn, aim.feet)
+	elif orders.goes():
 		var far := 25.0 if orders.bolts or orders.zaps else 14.0
 		var struck := aim.pick(far, func(thing: Thing) -> bool: return not thing.id in SpellBook.TOO_SMALL)
 		if struck:
@@ -153,10 +160,27 @@ func look(aim: Aim) -> Dictionary:
 		var group := _let_go(orders, plan.first.size, aim.feet, turn)
 		found.groups.append(group)
 		found.at = group.middle()
-		found.label = "Drop it here" if group.how == "drop" else "Let it float here"
+		found.label = "Let it look for %s" % plan.sought() if orders.homing else "Drop it here" if group.how == "drop" else "Let it float here"
 	for group: Group in found.groups:
 		_point_beams(group, hand, found.at if orders.goes() else aim.point)
 	return found
+
+
+## With Homing: to what is aimed at, or else to the nearest thing that it wants.
+func _send_after(scent: Scent, orders: PagePlan.Orders, found: Dictionary, hand: Vector3, turn: Basis, feet: Vector3) -> void:
+	if scent.thing:
+		found.things.append(scent.thing)
+	if orders.goes():
+		found.at = scent.at()
+		found.groups = _sent(orders, orders.size, hand, turn, found.at, FROM)
+		if orders.orbits:
+			_swing_first(found.groups, orders, orders.size, player, Vector3.ZERO, turn)
+	else:
+		found.groups.append(_let_go(orders, orders.size, feet, turn))
+		found.at = found.groups[0].middle()
+	for group: Group in found.groups:
+		group.scent = scent
+	found.label = "Send %s after %s" % ["it" if found.groups.size() == 1 and found.groups[0].spots.size() == 1 else "them", scent.words()]
 
 
 ## Whatever has to go: one group for each way it goes, and one for each arrow. `off` is
@@ -242,7 +266,7 @@ func _let_go(orders: PagePlan.Orders, size: int, feet: Vector3, turn: Basis) -> 
 	var hand := feet + Vector3.UP * HAND
 	var middle := feet + Vector3.UP * maxf(HAND, radius + 0.15) + turn * Vector3.FORWARD * maxf(AHEAD, radius + 0.55)
 	var group := _group(set_out, orders, middle, turn)
-	group.how = "float" if plan.ball.falls() < FLOATS else "drop"
+	group.how = "float" if plan.ball.falls() < FLOATS or orders.homing else "drop"
 	for n in group.spots.size():
 		group.spots[n] = _clear(hand, group.spots[n], radius)
 	return group
@@ -534,6 +558,21 @@ func land(ball: SpellBall, hit: Dictionary) -> void:
 		_go_on(ball, hit)
 
 
+## With more than one Homing it gives everything to this one, and goes on to the next.
+func pass_on(ball: SpellBall, hit: Dictionary) -> void:
+	world.add_child(SpellLook.burst(ball.ball, ball.radius * 0.7, hit.position, hit.normal))
+	Touch.of(ball, hit).go()
+
+
+## What balls of this casting are after already.
+func claimed() -> Array[Scent]:
+	var after_those: Array[Scent] = []
+	for ball in SpellBall.all:
+		if ball.cast == self and ball.nose and ball.nose.wants:
+			after_those.append(ball.nose.wants)
+	return after_those
+
+
 ## It breaks, and gives what is in it.
 func burst(ball: SpellBall, hit: Dictionary) -> void:
 	world.add_child(SpellLook.burst(ball.ball, ball.radius, hit.position, hit.normal))
@@ -571,6 +610,11 @@ func _go_on(ball: SpellBall, hit: Dictionary) -> void:
 			_swing_first(made, orders, size, hit.collider as Thing, hit.position, turn)
 	elif orders.orbits:
 		made = _circling(orders, size, hit.collider as Thing, hit.position, turn)
+	elif orders.homing and not orders.stays:
+		# From here it follows its nose.
+		var group := _group(plan.places(orders, size), orders, here + hit.normal * 0.3, turn)
+		group.how = "float"
+		made.append(group)
 	else:
 		made.append(_stood(orders, plan.places(orders, size), hit.position, hit.normal, turn))
 	var most := maxi(floori(float(PagePlan.MOST_BALLS) / maxi(ball.group.balls.size() * PagePlan.groups(plan.first) * made.size(), 1)), 1)
@@ -580,14 +624,62 @@ func _go_on(ball: SpellBall, hit: Dictionary) -> void:
 		_thin_out(group, most)
 		_point_beams(group, here, here)
 		if group.how == "stand" and _breaks(orders):
-			for spot in group.spots:
+			for n in group.spots.size():
+				var spot := group.spots[n]
 				world.add_child(SpellLook.burst(ball.ball, group.radius, spot, hit.normal))
-				var touch := Touch.of(ball, {position = spot - hit.normal * (group.cell.y * 0.5 if group.on_ground else group.radius * 0.9), normal = hit.normal, collider = hit.collider})
+				var there := hit.duplicate()
+				there.position = spot - hit.normal * (group.cell.y * 0.5 if group.on_ground else group.radius * 0.9)
+				var touch := Touch.of(ball, there)
 				touch.power = plan.power(true)
+				if orders.area and n == floori(group.spots.size() / 2.0):
+					touch.first = true
+					touch.wide = _edge(group) + PagePlan.reach(orders)
 				touch.go()
+				if touch.wide > 0.0:
+					_run_out(touch, touch.wide)
 		else:
 			make(group, here)
 	ball.end()
+
+
+## The ring of Area, from the ground under a ball, or under the middle of its circle.
+func ring(ball: SpellBall) -> void:
+	var ground := _under(ball.centre() if ball.group.how == "circle" and not ball.is_moving() else ball.global_position)
+	if ground.is_empty():
+		return
+	var touch := Touch.of(ball, ground)
+	var reach := _edge(ball.group) + PagePlan.reach(ball.group.orders)
+	touch.first = ball.rang_at.distance_to(ground.position) > reach * 0.7
+	if touch.first:
+		ball.rang_at = ground.position
+	touch.spread(reach)
+	_run_out(touch, reach)
+
+
+func _run_out(touch: Touch, reach: float) -> void:
+	var ground := _under(touch.at + touch.normal * 0.15)
+	if ground:
+		var wave := SpellWave.new(touch, reach)
+		wave.position = ground.position
+		world.add_child(wave)
+
+
+## From the middle of a group to its edge.
+static func _edge(group: Group) -> float:
+	var middle := group.middle()
+	var far := 0.0
+	for spot in group.spots:
+		far = maxf(far, Vector2(spot.x - middle.x, spot.z - middle.z).length())
+	return far + group.radius
+
+
+## The ground or the water under a place, or nothing if that is far down.
+static func _under(at: Vector3) -> Dictionary:
+	var ground := Matter.current.ray(at + Vector3.UP * 0.1, at + Vector3.DOWN * 5.0, SOLID)
+	var level := Matter.current.water_top(at)
+	if level > at.y - 5.0 and (ground.is_empty() or level > ground.position.y):
+		return {position = Vector3(at.x, level, at.z), normal = Vector3.UP, collider = null, open_water = true}
+	return ground
 
 
 ## True when nothing outside the ring gives it a reason to stay where it landed.
@@ -624,7 +716,7 @@ func go_on_from(group: Group) -> void:
 	if those.is_empty():
 		return
 	var orders := plan.later
-	if orders.goes() or orders.orbits:
+	if orders.goes() or orders.orbits or orders.homing and not orders.stays:
 		for ball in those:
 			_go_on(ball, {position = ball.global_position, normal = Vector3.ZERO, collider = null})
 	elif orders.balls() == 1 and (orders.size == 0 or those.size() == 1 or group.how == "circle"):
@@ -662,8 +754,9 @@ func _change(group: Group, those: Array[SpellBall]) -> void:
 		clock.lasts = plan.ball.lives(orders.stays or group.orders.stays, orders.linger + group.orders.linger)
 	if orders.pull:
 		those[0].add_child(SpellPull.new(those[0], orders.pull))
-	if orders.lasers:
+	if orders.lasers or orders.area or orders.homing:
 		group.orders = _both(group.orders, orders)
+	if orders.lasers:
 		_point_beams(group, those[0].global_position, those[0].global_position)
 		for way in group.beams.size():
 			those[0].add_child(SpellLaser.new(those[0], way))

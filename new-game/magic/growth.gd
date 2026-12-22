@@ -36,6 +36,8 @@ const FROST_STAYS := 24.0
 const STAYS := 60.0
 ## These many plants are for a patch that reaches this far.
 const FULL := 1.7
+## And no patch reaches further than this.
+const WIDEST := 3.4
 const NIGHT_LIGHT := Color("a9b8ff")
 
 static var _all: Array[Growth] = []

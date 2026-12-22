@@ -35,6 +35,8 @@ var gentle := false
 var first := false
 ## The share of its water that comes out now.
 var share := 1.0
+## With Area, how far its ring runs. Frost, plants and warmth reach as far as that.
+var wide := 0.0
 ## Only a little of it, on the way. A zap leaves some all along.
 var is_trail := false
 ## An arrow does everything to what it is in, and nothing to what is round it.
@@ -63,14 +65,31 @@ static func of(piece: SpellBall, hit: Dictionary) -> Touch:
 
 
 ## The same touch somewhere else, for what comes later.
-func _copy_at(ground: Dictionary) -> Touch:
-	var copy := Touch.new()
-	for part: String in ["cast", "ball", "way", "radius", "size", "power", "gentle", "first", "share", "is_arrow"]:
-		copy.set(part, get(part))
+func at_ground(ground: Dictionary) -> Touch:
+	var copy := _copy()
 	copy.at = ground.position
 	copy.normal = ground.normal
 	copy.body = ground.collider
 	copy.stuff = Matter.current.stuff_of(ground.collider, ground.position)
+	return copy
+
+
+## The same touch for one loose thing that it passes, and nothing round that.
+func at_thing(thing: Thing, going: Vector3) -> Touch:
+	var copy := _copy()
+	copy.at = thing.middle()
+	copy.body = thing
+	copy.only = thing
+	copy.stuff = thing.facts.stuff
+	copy.way = going
+	copy.is_trail = true
+	return copy
+
+
+func _copy() -> Touch:
+	var copy := Touch.new()
+	for part: String in ["cast", "ball", "way", "radius", "size", "power", "gentle", "first", "share", "is_arrow"]:
+		copy.set(part, get(part))
 	return copy
 
 
@@ -80,9 +99,18 @@ func go() -> void:
 			call("_" + id)
 
 
+## Only what lies or grows on the ground, as far as a ring of Area runs.
+func spread(reach: float) -> void:
+	wide = reach
+	gentle = true
+	for id: String in ["chill", "grow", "warm"]:
+		if ball.can(id):
+			call("_" + id)
+
+
 # --- What it can find out ------------------------------------------------------------------
 
-func _much(id: String) -> float:
+func much(id: String) -> float:
 	return ball.strength(id, size, power)
 
 
@@ -128,17 +156,17 @@ func _on_top(what: Callable) -> void:
 	wait.tween_callback(func() -> void:
 		var top := Matter.current.ray(at + Vector3.UP * 2.2, at + Vector3.DOWN * 4.0, Matter.GROUND)
 		if top:
-			what.call(_copy_at(top)))
+			what.call(at_ground(top)))
 
 
 # --- Wind ---------------------------------------------------------------------------------
 
 ## What stays blows all the time. SpellBall and SpellLaser see to that.
 func _blow() -> void:
-	if gentle or is_trail:
+	if gentle or is_trail or wide > 0.0:
 		return
 	var gust := Gust.new()
-	gust.speed = _much("blow")
+	gust.speed = much("blow")
 	# Thrown at the ground it runs on over it. Against a wall it goes outwards.
 	var on := way.slide(normal)
 	if way.length() > 3.0 and on.length() > way.length() * 0.6:
@@ -155,9 +183,11 @@ func _blow() -> void:
 
 func _soak() -> void:
 	var matter := Matter.current
-	var litres := _much("soak") * share
-	if only == null:
-		matter.douse_near(at, radius + (0.15 if gentle else 0.5 * sqrt(_much("soak") / Ball.LITRES)))
+	var litres := much("soak") * share
+	if only:
+		matter.douse(only)
+	else:
+		matter.douse_near(at, radius + (0.15 if gentle else 0.5 * sqrt(much("soak") / Ball.LITRES)))
 	if litres <= 0.0:
 		return
 	var left := matter.catch_water(body, litres) if body is Thing else litres
@@ -184,7 +214,8 @@ func _soak() -> void:
 ## On open water it makes ice to walk on. Anywhere else it makes frost.
 func _chill() -> void:
 	var matter := Matter.current
-	var reach := minf(_much("chill"), 5.0) + radius * 0.5
+	var own := minf(much("chill"), 5.0) + radius * 0.5
+	var reach := maxf(own, minf(wide, 5.0))
 	if only:
 		only.chill()
 		return
@@ -195,13 +226,13 @@ func _chill() -> void:
 		if gentle and not first:
 			return
 		if Ice.current and is_instance_valid(Ice.current.spell):
-			Ice.current.spread(at, reach * 2.0)
+			Ice.current.spread(at, maxf(own * 2.0, wide))
 			return
 		var ice := Ice.new()
 		ice.player = cast.player
 		ice.spell = cast.after(Ice.STAYS * power)
 		cast.world.add_child(ice)
-		ice.spread(at, reach * 2.0)
+		ice.spread(at, maxf(own * 2.0, wide))
 		cast.say("The water sets hard", "Ice keeps forming under your feet for as long as it lasts. It's slippery.")
 		return
 	matter.freeze_near(at, radius + 0.3 if gentle else reach)
@@ -225,7 +256,7 @@ func _steam() -> void:
 		if first or is_trail or randf() < 0.25:
 			Matter.current.puff(at + Vector3.UP * radius, Color("eef3f6"), radius)
 		return
-	var cloud := Cloud.new("steam", _much("steam"))
+	var cloud := Cloud.new("steam", maxf(much("steam"), wide))
 	cloud.position = at + normal * 0.25
 	cast.world.add_child(cloud)
 
@@ -233,7 +264,7 @@ func _steam() -> void:
 func _rain() -> void:
 	if gentle and not first or is_trail:
 		return
-	var cloud := Cloud.new("rain", _much("rain") / Ball.LITRES)
+	var cloud := Cloud.new("rain", much("rain") / Ball.LITRES)
 	var low := at + normal * 0.2
 	var roof := Matter.current.ray(low, low + Vector3.UP * (Cloud.HIGH + 0.5), Matter.GROUND)
 	cloud.position = low + Vector3.UP * (maxf(roof.position.y - low.y - 0.5, 0.3) if roof else Cloud.HIGH)
@@ -248,7 +279,7 @@ func _spring() -> void:
 	var ground := _below(4.0)
 	if ground.is_empty():
 		return
-	var spring := Cloud.new("spring", _much("spring") / Ball.LITRES)
+	var spring := Cloud.new("spring", much("spring") / Ball.LITRES)
 	spring.position = ground.position
 	spring.lasts = _goes_on()
 	cast.world.add_child(spring)
@@ -265,27 +296,27 @@ func _grow() -> void:
 	if gentle and not first or is_trail:
 		return
 	var thing := (only if only else body) as Thing
-	var reach := sqrt(_much("grow")) * (0.75 if gentle else 1.15)
+	var reach := maxf(sqrt(much("grow")) * (0.75 if gentle else 1.15), wide)
 	var pots := _things(radius + 0.5).filter(func(pot: Thing) -> bool: return pot.facts.has("soil") and not pot.bloomed)
 	if pots:
 		for pot: Thing in pots:
-			_wake(pot)
+			wake(pot)
 	elif thing:
-		_plant(reach, thing)
+		plant(reach, thing)
 	elif ball.can("rise_from_ash"):
 		# It burns away first. Once the fire is out, it grows back thicker.
 		var wait := cast.world.create_tween()
 		wait.tween_interval(maxf((Blaze.BURNS_FOR.get(stuff, 1.6) as float) + 0.6, HEAPS if _makes_heap() else 0.0))
 		wait.tween_callback(func() -> void: _come_up(at, reach * 1.2, true))
 	elif _is_on_ground() or stuff == "water":
-		_on_top(func(there: Touch) -> void: there._plant(reach))
+		_on_top(func(there: Touch) -> void: there.plant(reach))
 	elif gentle:
 		# What goes round somebody leaves a trail.
 		_come_up(at, reach)
 
 
 ## A plant in a pot flowers, unless it is dry.
-func _wake(pot: Thing) -> void:
+func wake(pot: Thing) -> void:
 	if ball.can("lush"):
 		pot.soak()
 	if pot.wet_for <= 0.0 and gentle:
@@ -308,7 +339,7 @@ func _wake(pot: Thing) -> void:
 
 
 ## Something grows here. What comes up depends on what is there.
-func _plant(reach: float, on: Thing = null, ash := false) -> void:
+func plant(reach: float, on: Thing = null, ash := false) -> void:
 	var stays := INF if ball.can("root") else Growth.STAYS * power
 	var old := Growth.at_spot(at, on)
 	if old:
@@ -333,7 +364,7 @@ func _plant(reach: float, on: Thing = null, ash := false) -> void:
 	else:
 		growth.stuff = stuff
 		growth.open_water = stuff == "water" and body == null
-		growth.reach = clampf(reach, 0.45, 3.4)
+		growth.reach = clampf(reach, 0.45, Growth.WIDEST)
 		growth.lush = growth.lush or Matter.current.water.depth_at(at) > 0.001
 		growth.ash = ash
 		for blaze: Blaze in Matter.current.blazes.duplicate():
@@ -364,7 +395,7 @@ func _sow() -> void:
 func _come_up(there: Vector3, reach: float, ash := false) -> void:
 	var ground := Matter.current.ray(there + Vector3.UP * 1.0, there + Vector3.DOWN * 3.0, Matter.GROUND)
 	if ground:
-		_copy_at(ground)._plant(reach, null, ash)
+		at_ground(ground).plant(reach, null, ash)
 
 
 # --- Earth -------------------------------------------------------------------------------
@@ -388,7 +419,7 @@ func _land() -> void:
 	var ground := _below(5.0)
 	if ground.is_empty():
 		return
-	var strong := _much("land") / 15.0
+	var strong := much("land") / 15.0
 	var heap := Mound.new()
 	heap.wide = clampf(radius * 2.6 * sqrt(sqrt(power)), 0.4, 4.5)
 	heap.tall = clampf(radius * 0.95 * sqrt(strong / pow(radius / Ball.RADIUS, 1.5)), 0.12, 2.0)
@@ -413,7 +444,7 @@ func _raise(heap: Mound, ground: Dictionary) -> void:
 ## Dries, thaws and melts, and lights nothing.
 func _warm() -> void:
 	var matter := Matter.current
-	var reach := radius + 0.7 * sqrt(_much("warm"))
+	var reach := maxf(radius + 0.7 * sqrt(much("warm")), wide)
 	matter.warm(at, reach + 0.6, EVERY * 1.5 if gentle else Matter.STRIKE_WARMS)
 	for thing in _things(reach):
 		if thing.frozen > 0.0:
@@ -428,7 +459,7 @@ func _warm() -> void:
 		Ice.current.melt_near(at, reach)
 	matter.water.melt(at, reach)
 	if not ball.can("rain") and not ball.can("spring"):
-		var dried := matter.water.drink(at, reach, 4.0 * _much("warm") * share)
+		var dried := matter.water.drink(at, reach, 4.0 * much("warm") * share)
 		for n in mini(ceili(dried), 5):
 			matter.puff(at + Vector3(randf_range(-1, 1), 0.2, randf_range(-1, 1)) * reach * 0.6, Color("eef3f6"), 0.3)
 
@@ -447,10 +478,14 @@ func _molten() -> void:
 	_raise(lump, ground)
 
 
+func fire_kind() -> String:
+	return "black" if ball.can("black_fire") else "flare" if ball.can("flare") else ""
+
+
 func _burn() -> void:
 	var matter := Matter.current
-	var hot := _much("burn")
-	var kind := "black" if ball.can("black_fire") else "flare" if ball.can("flare") else ""
+	var hot := much("burn")
+	var kind := fire_kind()
 	for thing in _things(radius + (0.06 if gentle else 0.3)):
 		if thing.afloat == null:
 			thing.flame_kind = kind

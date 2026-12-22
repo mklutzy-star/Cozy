@@ -333,9 +333,14 @@ func douse_near(at: Vector3, reach: float, manner: Manner = null) -> void:
 			blaze.put_out()
 	for thing in things:
 		if thing.is_inside_tree() and thing.afloat == null and thing.middle().distance_to(at) < reach + thing.half_size() and _may(manner, thing):
-			thing.wet()
-			if (thing.lit or thing.burning >= 0.0) and not thing.facts.has("sheltered"):
-				_douse(thing)
+			douse(thing)
+
+
+## Water over one thing. It gets wet, and any fire on it goes out.
+func douse(thing: Thing) -> void:
+	thing.wet()
+	if (thing.lit or thing.burning >= 0.0) and not thing.facts.has("sheltered"):
+		_douse(thing)
 
 
 # --- Water ------------------------------------------------------------------

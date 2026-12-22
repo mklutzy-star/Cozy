@@ -4,7 +4,7 @@ extends Node3D
 ## another. It feels its way ahead with a ball a little smaller than itself, so that it
 ## can't go through anything.
 
-enum Does {FORM, CIRCLE, ZAP, FLY, FLOAT, STAND, FOLLOW}
+enum Does {FORM, CIRCLE, ZAP, FLY, SEEK, FLOAT, STAND, FOLLOW}
 
 const STOPS := Matter.GROUND | Matter.SMALL | Matter.BIG | Matter.BARRIER | Matter.SHELL
 const FEELS := 0.8
@@ -27,6 +27,17 @@ const LINGERS := 0.4
 const KEYHOLE := 0.1
 ## An arrow of wind goes through this many things.
 const PIERCES := 5
+## With Homing: how fast it floats, a little slower than the detective walks, and how fast
+## it goes for something that came near while it waited.
+const HOUND := 2.2
+const POUNCES := 7.0
+## Radians a second that it turns when thrown, and when it floats.
+const TURNS := PI
+const NIMBLE := 9.0
+## A thrown one only breaks on what it runs into like this. It skims along the rest.
+const HEAD_ON := 0.55
+## Seconds that it pushes against something before it gives up.
+const STUBBORN := 1.2
 ## Points along a zap where it leaves some of itself, and how much of it in each.
 const TRAILS := 6
 const TRAIL := 0.12
@@ -55,6 +66,8 @@ var velocity := Vector3.ZERO
 var wall: SpellWall
 ## What it is stuck in.
 var stuck_in: Node3D
+## With Homing, what it is after.
+var nose: SpellNose
 
 var _does := Does.FORM
 ## Which one of its group it is.
@@ -70,6 +83,8 @@ var _bounced := 0
 var _round := 0.0
 var _out := 0.0
 var _jags: Array[Vector3] = []
+var _blocked := 0.0
+var _since_sniff := randf() * SpellNose.SNIFFS
 var _stuck_at := Transform3D.IDENTITY
 ## The size it had when it settled down.
 var _base := 0.0
@@ -82,6 +97,9 @@ var _touches := 0
 var _since_blown := 1.0
 var _pierced := 0
 var _is_under := false
+## Seconds since its last ring of Area, and where that left something on the ground.
+var _since_ring := INF
+var rang_at := Vector3.INF
 ## The light it gives, if it is the one of its group that has it.
 var _light: Glow
 var _feeler := PhysicsShapeQueryParameters3D.new()
@@ -118,7 +136,7 @@ func _ready() -> void:
 		add_child(_light)
 		_shine()
 	if group.how == "circle":
-		_off = group.turn.inverse() * (place - _centre())
+		_off = group.turn.inverse() * (place - centre())
 		_out = Vector2(_off.x, _off.z).length()
 	else:
 		_off = place - group.middle()
@@ -148,6 +166,8 @@ func _physics_process(delta: float) -> void:
 			_zap()
 		Does.FLY:
 			_fly(delta)
+		Does.SEEK:
+			_seek(delta)
 		Does.FLOAT:
 			_float(delta)
 		Does.FOLLOW:
@@ -160,12 +180,17 @@ func _physics_process(delta: float) -> void:
 		else:
 			end()
 			return
+	if group.orders.area > 0 and _does != Does.FORM and _which == floori(group.spots.size() / 2.0):
+		_since_ring += delta
+		if _since_ring >= SpellWave.AGAIN:
+			_since_ring = 0.0
+			cast.ring(self)
 	if is_there():
 		_live(delta)
 
 
 func is_there() -> bool:
-	return _does in [Does.CIRCLE, Does.FLOAT, Does.STAND, Does.FOLLOW] and not _is_gone
+	return (_does in [Does.CIRCLE, Does.FLOAT, Does.STAND, Does.FOLLOW] or _does == Does.SEEK and group.speed <= 0.0) and not _is_gone
 
 
 ## How many times it has gone round so far.
@@ -174,7 +199,7 @@ func turned() -> float:
 
 
 func is_moving() -> bool:
-	return _does in [Does.ZAP, Does.FLY] and not _is_gone
+	return (_does in [Does.ZAP, Does.FLY] or _does == Does.SEEK and group.speed > 0.0) and not _is_gone
 
 
 ## What goes on for as long as it is there.
@@ -182,11 +207,16 @@ func _live(delta: float) -> void:
 	if group.orders.linger and (wall == null or group.balls.size() < 2) and is_instance_valid(cast.clock) and cast.clock.lasts < INF:
 		radius = _base * (1.0 + LINGERS * (1.0 - cast.clock.left() / cast.clock.lasts))
 	_since_touch += delta
-	if _since_touch > Touch.EVERY and group.how != "hand" and not (wall and wall.is_moving()):
+	if _since_touch > Touch.EVERY and group.how != "hand" and _does != Does.SEEK and not (wall and wall.is_moving()):
 		_since_touch = 0.0
 		_brush()
 	if _light and ball.can("blow"):
 		_breathe(delta)
+	if group.orders.homing:
+		# With a beam, that does the hunting.
+		if group.beams.is_empty() and (group.orders.stays or group.how == "circle"):
+			_lie_in_wait(delta)
+		return
 	if group.landed or cast.plan.later.is_empty() or _which != 0:
 		return
 	_moment -= delta
@@ -239,7 +269,7 @@ func _breathe(delta: float) -> void:
 	var middle := global_position
 	var out := radius + 1.0
 	if group.how == "circle":
-		middle = _centre()
+		middle = centre()
 		out += _out
 	elif group.spots.size() > 1:
 		out += group.spots[0].distance_to(group.spots[-1]) * 0.4
@@ -301,9 +331,15 @@ func _form() -> void:
 
 ## Off it goes: with a zap first, if there is one.
 func _go() -> void:
-	if _jags.is_empty() and group.zaps > 0.0:
+	if group.orders.homing and nose == null and not group.orders.stays:
+		_follow_nose()
+	elif _jags.is_empty() and group.zaps > 0.0:
 		_plan_zap()
 		_do(Does.ZAP)
+	elif nose:
+		if group.speed <= 0.0:
+			cast.keep(self)
+		_do(Does.SEEK)
 	elif group.speed > 0.0:
 		var goal := (group.beyond if _jags else group.goal) + (Vector3.ZERO if group.circles or group.turns else _off)
 		velocity = PageCast.aimed(global_position, goal, group.speed, 0.0 if group.is_arrow else ball.falls())
@@ -322,7 +358,8 @@ func _go() -> void:
 
 # --- Round and round ------------------------------------------------------------------------
 
-func _centre() -> Vector3:
+## The middle of its circle.
+func centre() -> Vector3:
 	var at := group.centre
 	if is_instance_valid(group.circles):
 		at = group.circles.middle() if group.circles is Thing else group.circles.global_position
@@ -334,10 +371,10 @@ func _centre() -> Vector3:
 func _circle(delta: float) -> void:
 	var goes := group.zaps > 0.0 or group.speed > 0.0
 	_round += delta / (group.turns[_which] * (0.5 if goes else 1.0))
-	var centre := _centre()
+	var middle := centre()
 	var out := group.turn * Vector3(_off.x, 0, _off.z).normalized().rotated(Vector3.UP, -TAU * _round)
 	var full := Vector2(_off.x, _off.z).length()
-	var level := centre + Vector3.UP * _off.y
+	var level := middle + Vector3.UP * _off.y
 	var wall_there := Matter.current.ray(level, level + out * (full + radius), Matter.GROUND | Matter.BARRIER)
 	var room := maxf(level.distance_to(wall_there.position) - radius, TIGHT) if wall_there else full
 	_out = move_toward(_out, minf(room, full), delta * 6.0)
@@ -351,31 +388,45 @@ func _circle(delta: float) -> void:
 
 # --- There in a flash -----------------------------------------------------------------------
 
-## A jagged way there, to the first thing that stops it.
+## A jagged way there, to the first thing that stops it. With Homing it goes round corners.
 func _plan_zap() -> void:
-	var to := group.goal + (Vector3.ZERO if group.turns else _off)
-	var way := (to - global_position).limit_length(group.zaps)
-	var step := way
-	var hit := _in_the_way(step)
-	if hit:
-		step *= hit.free
-	var side := way.cross(Vector3.UP).normalized() if absf(way.normalized().y) < 0.95 else Vector3.RIGHT
-	var swing := JAG * clampf(step.length() / 6.0, 0.25, 1.0)
-	for n in JAGS + 1:
-		var along := float(n) / JAGS
-		var off := side * randf_range(-1.0, 1.0) + side.cross(way.normalized()) * randf_range(-0.7, 0.7)
-		_jags.append(global_position + step * along + (off * swing if n > 0 and n < JAGS else Vector3.ZERO))
+	var points: Array[Vector3] = [global_position]
+	var left := group.zaps
+	for to: Vector3 in nose.path().slice(1) if nose and nose.wants else [group.goal + (Vector3.ZERO if group.turns else _off)]:
+		var step := (to - points[-1]).limit_length(left)
+		left -= step.length()
+		points.append(points[-1] + step)
+		if left <= 0.01:
+			break
+	if points.size() == 2:
+		var hit := in_the_way(points[1] - points[0])
+		if hit:
+			points[1] = points[0] + (points[1] - points[0]) * hit.free
+	var far := group.zaps - left if points.size() > 2 else points[0].distance_to(points[1])
+	var swing := JAG * clampf(far / 6.0, 0.25, 1.0) * (1.0 if points.size() == 2 else 0.5)
+	var many := maxi(JAGS, ceili(far / 1.2))
+	var past := 0.0
+	var leg := 0
+	for n in many + 1:
+		while leg < points.size() - 2 and far * n / many > past + points[leg].distance_to(points[leg + 1]):
+			past += points[leg].distance_to(points[leg + 1])
+			leg += 1
+		var way := points[leg].direction_to(points[leg + 1])
+		var side := way.cross(Vector3.UP).normalized() if absf(way.y) < 0.95 else Vector3.RIGHT
+		var off := side * randf_range(-1.0, 1.0) + side.cross(way) * randf_range(-0.7, 0.7)
+		_jags.append(points[leg] + way * (far * n / many - past) + (off * swing if n > 0 and n < many else Vector3.ZERO))
 	if ball.can("blow"):
 		var gust := Gust.new()
 		gust.speed = ball.strength("blow", size, power) * 0.7
-		gust.way = step.normalized()
+		gust.way = points[0].direction_to(points[1])
 		gust.position = global_position
 		cast.world.add_child(gust)
 
 
 func _zap() -> void:
-	var before := floori(minf((_since - get_physics_process_delta_time()) / ZAPS, 1.0) * JAGS)
-	var now := floori(minf(_since / ZAPS, 1.0) * JAGS)
+	var many := _jags.size() - 1
+	var before := floori(minf((_since - get_physics_process_delta_time()) / ZAPS, 1.0) * many)
+	var now := floori(minf(_since / ZAPS, 1.0) * many)
 	for n in range(maxi(before, 0), now):
 		# It leaves a line of itself behind.
 		var far := _jags[n].distance_to(_jags[n + 1])
@@ -393,8 +444,8 @@ func _zap() -> void:
 	if _since < ZAPS:
 		return
 	reset_physics_interpolation()
-	velocity = (_jags[JAGS] - _jags[0]).normalized() * PageCast.THROWN
-	var hit := _in_the_way(velocity.normalized() * (radius + 0.15))
+	velocity = _jags[0 if nose == null else many - 1].direction_to(_jags[many]) * PageCast.THROWN
+	var hit := in_the_way(velocity.normalized() * (radius + 0.15))
 	if hit:
 		_meet(hit)
 	else:
@@ -408,9 +459,11 @@ func _float(delta: float) -> void:
 	var t := _since / DRIFTS
 	if t < 1.0:
 		global_position = start.lerp(place, 1.0 - (1.0 - t) ** 3)
+	elif group.orders.homing and not group.orders.stays:
+		_follow_nose()
 	elif ball.falls() < 0.0:
 		var up := Vector3.UP * -ball.falls() * 8.0 * delta
-		if _in_the_way(up).is_empty():
+		if in_the_way(up).is_empty():
 			global_position += up
 
 
@@ -419,7 +472,7 @@ func _fly(delta: float) -> void:
 		velocity.y -= PageCast.WEIGHT * ball.falls() * delta
 	look.going = velocity
 	var step := velocity * delta
-	var hit := _in_the_way(step)
+	var hit := in_the_way(step)
 	if hit:
 		global_position += step * (hit.free as float)
 		_meet(hit)
@@ -430,10 +483,143 @@ func _fly(delta: float) -> void:
 	global_position += step
 	if _meet_another():
 		return
+	_tire()
+
+
+## It stops where it should, and doesn't fly for ever.
+func _tire() -> void:
 	if _flown >= group.stops_at:
 		stay()
 	elif _flown > RANGE or global_position.y < -12.0:
 		end(0.3)
+
+
+# --- After something ------------------------------------------------------------------------
+
+func _follow_nose() -> void:
+	nose = SpellNose.new(self, group.scent if _which == floori(group.spots.size() / 2.0) else null)
+	if velocity == Vector3.ZERO and group.speed > 0.0:
+		velocity = global_position.direction_to(group.goal) * group.speed
+	_do(Does.SEEK)
+
+
+## It flies where its nose leads it, round corners too. A thrown one bends its way there,
+## and one that floats takes its time, so that the detective can follow it.
+func _seek(delta: float) -> void:
+	var to := nose.next(delta)
+	var is_thrown := group.speed > 0.0
+	if group.zaps > 0.0 and _jags.is_empty():
+		# First it finds out where to, and then it is there in a flash.
+		if nose.is_searching() or nose.wants == null and _since < SpellNose.PATIENCE:
+			return
+		_plan_zap()
+		_do(Does.ZAP)
+		return
+	if to == Vector3.INF:
+		if is_thrown and (not nose.is_searching() or _since > SpellNose.PATIENCE):
+			to = global_position + velocity
+		elif is_thrown:
+			return
+		else:
+			to = _at_heel()
+	elif not is_thrown and is_instance_valid(cast.clock):
+		# It lives for as long as it takes to get there.
+		cast.clock.at_least(cast.clock.lasts - cast.clock.left() + 3.0)
+	var wanted := global_position.direction_to(to)
+	var heading := velocity.normalized() if velocity.length() > 0.05 else wanted
+	var off := heading.angle_to(wanted)
+	if off > 0.001 and wanted != Vector3.ZERO:
+		var axis := heading.cross(wanted)
+		heading = heading.rotated(axis.normalized() if axis.length() > 0.001 else Vector3.UP, minf((TURNS if is_thrown else NIMBLE) * delta, off))
+	var fast := group.speed if is_thrown else HOUND
+	if is_thrown:
+		# No faster than it can take this bend and the next.
+		fast = clampf(minf(nose.keeps_to(TURNS), TURNS * global_position.distance_to(to) / (2.0 * sin(clampf(off, 0.05, PI / 2.0)))), HOUND, fast)
+	if not is_thrown and nose.wants == null:
+		fast *= clampf(global_position.distance_to(to) * 1.5, 0.0, 1.0)
+	velocity = heading * fast
+	look.going = velocity if is_thrown else Vector3.ZERO
+	if nose.wants and global_position.distance_to(nose.wants.at()) < radius + 0.12 + (nose.wants.thing.half_size() * 0.5 if nose.wants.thing else 0.0):
+		_get_there({position = nose.wants.at(), normal = Vector3.UP, collider = nose.wants.thing})
+		return
+	var step := velocity * delta
+	var hit := in_the_way(step)
+	if hit:
+		global_position += step * (hit.free as float)
+		if nose.touches(hit):
+			_get_there(hit)
+		elif is_thrown and (nose.wants == null or heading.dot(hit.normal) < -HEAD_ON):
+			_meet(hit)
+		else:
+			_slide_past(hit, step, delta)
+		return
+	if is_thrown and _meets_water(step):
+		return
+	_blocked = 0.0
+	global_position += step
+	if is_thrown:
+		_flown += step.length()
+		_tire()
+
+
+## With nothing to go for, it stays at the detective's shoulder like a dog at heel.
+func _at_heel() -> Vector3:
+	return cast.player.global_position + Vector3.UP * 1.35 + cast.player.facing().cross(Vector3.UP) * 0.75
+
+
+## Something is in the way, so it slides along that.
+func _slide_past(hit: Dictionary, step: Vector3, delta: float) -> void:
+	var along := step.slide(hit.normal)
+	if along.length() > 0.001 and in_the_way(along).is_empty():
+		global_position += along
+	else:
+		global_position += hit.normal * 0.01
+	_blocked += delta
+	if _blocked > STUBBORN:
+		_blocked = 0.0
+		nose.give_up()
+
+
+## It gives everything to what it was after. With more than one Homing it goes on.
+func _get_there(hit: Dictionary) -> void:
+	if nose.arrive():
+		cast.pass_on(self, hit)
+		_since = 0.0
+		# Back the way it came, and round to the next one.
+		velocity = -velocity * 0.4
+	else:
+		cast.land(self, hit)
+
+
+## It stays where it is until something it wants comes near, and then goes for it. In a
+## wall, the nearest ball goes.
+func _lie_in_wait(delta: float) -> void:
+	_since_sniff += delta
+	if _since_sniff < SpellNose.SNIFFS or _which != floori(group.spots.size() / 2.0) and group.how != "circle":
+		return
+	_since_sniff = 0.0
+	var goes := self
+	var found := Scent.nearest(ball, global_position, Scent.NEAR + global_position.distance_to(group.spots[0]) * float(group.how != "circle"), cast.claimed(), cast.player)
+	if found == null:
+		return
+	for other in group.balls:
+		if is_instance_valid(other) and other.is_there() and other.global_position.distance_to(found.at()) < goes.global_position.distance_to(found.at()):
+			goes = other
+	goes.pounce(found)
+
+
+## Out of its place, and after something.
+func pounce(at: Scent) -> void:
+	var homing := group.orders.homing
+	if is_instance_valid(wall):
+		wall.lose(self)
+	_go_alone()
+	group.orders.homing = homing
+	group.speed = POUNCES
+	nose = SpellNose.new(self, at)
+	# Up off the ground first.
+	velocity = (global_position.direction_to(at.at()) + Vector3.UP * 0.6).normalized() * POUNCES
+	_do(Does.SEEK)
 
 
 ## The sea and the tarn stop everything but stone, which goes under with a splash.
@@ -453,10 +639,20 @@ func _meets_water(step: Vector3) -> bool:
 	return true
 
 
+## The size of what it feels its way with.
+func feels() -> float:
+	return maxf(radius * FEELS, 0.02)
+
+
+## The bodies that don't stop it.
+func passes() -> Array[RID]:
+	return _feeler.exclude
+
+
 ## What it would run into on the way: {position, normal, collider, free}, or empty.
-func _in_the_way(step: Vector3) -> Dictionary:
+func in_the_way(step: Vector3) -> Dictionary:
 	var space := get_world_3d().direct_space_state
-	(_feeler.shape as SphereShape3D).radius = maxf(radius * FEELS, 0.02)
+	(_feeler.shape as SphereShape3D).radius = feels()
 	_feeler.transform = Transform3D(Basis.IDENTITY, global_position)
 	_feeler.motion = step
 	var free := space.cast_motion(_feeler)
@@ -612,15 +808,23 @@ func mix(what: Ball, its_power: float) -> void:
 
 
 func _leave_wall() -> void:
+	_go_alone()
+	group.landed = true
+	velocity = group.turn * Vector3.BACK * 0.6
+	_do(Does.FLY)
+
+
+## From now on it is a group by itself.
+func _go_alone() -> void:
 	wall = null
-	reparent(cast.world)
+	if get_parent() != cast.world:
+		reparent(cast.world)
 	var alone := PageCast.Group.new()
 	alone.orders = PagePlan.Orders.new()
 	alone.radius = radius
 	alone.turn = group.turn
-	alone.landed = true
+	alone.landed = group.landed
+	alone.spots.append(global_position)
 	alone.balls.append(self)
 	group = alone
 	_which = 0
-	velocity = alone.turn * Vector3.BACK * 0.6
-	_do(Does.FLY)

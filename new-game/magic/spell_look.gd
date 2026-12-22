@@ -178,14 +178,9 @@ static func _splash(what: Ball, colors: Array[Color], flat_on: bool) -> MeshInst
 	return part
 
 
-## The ring that runs out over the ground with Area, as far as `reach`. It frees itself.
-static func ring(what: Ball, reach: float, seconds := 0.8) -> Node3D:
-	var all := Node3D.new()
-	var hoop := MeshInstance3D.new()
-	all.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	hoop.mesh = hoop_mesh()
-	hoop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	hoop.material_override = shared("wave %s" % what.key(), func() -> ShaderMaterial:
+## What the ring of Area is made of, for SpellWave.
+static func skin_of_ring(what: Ball) -> ShaderMaterial:
+	return shared("wave %s" % what.key(), func() -> ShaderMaterial:
 		var made := ShaderMaterial.new()
 		made.shader = load("res://magic/look/wave.gdshader")
 		var those := Ball.ELEMENTS.filter(what.has)
@@ -196,14 +191,6 @@ static func ring(what: Ball, reach: float, seconds := 0.8) -> Node3D:
 		made.set_shader_parameter("tones", as_tones(all_tones.map(func(color: Variant) -> Color: return color if color else Color.BLACK)))
 		made.set_shader_parameter("many", those.size())
 		return made)
-	all.add_child(hoop)
-	all.ready.connect(func() -> void:
-		var play := all.create_tween()
-		play.tween_method(func(t: float) -> void:
-			var out := 0.25 + (reach - 0.25) * (1.0 - pow(1.0 - t, 2.0))
-			hoop.scale = Vector3(out, (0.35 + 0.12 * reach) * minf(t * 6.0, 1.0) * minf((1.0 - t) * 3.0, 1.0) + 0.01, out), 0.0, 1.0, seconds)
-		play.tween_callback(all.queue_free))
-	return all
 
 
 # --- What it is made of ------------------------------------------------------------------

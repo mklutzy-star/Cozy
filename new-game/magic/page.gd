@@ -273,7 +273,7 @@ func _first_words() -> String:
 		does.append(_flight(first))
 	if does.is_empty():
 		if first.homing:
-			does.append("goes looking for %s" % _sought())
+			does.append("goes looking for %s" % sought())
 		elif first.lasers and not first.stays:
 			does.append("stays at your feet" if ball.is_solid() else "stays in your hand")
 		elif first.stays:
@@ -283,7 +283,7 @@ func _first_words() -> String:
 		else:
 			does.append("drops in front of you" if ball.falls() > 0.12 else "floats in front of you")
 	elif first.homing:
-		does.append("finds its own way to %s" % _sought())
+		does.append("finds its own way to %s" % sought())
 	if first.goes() and first.stays:
 		does.append("stays where it stops")
 	if first.homing > 1:
@@ -332,7 +332,7 @@ func _later_words() -> String:
 	if later.pushes or later.bolts:
 		does.append(_flight(later, "flies on"))
 	if later.homing:
-		does.append("goes looking for %s" % _sought(true))
+		does.append("goes looking for %s" % sought(true))
 	if later.lasers:
 		does.append(("grows a solid bar %s" if ball.is_solid() else "sends a beam %s") % _where(later.lasers))
 	if later.linger:
@@ -360,7 +360,7 @@ static func _flight(orders: Orders, flies := "flies") -> String:
 
 
 ## What Homing goes for: what is aimed at, or else what is in it looks by itself.
-func _sought(next := false) -> String:
+func sought(next := false) -> String:
 	var those: Array[String] = []
 	for want in ball.with("homing").slice(0, 2):
 		those.append(Ball.WITH.homing[want].what)

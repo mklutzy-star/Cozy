@@ -9,19 +9,19 @@ const int MOST = 8;
 // Four tones for each of the elements in it, and how many there are.
 uniform vec3 tones[32];
 uniform int many = 1;
-uniform float high = 1.0;
+// How far it has run, in metres, so that the tongues stay as wide while it grows.
+instance uniform float wide = 1.0;
 
 varying float round_it;
 varying float up;
 
 void vertex() {
-	// How far round it is in metres, so that the tongues stay as wide while it grows.
 	round_it = UV.x;
 	up = UV.y;
 }
 
 void fragment() {
-	float around = TAU * length(MODEL_MATRIX[0].xyz);
+	float around = TAU * wide;
 	float count = max(floor(around / 0.2), 8.0);
 	float time = stepped(TIME, 14.0);
 	vec3 color = vec3(0.0);

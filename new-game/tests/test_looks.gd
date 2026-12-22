@@ -29,7 +29,7 @@ func _initialize() -> void:
 		for bits in range(from, mini(from + 32, 256)):
 			var ball := _mix(bits, false)
 			_stage.add_child(SpellLook.burst(ball, 0.25, Vector3(0, -1, 0), [Vector3.UP, Vector3.BACK, Vector3.FORWARD, Vector3.LEFT, Vector3.DOWN][bits % 5]))
-			_stage.add_child(SpellLook.ring(ball, 3.0, 0.2))
+			assert(SpellLook.skin_of_ring(ball) != null)
 			var beam := SpellLook.beam(ball, 0.9 if ball.is_solid() else 0.2)
 			_stage.add_child(beam)
 			for long: float in [0.0, 0.4, 7.3, 21.0, 60.0]:
