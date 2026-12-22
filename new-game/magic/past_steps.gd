@@ -22,6 +22,10 @@ const LEAPS := 1.5
 ## to show that they did.
 const STANDS := 0.25
 const WAITS := 8
+## How many of their last footprints mud leaves alone, and how many moments back it goes
+## for the others.
+const FRESH := 2
+const FILLED := 40
 
 static var all: Array[PastSteps] = []
 
@@ -92,10 +96,23 @@ func _step(moment: int) -> void:
 	var turn := Basis(Vector3.UP, turns[moment])
 	var spot := spots[moment] - turn.x * BESIDE * (1.0 if _side == 1 else -1.0)
 	var ground := Matter.current.ray(spot + Vector3.UP * 0.4, spot + Vector3.DOWN * 0.5, Matter.GROUND)
+	if ground:
+		Matter.current.water.tread(ground.position, turn, _side)
 	if ground and ground.collider is StaticBody3D and not ground.collider is AnimatableBody3D:
 		footprints.append(Transform3D(Shapes.upright_on(ground.normal) * turn, ground.position + ground.normal * 0.02))
 		moments.append(moment)
 		sides.append(_side)
+
+
+## Mud runs into the ones they have made since it began to go round them, all but the last
+## few. Nobody can find those again.
+func fill_in() -> void:
+	for n in range(footprints.size() - 1 - FRESH, -1, -1):
+		if moments[n] < spots.size() - FILLED:
+			break
+		footprints.remove_at(n)
+		moments.remove_at(n)
+		sides.remove_at(n)
 
 
 ## The moment they last passed this close to a spot, or -1.

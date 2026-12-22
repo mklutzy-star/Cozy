@@ -89,10 +89,15 @@ func lose(thing: Thing) -> void:
 	Matter.current.remove(thing)
 
 
-## Drawing a spell takes a dip of ink.
+## The first bottle that still has ink in it.
+func ink() -> Thing:
+	for thing in slots:
+		if thing and thing.id == "ink" and thing.dips > 0:
+			return thing
+	return null
+
+
+## Making a spell takes a dip of ink. An empty bottle can be filled again.
 func use_dip() -> void:
-	var ink := find("ink")
-	ink.dips -= 1
-	if ink.dips <= 0:
-		lose(ink)
+	ink().dips -= 1
 	changed.emit()

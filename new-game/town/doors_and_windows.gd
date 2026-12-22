@@ -11,6 +11,8 @@ const NAMES := {"door": "Door", "window": "Window", "gate": "Gate", "shelf": "Bo
 ## Seconds to swing right open.
 const SWING := {"door": 0.7, "window": 0.5, "gate": 2.4, "shelf": 1.4}
 const REACH := 2.2
+## How near to one steam has to burst to blow it open.
+const BURSTS := 0.8
 const THICK := 0.08
 
 static var all: Array[DoorsAndWindows] = []
@@ -134,6 +136,18 @@ func use(leaf: Leaf, player: Player) -> bool:
 		one.is_open = opening
 	set_physics_process(true)
 	return true
+
+
+## Whatever is shut nearest to this place flies open. False if nothing there is.
+func burst(at: Vector3) -> bool:
+	var best: Leaf = null
+	var least := BURSTS
+	for leaf in leaves:
+		var away := (global_transform * (leaf.hinge + leaf.across / 2.0 + Vector3.UP * leaf.tall / 2.0)).distance_to(at) - leaf.tall / 2.0
+		if not leaf.is_open and away < least:
+			least = away
+			best = leaf
+	return best != null and use(best, _player)
 
 
 func _physics_process(delta: float) -> void:

@@ -1,12 +1,14 @@
 class_name Aura
 extends Node3D
-## What light, dark or both of them do to the place round them. A ball that stays carries
+## What light, dark, dust and so on do to the place round them. A ball that stays carries
 ## one with it, and one that breaks leaves one behind for a while.
 
-## Their names in Ball.DOES.
-const KINDS: Array[String] = ["shine", "hide", "memory"]
-## Seconds to spread out, and to draw in again.
-const SPREADS := 0.6
+## Their names in Ball.DOES, and which of those the end of a beam has too.
+const KINDS: Array[String] = ["shine", "hide", "memory", "dust", "rainbow"]
+const AT_ENDS: Array[String] = ["shine", "memory", "dust"]
+
+## How far back along a beam it still reaches the ground.
+const ALONG := 7.0
 
 var cast: PageCast
 var ball: Ball
@@ -23,6 +25,10 @@ var reach := 4.0
 var grown := 0.0
 ## Seconds until it goes by itself.
 var lasts := INF
+## Seconds to spread out, and to draw in again.
+var spreads := 0.6
+## For a beam, where the part of it begins that reaches the ground. Otherwise its middle.
+var from := Vector3.ZERO
 
 var _age := 0.0
 var _is_leaving := false
@@ -36,6 +42,10 @@ static func of(id: String) -> Aura:
 			return Darkness.new()
 		"memory":
 			return Memory.new()
+		"dust":
+			return Dust.new()
+		"rainbow":
+			return Rainbow.new()
 	return null
 
 
@@ -90,7 +100,7 @@ func _physics_process(delta: float) -> void:
 	_follow()
 	if not _is_leaving and _has_changed():
 		_measure()
-	grown = move_toward(grown, 0.0 if _is_leaving else 1.0, delta / SPREADS)
+	grown = move_toward(grown, 0.0 if _is_leaving else 1.0, delta / spreads)
 	if grown <= 0.0 and _is_leaving:
 		queue_free()
 		return
@@ -128,6 +138,7 @@ func _go(_delta: float) -> void:
 func _follow() -> void:
 	if is_instance_valid(carrier) and carrier.is_inside_tree() and not _is_leaving:
 		global_position = carrier.end() if carrier is SpellLaser else (carrier as SpellBall).heart()
+	from = (carrier as SpellLaser).before(ALONG) if is_instance_valid(carrier) and carrier is SpellLaser else global_position
 
 
 ## How far it reaches now, in metres.

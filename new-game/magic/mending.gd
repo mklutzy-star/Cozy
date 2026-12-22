@@ -57,6 +57,31 @@ static func mend(pieces: Array[Thing], world: Node3D, hud: Hud) -> void:
 		hud.say("The jug holds together", "One piece is missing, so it leaks. A pot of slip would fill the hole.")
 
 
+## The other way round: a jug goes to pieces, and what was in it runs out. False for anything
+## else, because nothing could put that together again. `hard` is how fast they fly apart.
+static func break_up(jug: Thing, hard := 1.2) -> bool:
+	if jug.id != "jug" or not jug.is_inside_tree():
+		return false
+	var world := jug.get_parent()
+	var at := jug.middle()
+	if jug.litres > 0.0:
+		var drops := clampi(roundi(jug.litres * 12.0), 1, 24)
+		for n in drops:
+			Matter.current.water.add_drop(at, Vector3(randf_range(-1, 1), randf_range(0.2, 1.4), randf_range(-1, 1)) * hard * 0.6, jug.litres / drops, jug.tint)
+	for n in LEAST if jug.leaking else WHOLE:
+		var piece := Items.make("shard_%d" % (n + 1))
+		piece.transform = jug.transform
+		piece.home = jug.home
+		world.add_child(piece)
+		var out := piece.middle() - at
+		out.y = 0.0
+		piece.linear_velocity = (out.normalized() + Vector3.UP * 0.7) * hard
+		piece.angular_velocity = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * hard * 2.0
+	world.add_child(Shapes.sparks(at, GOLD, 14, hard * 1.6, 0.5, 0.02, 6.0))
+	Matter.current.remove(jug)
+	return true
+
+
 ## Pale lines down the jug where the pieces met.
 static func _seams(color: Color, count: int) -> MeshInstance3D:
 	const SIDE_ON: Array[Vector2] = [Vector2(0.071, 0.0), Vector2(0.087, 0.03), Vector2(0.102, 0.1), Vector2(0.097, 0.16), Vector2(0.062, 0.21), Vector2(0.052, 0.235), Vector2(0.063, 0.26)]

@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled, depth_draw_never, cull_disabled;
 #include "res://magic/fx.gdshaderinc"
+#include "res://magic/look/sole.gdshaderinc"
 // Old footprints in the light of a spell. They are pressed into the ground, so one side of
 // each is bright and the other in the shade, whichever way the light comes from. A little
 // light rises from each, so that they can be seen from far off as well.
@@ -8,7 +9,8 @@ render_mode unshaded, shadows_disabled, depth_draw_never, cull_disabled;
 // it is, from 0 to 1. In the part of the mesh that stands up UV.x goes from 2 to 3.
 
 // Where each light is and how far it reaches. For a beam `starts` is its other end, and its
-// w is 1 for light with dark in it.
+// w is 1 for light with dark in it, and 2 for dust. In dust they are chalk marks that nothing
+// rises from, and only the new ones show. With 3 the old ones show too.
 uniform vec4 lamps[8];
 uniform vec4 starts[8];
 uniform int many = 0;
@@ -36,7 +38,13 @@ void vertex() {
 			towards = normalize(vec2(dot(to, MODEL_MATRIX[0].xyz), dot(to, MODEL_MATRIX[2].xyz)) + vec2(0.0001));
 		}
 	}
-	lit = smoothstep(0.0, 0.3, lit) * (1.0 - 0.45 * about.z);
+	lit = smoothstep(0.0, 0.3, lit) * (1.0 - (pale > 1.5 ? 0.25 : 0.45) * about.z);
+	if (pale > 1.5 && pale < 2.5) {
+		lit *= 1.0 - smoothstep(0.35, 0.5, about.z);
+	}
+	if (stands > 0.5 && pale > 1.5) {
+		lit = 0.0;
+	}
 	if (stands > 0.5) {
 		MODELVIEW_MATRIX = upright(VIEW_MATRIX, INV_VIEW_MATRIX, MODEL_MATRIX);
 	}
@@ -46,9 +54,10 @@ void fragment() {
 	// A light runs along the walk, the way they went.
 	float time = stepped(TIME, 12.0);
 	float run = smoothstep(0.7, 1.0, fract(about.x * 2.0 - time * 0.5));
-	vec3 bright = mix(vec3(1.0, 0.93, 0.62), vec3(0.93, 0.97, 1.0), pale);
-	vec3 mid = mix(vec3(0.96, 0.68, 0.22), vec3(0.56, 0.70, 0.98), pale);
-	vec3 deep = mix(vec3(0.27, 0.14, 0.04), vec3(0.10, 0.14, 0.36), pale);
+	vec3 bright = mix(vec3(1.0, 0.93, 0.62), vec3(0.93, 0.97, 1.0), min(pale, 1.0));
+	vec3 mid = mix(vec3(0.96, 0.68, 0.22), vec3(0.56, 0.70, 0.98), min(pale, 1.0));
+	vec3 deep = mix(vec3(0.27, 0.14, 0.04), vec3(0.10, 0.14, 0.36), min(pale, 1.0));
+	bool is_dust = pale > 1.5;
 	vec3 color;
 	float shown = lit;
 	if (stands > 0.5) {
@@ -62,19 +71,17 @@ void fragment() {
 		}
 		color = high < 0.35 ? bright : mid;
 	} else {
-		vec2 at = chunky(UV, vec2(9.0, 18.0)) - 0.5;
-		at.x *= about.y > 0.5 ? -1.0 : 1.0;
-		// A sole, wider across the ball of the foot, and a heel behind a gap.
-		vec2 in_sole = (at - vec2(0.03, -0.16)) / vec2(0.44, 0.37);
-		vec2 in_heel = (at - vec2(-0.03, 0.34)) / vec2(0.34, 0.18);
-		vec2 off = length(in_sole) < length(in_heel) ? in_sole : in_heel;
-		float shape = length(off);
+		vec2 off;
+		float shape = sole(UV, about.y, off);
 		if (shape > 1.0) {
 			discard;
 		}
-		off.x *= about.y > 0.5 ? -1.0 : 1.0;
 		// The wall on the far side faces the light.
 		color = shape < 0.62 ? mix(deep, mid, run * 0.8) : (dot(normalize(off), towards) < 0.25 ? bright : mid);
+		if (is_dust) {
+			// Chalk sticks to the sole and leaves out its nails.
+			color = shape > 0.78 ? vec3(0.24, 0.17, 0.10) : (nails(UV) > 0.5 ? vec3(0.42, 0.33, 0.22) : vec3(0.99, 0.95, 0.84));
+		}
 	}
 	if (!shows(FRAGCOORD.xy, VIEWPORT_SIZE.y, shown)) {
 		discard;

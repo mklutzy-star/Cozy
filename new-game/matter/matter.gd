@@ -355,7 +355,7 @@ func _water_rules(thing: Thing, delta: float) -> void:
 	if thing.leaking:
 		thing.dribble += _draw_off(thing, LEAK_RATE * delta)
 		if thing.dribble >= Water.DROP_LITRES:
-			water.add_drop(from + thing.look.global_basis.x * (float(thing.facts.drum.x) + 0.03) + Vector3.UP * 0.05, Vector3.ZERO, thing.dribble)
+			water.add_drop(from + thing.look.global_basis.x * (float(thing.facts.drum.x) + 0.03) + Vector3.UP * 0.05, Vector3.ZERO, thing.dribble, thing.tint)
 			thing.dribble = 0.0
 	# Tipped past 60 degrees, it runs out over the rim.
 	if thing.is_inside_tree() and thing.afloat == null and thing.global_basis.y.normalized().y < 0.5:
@@ -363,7 +363,7 @@ func _water_rules(thing: Thing, delta: float) -> void:
 		thing.sleeping = false
 		thing.dribble += _draw_off(thing, SPILL_RATE * delta)
 		if thing.dribble >= Water.DROP_LITRES:
-			water.add_drop(from + spout * (float(thing.facts.drum.y) + 0.03) + Vector3.UP * 0.05, spout * 0.8, thing.dribble)
+			water.add_drop(from + spout * (float(thing.facts.drum.y) + 0.03) + Vector3.UP * 0.05, spout * 0.8, thing.dribble, thing.tint)
 			thing.dribble = 0.0
 
 
@@ -374,8 +374,11 @@ func _draw_off(thing: Thing, amount: float) -> float:
 	return taken
 
 
-## Standing water puts flames out and carries light things along.
+## Standing water puts flames out and carries light things along. Whatever has come to rest
+## in mud sticks there.
 func _flood_rules(thing: Thing) -> void:
+	if not thing.freeze and thing.linear_velocity.length() < 0.6 and water.is_mud(thing.global_position):
+		thing.stick()
 	if not (thing.lit or thing.burning >= 0.0 or thing.mass < 0.01):
 		return
 	if water.depth_at(thing.global_position) < 0.002:
@@ -389,11 +392,11 @@ func _flood_rules(thing: Thing) -> void:
 
 
 ## Water lands on a thing. Returns what it couldn't hold.
-func catch_water(thing: Thing, litres: float, manner: Manner = null) -> float:
+func catch_water(thing: Thing, litres: float, manner: Manner = null, tint := Vector2.ZERO) -> float:
 	if thing.afloat or not _may(manner, thing):
 		return litres
 	if thing.facts.has("litres") and thing.global_basis.y.y > 0.6:
-		return litres - thing.add_water(litres)
+		return litres - thing.add_water(litres, tint)
 	if thing.facts.has("soil"):
 		# The soil drinks what it can hold, and the rest runs off.
 		var room := maxf(float(thing.facts.soil) - thing.soil_water, 0.0)

@@ -89,7 +89,7 @@ func _ready() -> void:
 	_add_leg()
 	_reach_out(0.0)
 	if not _is_bar:
-		for id: String in ["shine", "memory"]:
+		for id in Aura.AT_ENDS:
 			if ball.ball.can(id):
 				ball.cast.world.add_child(Aura.of(id).at_end_of(self))
 	reset_physics_interpolation()

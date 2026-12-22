@@ -13,6 +13,8 @@ const ARM := 2.5
 const SEEN := 6.0
 ## How far ahead of the feet things are put down and poured.
 const AHEAD := 0.7
+## A pool with this much ink in it is good to write with.
+const INKY := 0.3
 
 var _shown: Thing
 var _near: Thing
@@ -84,7 +86,18 @@ func _act_name(held: Thing) -> String:
 		return "Tie"
 	if held.facts.has("litres") and (held.litres > 0.02 or _pouring) and held.frozen <= 0.0:
 		return "Pour"
+	if held.id == "ink" and held.dips < int(held.facts.dips) and _is_by_ink():
+		return "Fill"
 	return "Put down"
+
+
+## True with a pool of ink at their feet.
+func _is_by_ink() -> bool:
+	var feet := player.global_position
+	for spot: Vector3 in [feet + player.facing() * AHEAD, feet]:
+		if Matter.current.water.depth_at(spot) > Water.FILM * 0.4 and Matter.current.water.tint_at(spot).x > INKY:
+			return true
+	return false
 
 
 func _on_act() -> void:
@@ -121,6 +134,9 @@ func _on_act() -> void:
 			Inventory.current.take(thread)
 		"Pour":
 			_pouring = true
+		"Fill":
+			Inventory.current.held().fill_up()
+			hud.say("The bottle is full", "The pool is as black as any ink.")
 		"Put down":
 			_put_down(Inventory.current.selected)
 
@@ -343,7 +359,7 @@ func _pour(held: Thing, delta: float) -> void:
 		goal = thirsty.global_position + Vector3.UP * 0.12
 	held.dribble += amount
 	if held.dribble >= Water.DROP_LITRES or held.litres <= 0.0:
-		Matter.current.water.pour(lip, goal, held.dribble)
+		Matter.current.water.pour(lip, goal, held.dribble, held.tint)
 		held.dribble = 0.0
 	_stream.mesh = _arc(lip, goal)
 	if held.litres <= 0.0:

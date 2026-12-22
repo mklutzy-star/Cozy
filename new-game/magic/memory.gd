@@ -200,11 +200,11 @@ func _see_who_crossed() -> void:
 	var beam: SpellLaser = carrier
 	if not is_instance_valid(beam):
 		return
-	var from := beam.start()
-	var to := beam.end()
+	var near_end := beam.start()
+	var far_end := beam.end()
 	var wanted: Dictionary[String, bool] = {}
 	for steps in PastSteps.all:
-		for moment in steps.crossings(from, to).slice(0, CROSSED):
+		for moment in steps.crossings(near_end, far_end).slice(0, CROSSED):
 			if steps.seconds_ago(moment) > AGO * power:
 				continue
 			var key := "%d %d" % [steps.get_instance_id(), moment]

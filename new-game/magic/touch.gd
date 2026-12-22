@@ -6,7 +6,7 @@ extends RefCounted
 ## earth and fire, and light and dark last. Most of them only tell Matter what happened, and Matter knows the rest.
 
 ## The order they run in. What isn't listed has no part in a touch.
-const ORDER: Array[String] = ["field", "blow", "soak", "chill", "steam", "rain", "spring", "grow", "sow", "land", "warm", "molten", "burn", "shine", "hide", "memory"]
+const ORDER: Array[String] = ["field", "blow", "dust", "soak", "mud", "chill", "steam", "rain", "spring", "rainbow", "grow", "sow", "land", "warm", "molten", "burn", "glow_stone", "shine", "hide", "memory"]
 ## Seconds between two touches of something that stays.
 const EVERY := 0.25
 ## The most fires and the most drops from one touch.
@@ -19,6 +19,18 @@ const BURSTS := 9.0
 const KEEPS := 60.0
 ## Seconds until a heap has come up, and things can grow on it.
 const HEAPS := 0.85
+## How much of mud is soil, and from how much Strength on it sets like brick.
+const SOIL := 0.7
+const BRICK := 2.0
+## From how much Strength plants grow as tall as a tree.
+const TREE := 2.0
+## How near a bottle has to be for ink to run into it, in metres.
+const FILLS := 1.0
+## Litres of mud in each patch round the middle, with Area, and how many patches.
+const PATCH := 7.0
+const PATCHES := 8
+## How fast a glowing stone rolls away, in metres a second.
+const ROLLS := 1.6
 
 var cast: PageCast
 var ball: Ball
@@ -47,6 +59,8 @@ var is_trail := false
 ## An arrow does everything to what it is in, and nothing to what is round it.
 var only: Thing
 var is_arrow := false
+## What it goes round, if it does.
+var circles: Node3D
 
 
 ## `hit` is {position, normal, collider}. In the air it has no collider.
@@ -66,6 +80,7 @@ static func of(piece: SpellBall, hit: Dictionary) -> Touch:
 	touch.size = piece.size
 	touch.power = piece.power
 	touch.is_arrow = piece.group.is_arrow
+	touch.circles = piece.group.circles if piece.group.how == "circle" else null
 	return touch
 
 
@@ -148,8 +163,9 @@ func _below(deep: float) -> Dictionary:
 	return Matter.current.ray(at + normal * 0.1, at + normal * 0.1 + Vector3.DOWN * deep, Matter.GROUND)
 
 
+## Mud only makes one if it sets hard.
 func _makes_heap() -> bool:
-	return ball.can("land") and not ball.can("dust") and not gentle and not is_arrow and not is_trail
+	return ball.can("land") and not ball.can("dust") and not gentle and not is_arrow and not is_trail and (power >= BRICK or not ball.can("mud"))
 
 
 ## What lies or grows on the ground waits for the heap, if one comes up here. `what` gets
@@ -228,25 +244,86 @@ func _soak() -> void:
 		matter.douse_near(at, radius + (0.15 if gentle else 0.5 * sqrt(much("soak") / Ball.LITRES)))
 	if litres <= 0.0:
 		return
-	var left := matter.catch_water(body, litres) if body is Thing else litres
+	if ball.can("ink"):
+		_fill_bottles()
+	if stuff == "vine" and Beanstalk.at_spot(at):
+		Beanstalk.at_spot(at).drink(minf(litres, 12.0))
+		return
+	var left := matter.catch_water(body, litres, null, tint()) if body is Thing else litres
 	if left <= 0.0:
 		return
 	if gentle and body == null and stuff == "":
 		# What hangs in the air drips.
-		matter.water.add_drop(at + Vector3(randf_range(-0.5, 0.5), -0.8, randf_range(-0.5, 0.5)) * radius, Vector3.ZERO, left)
+		matter.water.add_drop(at + Vector3(randf_range(-0.5, 0.5), -0.8, randf_range(-0.5, 0.5)) * radius, Vector3.ZERO, left, tint())
 		return
 	var lie := Shapes.upright_on(normal)
 	var drops := clampi(roundi(left * 6.0), 1, 5 if gentle else MOST_DROPS)
 	for n in drops:
 		var out := Vector2.from_angle(randf() * TAU)
 		var fast := randf_range(0.2, 1.7)
-		matter.water.add_drop(at + lie * Vector3(out.x * 0.12, 0.08 + randf() * 0.12, out.y * 0.12), lie * Vector3(out.x * fast, randf_range(0.6, 2.4), out.y * fast), left / drops)
+		matter.water.add_drop(at + lie * Vector3(out.x * 0.12, 0.08 + randf() * 0.12, out.y * 0.12), lie * Vector3(out.x * fast, randf_range(0.6, 2.4), out.y * fast), left / drops, tint())
 	if gentle or power >= 2.0:
 		# A jet pushes, and a wave carries things off.
 		for thing in _things(0.1 if gentle else radius + 1.5):
 			var off := way.normalized() if gentle else (thing.middle() - at).normalized() + Vector3.UP * 0.2
 			thing.sleeping = false
 			thing.apply_central_impulse(off * minf(litres * (1.2 if gentle else 3.0), thing.mass * (0.6 if gentle else 4.0)))
+
+
+## How much of its water is ink, and how much is soil.
+func tint() -> Vector2:
+	return Vector2(1.0 if ball.can("ink") else 0.0, SOIL if ball.can("mud") else 0.0)
+
+
+## Ink runs into every bottle for it that stands near enough.
+func _fill_bottles() -> void:
+	for thing in _things(radius + FILLS):
+		if thing.fill_up():
+			cast.say("The bottle is full", "Ink of your own making. It writes as well as any.")
+
+
+## It puts out what burns, and whatever it hits sticks fast in it.
+func _mud() -> void:
+	var matter := Matter.current
+	var litres := much("mud") * share
+	if only:
+		matter.douse(only)
+	else:
+		matter.douse_near(at, radius + (0.15 if gentle else 0.4))
+	if ball.can("ink"):
+		_fill_bottles()
+	if is_trail:
+		return
+	if gentle:
+		_smooth_over()
+		if stuff == "" or ball.is_solid() and body:
+			# A lump of it that lies there doesn't run.
+			return
+	for thing in _things(radius + 0.1):
+		if not thing.facts.has("rooted"):
+			thing.stick()
+	if litres > 0.0 and not _makes_heap():
+		slop(litres)
+
+
+## Mud lies on the ground in a low heap, or runs down the wall that it hit.
+func slop(litres: float) -> void:
+	# It is as much soil as water.
+	var all := litres * 1.8
+	var drops := clampi(roundi(all * 2.0), 1, 4 if gentle else MOST_DROPS)
+	var lie := Shapes.upright_on(normal)
+	# About as wide as so much of it would run by itself.
+	var wide_out := 0.32 * pow(all, 1.0 / 3.0)
+	for n in drops:
+		var out := Vector2.from_angle(randf() * TAU) * sqrt(randf()) * wide_out
+		Matter.current.water.add_drop(at + lie * Vector3(out.x * 0.3, 0.06 + randf() * 0.1, out.y * 0.3), lie * Vector3(out.x * 1.9, randf_range(0.8, 1.7), out.y * 1.9), all / drops, tint())
+
+
+## Mud that goes round somebody fills in the footprints behind them.
+func _smooth_over() -> void:
+	for steps in PastSteps.all:
+		if steps.player == circles:
+			steps.fill_in()
 
 
 ## On open water it makes ice to walk on. Anywhere else it makes frost.
@@ -256,6 +333,8 @@ func _chill() -> void:
 	var reach := maxf(own, minf(wide, 5.0))
 	if only:
 		only.chill()
+		if is_arrow and not gentle and Mending.break_up(only):
+			cast.say("The jug splits", "Ice in the cracks has pushed it apart. Earth and Pull put it together again.")
 		return
 	if is_trail:
 		matter.freeze_near(at, radius + 0.3)
@@ -310,6 +389,12 @@ func _rain() -> void:
 	cast.world.add_child(cloud)
 
 
+## It rises here, and comes down where something is hidden.
+func _rainbow() -> void:
+	if _leaves():
+		cast.world.add_child(Rainbow.new().left_by(self))
+
+
 ## Hot water wells up.
 func _spring() -> void:
 	if gentle and not first or is_trail:
@@ -347,7 +432,9 @@ func _grow() -> void:
 		wait.tween_interval(maxf((Blaze.BURNS_FOR.get(stuff, 1.6) as float) + 0.6, HEAPS if _makes_heap() else 0.0))
 		wait.tween_callback(func() -> void: _come_up(at, reach * 1.2, true))
 	elif _is_on_ground() or stuff == "water":
-		_on_top(func(there: Touch) -> void: there.plant(reach))
+		_on_top(func(there: Touch) -> void:
+			if gentle or not there.shoot_up():
+				there.plant(reach))
 	elif gentle:
 		# What goes round somebody leaves a trail.
 		_come_up(at, reach)
@@ -374,6 +461,29 @@ func wake(pot: Thing) -> void:
 	grow.tween_method(sprout, 0.25, 1.0, 0.9).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	cast.world.add_child(Growth.petals(pot.middle() + Vector3.UP * 0.2, 10, 0.12))
 	cast.say("The plant lifts its head", "It has come into flower.")
+
+
+## With Strength it shoots up into a stalk to climb, as tall as the wall beside it or as a
+## tree. False where it has no room for that.
+func shoot_up() -> bool:
+	if power < TREE or normal.y < 0.6 or not _is_on_ground():
+		return false
+	var tall := Beanstalk.TALL * sqrt(power / TREE) * (1.4 if ball.can("lush") else 1.0)
+	var room := Beanstalk.plan(at, minf(tall, Beanstalk.TALLEST))
+	if room.is_empty():
+		return false
+	var stalk := Beanstalk.new()
+	stalk.player = cast.player
+	stalk.full = room.full
+	stalk.lean = room.lean
+	stalk.spell = cast.after(INF if ball.can("root") else Beanstalk.STAYS * power / TREE)
+	stalk.position = room.at
+	cast.world.add_child(stalk)
+	cast.world.add_child(Shapes.dust_ring(stalk.position + Vector3.UP * 0.05, Color("b59b74"), 1.3, 20))
+	cast.world.add_child(Shapes.clods(stalk.position + Vector3.UP * 0.05, Color("6b5138"), 26, 0.16, 5.0))
+	cast.player.arm().shake(0.08)
+	cast.say("A beanstalk shoots up", "Walk into it to climb. Water makes it taller.")
+	return true
 
 
 ## Something grows here. What comes up depends on what is there.
@@ -469,12 +579,31 @@ func _land() -> void:
 
 
 func _raise(heap: Mound, ground: Dictionary) -> void:
-	# What has roots holds it together for good.
-	heap.spell = null if ball.can("root") else cast.after(Mound.STAYS)
+	# What has roots holds it together for good, and so does mud that has set like brick.
+	heap.spell = null if ball.can("root") or ball.can("mud") else cast.after(Mound.STAYS)
 	heap.position = ground.position
 	heap.rider = cast.player
 	heap.set_meta("stuff", "stone" if heap.is_molten else Matter.current.stuff_of(ground.collider, ground.position))
 	cast.world.add_child(heap)
+
+
+## Dust settles on everything round here, or only on the thing that an arrow of it hits.
+func _dust() -> void:
+	if _leaves() or is_arrow and only and not gentle:
+		cast.world.add_child(Dust.new().left_by(self))
+
+
+## Stones that the light has gone into roll out of it. They can be picked up.
+func _glow_stone() -> void:
+	if not _leaves():
+		return
+	for n in clampi(2 + size * 2, 1, 8):
+		var stone := GlowStone.make(power)
+		var out := Vector3.FORWARD.rotated(Vector3.UP, n * 2.4 + at.x)
+		stone.position = at + normal * (radius * 0.5 + 0.15) + out * 0.12
+		stone.linear_velocity = out * ROLLS * randf_range(0.6, 1.2) + normal * 2.2
+		stone.home = at
+		cast.world.add_child(stone)
 
 
 # --- Fire --------------------------------------------------------------------------------
@@ -493,6 +622,8 @@ func _warm() -> void:
 		thing.damp = minf(thing.damp, 0.01)
 	if gentle:
 		return
+	if is_arrow:
+		_burst_open()
 	if Ice.current:
 		Ice.current.melt_near(at, reach)
 	matter.water.melt(at, reach)
@@ -500,6 +631,17 @@ func _warm() -> void:
 		var dried := matter.water.drink(at, reach, 4.0 * much("warm") * share)
 		for n in mini(ceili(dried), 5):
 			matter.puff(at + Vector3(randf_range(-1, 1), 0.2, randf_range(-1, 1)) * reach * 0.6, Color("eef3f6"), 0.3)
+
+
+## The steam of an arrow has nowhere to go inside what it hit. A door or a window flies
+## open, and a jug flies apart.
+func _burst_open() -> void:
+	Matter.current.puff(at + normal * 0.15, Color("eef3f6"), 0.5)
+	if body is DoorsAndWindows:
+		if (body as DoorsAndWindows).burst(at):
+			cast.say("It bursts open", "The steam had nowhere else to go.")
+	elif only and Mending.break_up(only, 3.0):
+		cast.say("The jug bursts", "The steam had nowhere else to go. Earth and Pull put it together again.")
 
 
 ## Melted rock, which cools to stone.

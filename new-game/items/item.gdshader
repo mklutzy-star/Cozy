@@ -28,6 +28,8 @@ uniform vec3 fire_near = vec3(0.0);
 uniform float wet = 0.0;
 // Above 0 once Wake has given it a life of its own.
 uniform float awake = 0.0;
+// How much dust lies on it. Every finger that has touched it shows in that.
+uniform float dusted = 0.0;
 
 varying vec3 tint;
 varying vec3 spot;
@@ -44,6 +46,23 @@ void vertex() {
 	if (!OUTPUT_IS_SRGB) {
 		tint = pow(tint, vec3(2.2));
 	}
+}
+
+// The marks of four fingers side by side, here and there. `on` is in metres.
+float fingers(vec2 on) {
+	vec2 at = (floor(on * 330.0) + 0.5) / 330.0 / vec2(0.074, 0.062);
+	vec2 cell = floor(at);
+	float mine = hash(cell + 3.0);
+	if (mine < 0.45) {
+		return 0.0;
+	}
+	at = fract(at) - 0.5 - (vec2(hash(cell + 7.0), hash(cell + 11.0)) - 0.5) * 0.18;
+	at.y += at.x * (mine - 0.72) * 1.6;
+	float n = clamp(floor(at.x * 4.6 + 2.0), 0.0, 3.0);
+	vec2 off = (at - vec2((n - 1.5) / 4.6, 0.10 - 0.07 * (n - 1.6) * (n - 1.6))) / vec2(0.085, 0.17);
+	float far = length(off);
+	// The ridges of the skin.
+	return far > 1.0 ? 0.0 : (fract(far * 2.6 + off.x * 0.3) < 0.62 ? 1.0 : 0.35);
 }
 
 void fragment() {
@@ -68,6 +87,18 @@ void fragment() {
 			ALBEDO = mix(ALBEDO, rime, thick < 0.07 ? 0.65 : 0.92);
 		} else {
 			ALBEDO *= 0.72;
+		}
+	}
+	if (dusted > 0.0) {
+		vec3 way = abs(out_from);
+		vec2 on = way.y > max(way.x, way.z) ? spot.xz : (way.x > way.z ? spot.zy : spot.xy + 0.03);
+		float grain = hash(floor(on * 150.0));
+		float lies = out_from.y > 0.5 ? 0.75 : 0.16;
+		float mark = fingers(on);
+		if (mark > 0.0 && dusted > 0.4) {
+			ALBEDO = mix(ALBEDO, vec3(0.60, 0.56, 0.47), mark * 0.9);
+		} else if (grain < lies * dusted) {
+			ALBEDO = mix(ALBEDO, vec3(0.47, 0.41, 0.31), 0.6);
 		}
 	}
 	ROUGHNESS = 1.0;

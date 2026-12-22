@@ -482,6 +482,8 @@ func _circle(delta: float) -> void:
 	_round += delta / (group.turns[_which] * (0.5 if goes_off else 1.0))
 	if _which == 0 and (ball.can("field") or ball.can("door")) and group.circles == cast.player:
 		_face_the_blow(delta)
+	elif _which == 0 and ball.can("chill") and group.circles == cast.player:
+		Ice.keep_under(cast.player, cast)
 	var middle := centre()
 	var out := group.turn * Vector3(_off.x, 0, _off.z).normalized().rotated(Vector3.UP, -TAU * _round - group.swung)
 	var full := Vector2(_off.x, _off.z).length()

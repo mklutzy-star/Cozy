@@ -21,6 +21,8 @@ uniform float rays = 0.0;
 uniform float sun = 0.0;
 uniform vec3 halo = vec3(1.0, 0.62, 0.30);
 uniform float glow = 0.0;
+// Nothing is drawn this near to the middle, for a ball that can be looked through.
+uniform float hole = 0.0;
 
 varying flat float own;
 varying flat float pixels;
@@ -89,7 +91,7 @@ void fragment() {
 			seen = to_sun < 0.13 ? vec4(1.0) : (to_sun < 0.19 ? vec4(1.0, 0.90, 0.55, 1.0) : vec4(1.0, 0.90, 0.55, max(0.4, seen.a)));
 		}
 	}
-	if (seen.a <= 0.0 || !shows(FRAGCOORD.xy, VIEWPORT_SIZE.y, seen.a)) {
+	if (far < hole || seen.a <= 0.0 || !shows(FRAGCOORD.xy, VIEWPORT_SIZE.y, seen.a)) {
 		discard;
 	}
 	ALBEDO = for_screen(seen.rgb);

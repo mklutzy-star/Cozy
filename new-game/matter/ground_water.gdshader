@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
 #include "res://magic/fx.gdshaderinc"
 // Water on the ground in flat bands of colour, with a pale rim. Where it is only
-// a film, the stones look darker instead.
+// a film, the stones look darker instead. UV2 is how much of it is ink, and how much soil.
 
 varying vec3 world;
 
@@ -36,6 +36,29 @@ void fragment() {
 	} else {
 		color = vec3(0.23, 0.44, 0.66);
 		alpha = 0.82;
+	}
+	// Ink: black, with a violet sheen that wanders.
+	if (UV2.x > 0.04 && depth >= 0.0005) {
+		float much = smoothstep(0.03, 0.3, UV2.x);
+		vec3 ink = ripple > 0.9 ? vec3(0.42, 0.38, 0.62) : (ripple > 0.62 ? vec3(0.14, 0.12, 0.24) : vec3(0.055, 0.05, 0.10));
+		color = mix(color, ink, much);
+		alpha = mix(alpha, 0.94, much);
+	}
+	// Mud: thick and dull, lit by the way it slopes, wet where it is thin. It ends in a lip.
+	float lip = UV2.y > 0.3 ? 0.0032 + 0.0022 * noise(world.xz * 9.0) : 0.0;
+	if (depth < lip) {
+		discard;
+	}
+	if (UV2.y > 0.12 && depth >= 0.0005) {
+		float much = smoothstep(0.1, 0.4, UV2.y);
+		vec3 up = normalize(cross(dFdy(world), dFdx(world)));
+		up = up.y < 0.0 ? -up : up;
+		float lit = dot(up, normalize(vec3(0.55, 0.7, 0.35)));
+		float clod = noise(floor(world.xz * 40.0) / 40.0 * 9.0);
+		vec3 mud = mix(vec3(0.20, 0.14, 0.08), vec3(0.44, 0.33, 0.21), clamp(lit * 1.25 - 0.35 + 0.35 * clod, 0.0, 1.0));
+		mud = lit > 0.93 && clod > 0.66 ? vec3(0.62, 0.52, 0.38) : mud;
+		color = mix(color, depth < lip + 0.0016 ? mud * 0.55 : mud, much);
+		alpha = mix(alpha, 1.0, much);
 	}
 	// Frozen: chalky, with veins, and still. It thaws in patches with a dark rim.
 	vec2 at = (floor(world.xz * 30.0) + 0.5) / 30.0;

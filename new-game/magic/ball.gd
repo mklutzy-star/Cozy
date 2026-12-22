@@ -22,7 +22,8 @@ const LITRES := 10.0
 
 ## Everything a ball can do. `needs` and `but` decide it: all of the first have to be
 ## in the ball and none of the second. `says` is what the page tells the player. The
-## game shows the ones with the longest `needs` first, because they are the rarest.
+## game shows the ones with the longest `needs` first, because they are the rarest. Those
+## that wait for the game to have sound have `waits`, and the page leaves them out.
 const DOES := {
 	"burn": {needs = ["fire"], but = ["water"], says = "Sets fire to what can burn."},
 	"molten": {needs = ["fire", "earth"], but = ["water"], says = "Melted rock, which cools to stone."},
@@ -32,7 +33,7 @@ const DOES := {
 
 	"soak": {needs = ["water"], but = ["fire", "wind", "earth"], says = "Soaks what it touches and puts out fire."},
 	"chill": {needs = ["water", "wind"], but = ["fire"], says = "Freezes what it touches."},
-	"steam": {needs = ["fire", "water"], but = ["earth", "wind"], says = "Bursts into steam. Glue lets go and glass mists over."},
+	"steam": {needs = ["fire", "water"], but = ["earth", "wind"], says = "Bursts into a cloud of steam. Glue lets go in it."},
 	"rain": {needs = ["fire", "water", "wind"], but = [], says = "Rains, and the rain is warm."},
 	"mud": {needs = ["water", "earth"], but = ["fire", "wind"], says = "Mud, which sticks where it lands and keeps any print."},
 	"spring": {needs = ["fire", "water", "earth"], but = ["wind"], says = "Hot water wells up where it lands."},
@@ -50,15 +51,15 @@ const DOES := {
 	"season": {needs = ["nature", "light", "dark"], but = [], says = "Flowers, fruit and seed, all in a moment."},
 
 	"blow": {needs = ["wind"], but = [], says = "Blows light things about."},
-	"hush": {needs = ["wind", "dark"], but = ["light"], says = "Carries every sound away."},
+	"hush": {needs = ["wind", "dark"], but = ["light"], waits = true, says = "Carries every sound away."},
 
 	"shine": {needs = ["light"], but = ["dark"], says = "Lights the place and shows what is hidden."},
-	"lens": {needs = ["light", "water"], but = ["dark", "fire", "wind", "earth"], says = "Makes small things look big."},
-	"rainbow": {needs = ["light", "water", "wind"], but = ["dark"], says = "Throws a rainbow."},
-	"glow_stone": {needs = ["light", "earth"], but = ["dark"], says = "Leaves stones that go on glowing."},
+	"lens": {needs = ["light", "water"], but = ["dark", "fire", "wind", "earth"], says = "Look through it, and things are twice as big."},
+	"rainbow": {needs = ["light", "water", "wind"], but = ["dark"], says = "Throws a rainbow that ends where something is hidden."},
+	"glow_stone": {needs = ["light", "earth"], but = ["dark"], says = "Leaves stones that go on glowing. Take one along."},
 
 	"hide": {needs = ["dark"], but = ["light"], says = "Hides whatever it covers."},
-	"ink": {needs = ["dark", "water"], but = ["light", "fire", "wind"], says = "Runs black, and can be written with."},
+	"ink": {needs = ["dark", "water"], but = ["light", "fire", "wind"], says = "Runs black, and fills any ink bottle near it."},
 	"memory": {needs = ["light", "dark"], but = [], says = "Shows who was here."},
 
 	# Balls of space that touch are one force field. Balls of space from one page that
@@ -79,7 +80,7 @@ const DOES := {
 	"pour": {needs = ["space", "water"], but = [], apart = true, says = "Water runs through it from the higher end."},
 	"passage": {needs = ["space", "earth"], but = [], apart = true, says = "Walls don't stop it."},
 	"held_open": {needs = ["space", "nature"], but = [], apart = true, says = "Roots hold it open for longer."},
-	"ear": {needs = ["space", "wind"], but = [], apart = true, says = "You can hear through to the other end."},
+	"ear": {needs = ["space", "wind"], but = [], apart = true, waits = true, says = "You can hear through to the other end."},
 	"window": {needs = ["space", "light"], but = [], apart = true, says = "You can see through to the other end."},
 	"secret": {needs = ["space", "dark"], but = ["light"], apart = true, says = "Nobody else can see that it is there."},
 }
@@ -91,14 +92,14 @@ const WITH := {
 	# One line of it, from the hand or from where it landed to the first thing it meets.
 	# What is solid makes a bar that can be walked on. The rest goes on touching what it hits.
 	"laser": {
-		"flame_line": {needs = ["burn"], but = [], says = "Burns through wood and melts ice, a line at a time."},
-		"steam_jet": {needs = ["warm"], but = [], says = "A jet of steam. It dries things and opens letters."},
+		"flame_line": {needs = ["burn"], but = [], says = "Lights what it hits and melts ice, from far away."},
+		"steam_jet": {needs = ["warm"], but = [], says = "A jet of steam that dries things. Glue lets go in it."},
 		"jet": {needs = ["soak"], but = [], says = "A jet that soaks, fills and pushes from far away."},
-		"ice_slide": {needs = ["chill"], but = [], says = "Ice grows along it, to walk or slide on."},
-		"plaster": {needs = ["mud"], but = [], says = "Mud sprays along it and sets like plaster."},
+		"ice_slide": {needs = ["chill"], but = [], says = "Ice grows along it, to walk on."},
+		"plaster": {needs = ["mud"], but = [], says = "Mud sets hard along it and makes a bridge."},
 		"bridge": {needs = ["earth"], but = ["dust", "mud"], says = "Stone grows along it and makes a bridge."},
-		"sandblast": {needs = ["dust"], but = [], says = "Sand wears through whatever it hits."},
-		"vine": {needs = ["nature"], but = [], says = "A vine takes hold of what it hits. Climb it, or pull."},
+		"sandblast": {needs = ["dust"], but = [], says = "Dust blows along it and shows every print."},
+		"vine": {needs = ["nature"], but = [], says = "A branch grows along it, to walk along."},
 		"gale": {needs = ["wind"], but = [], says = "A gale blows along one line."},
 		"sunbeam": {needs = ["shine"], but = [], says = "Bounces off glass, water and metal."},
 		"path_of_night": {needs = ["hide"], but = [], says = "Every lamp along it goes out."},
@@ -112,8 +113,8 @@ const WITH := {
 		"burst": {needs = ["warm"], but = [], says = "Steam bursts it open from the inside."},
 		"soak_through": {needs = ["soak"], but = [], says = "Soaks it right through."},
 		"split": {needs = ["chill"], but = [], says = "Freezes in the cracks and splits it."},
-		"plug": {needs = ["mud"], but = [], says = "Stops up a leak or a keyhole."},
-		"peg": {needs = ["earth"], but = ["wind", "mud"], says = "Sticks fast. Climb it, or hang things on it."},
+		"plug": {needs = ["mud"], but = [], says = "Stops up a leak, and sticks fast."},
+		"peg": {needs = ["earth"], but = ["wind", "mud"], says = "Sticks fast in a wall, and bears your weight."},
 		"finger_marks": {needs = ["dust"], but = [], says = "Dusts what it hits, and every finger mark shows."},
 		"branch": {needs = ["nature"], but = [], says = "Grows a branch where it hits."},
 		"pierce": {needs = ["wind"], but = [], says = "Goes right through, and on to the next thing."},
@@ -156,19 +157,19 @@ const WITH := {
 	},
 	# As big as before and twice as strong. It also does what it could never do before.
 	"strength": {
-		"melt_iron": {needs = ["burn"], but = [], says = "Hot enough to melt iron."},
+		"melt_iron": {needs = ["burn"], but = [], says = "Hot enough to light wet wood."},
 		"boil_dry": {needs = ["warm"], but = [], says = "Dries a flooded room in a moment."},
 		"wave": {needs = ["soak"], but = [], says = "Hits like a wave and carries things off."},
-		"hard_ice": {needs = ["chill"], but = [], says = "Ice as hard as iron, which the sun can't melt."},
+		"hard_ice": {needs = ["chill"], but = [], says = "Its ice stays for twice as long."},
 		"brick": {needs = ["mud"], but = [], says = "Sets as hard as brick."},
-		"break_stone": {needs = ["earth"], but = ["dust", "mud"], says = "Breaks through stone."},
+		"break_stone": {needs = ["earth"], but = ["dust", "mud"], says = "Comes down like a steam hammer."},
 		"old_prints": {needs = ["dust"], but = [], says = "Shows even old, faint prints."},
-		"tree": {needs = ["nature"], but = [], says = "Grows through stone, as tall as a tree."},
+		"tree": {needs = ["nature"], but = [], says = "Shoots up as tall as a tree. Climb it."},
 		"lift": {needs = ["wind"], but = [], says = "Lifts a cart, or you."},
-		"read_through": {needs = ["shine"], but = [], says = "Shines through paper, so you can read a sealed letter."},
+		"read_through": {needs = ["shine"], but = [], says = "Shines brighter, and further."},
 		"pitch_black": {needs = ["hide"], but = [], says = "No light gets in at all."},
 		"long_ago": {needs = ["memory"], but = [], says = "Shows longer ago."},
-		"unbroken": {needs = ["field"], but = [], says = "Nothing breaks it. It holds up a falling wall."},
+		"unbroken": {needs = ["field"], but = [], says = "Holds off even what is heavy."},
 		"wide_door": {needs = ["door"], but = [], says = "Lets things as big as a cart through."},
 	},
 	# It circles whoever cast it, and touches what comes near. Once it has landed it
@@ -183,7 +184,7 @@ const WITH := {
 		"stones": {needs = ["earth"], but = ["dust", "mud"], says = "Stones that stop what is thrown at you."},
 		"print_trail": {needs = ["dust"], but = [], says = "Prints show wherever you walk."},
 		"flower_trail": {needs = ["nature"], but = [], says = "Flowers come up wherever you walk."},
-		"clear_air": {needs = ["wind"], but = [], says = "Keeps rain, smoke and mist off you."},
+		"clear_air": {needs = ["wind"], but = [], says = "Blows everything light away from you."},
 		"moon": {needs = ["shine"], but = [], says = "Lights things from every side, so no mark stays hidden."},
 		"in_shadow": {needs = ["hide"], but = [], says = "You walk in shadow."},
 		"footsteps": {needs = ["memory"], but = [], says = "Shows who came this way before you."},

@@ -19,6 +19,8 @@ var home := Vector3.ZERO
 var count := 1
 var dips := 0
 var litres := 0.0
+## How much of what it holds is ink, and how much is soil, each from 0 to 1.
+var tint := Vector2.ZERO
 var leaking := false
 var lit := false
 var wet_for := 0.0
@@ -114,7 +116,7 @@ func about() -> String:
 	if id == "paper":
 		return "%d sheet%s. %s" % [count, "" if count == 1 else "s", facts.about]
 	if id == "ink":
-		return "%d dip%s left. %s" % [dips, "" if dips == 1 else "s", facts.about]
+		return "%s left. %s" % ["No ink" if dips == 0 else "1 dip" if dips == 1 else "%d dips" % dips, facts.about]
 	if id == "plant" and bloomed:
 		return "It is in flower."
 	if facts.has("litres"):
@@ -152,12 +154,22 @@ func is_seen() -> bool:
 	return look.is_inside_tree()
 
 
-func add_water(amount: float) -> float:
+func add_water(amount: float, its_tint := Vector2.ZERO) -> float:
 	if frozen > 0.0:
 		return 0.0
 	var taken := minf(amount, float(facts.litres) - litres)
+	tint = (tint * litres + its_tint * taken) / maxf(litres + taken, 0.001)
 	set_water(litres + taken)
 	return taken
+
+
+## Fills a bottle for ink to the brim. False if it isn't one, or is full.
+func fill_up() -> bool:
+	if id != "ink" or dips >= int(facts.dips):
+		return false
+	dips = facts.dips
+	Inventory.current.changed.emit()
+	return true
 
 
 func set_water(amount: float) -> void:
@@ -166,11 +178,17 @@ func set_water(amount: float) -> void:
 	var shape: Array = facts.water
 	if _water == null:
 		_water = _disc(1.0, WATER)
+	_paint(_water, _tone())
 	var full := litres / float(facts.litres)
 	_water.visible = litres > 0.02
 	_water.position.y = lerpf(shape[0], shape[2], full)
 	var wide := lerpf(shape[1], shape[3], full)
 	_water.scale = Vector3(wide, 1, wide)
+
+
+## The colour of what is in it.
+func _tone() -> Color:
+	return Water.tone(WATER, tint)
 
 
 func freeze_water() -> void:
@@ -181,7 +199,7 @@ func freeze_water() -> void:
 func thaw() -> void:
 	frozen = 0.0
 	cold = minf(cold, 1.5)
-	_paint(_water, WATER)
+	_paint(_water, _tone())
 
 
 ## Frost settles on it. If it is wet, it freezes to whatever it stands on.
@@ -202,7 +220,7 @@ func _thaw_a_little(delta: float) -> void:
 	var by := delta * (1.0 + Matter.FIRE_THAWS * fire_near.length())
 	if frozen > 0.0:
 		frozen -= by
-		_paint(_water, WATER.lerp(ICE, clampf(frozen / 9.0, 0.0, 1.0)))
+		_paint(_water, _tone().lerp(ICE, clampf(frozen / 9.0, 0.0, 1.0)))
 		if frozen <= 0.0:
 			thaw()
 	if cold <= 0.0:

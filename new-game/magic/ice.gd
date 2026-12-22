@@ -10,8 +10,9 @@ const STAYS := 40.0
 const APART := 0.95
 const THICK := 0.14
 const MOST := 170
-## Ice forms this far round the detective.
+## Ice forms this far round the detective, on water no higher or lower than this.
 const ROUND_FEET := 1.9
+const STEP := 1.6
 const SPREADS := 7.0
 ## Over the last seconds of the spell its rim starts to go.
 const RIM_GOES := 9.0
@@ -48,6 +49,20 @@ static func holds(at: Vector3) -> bool:
 		return false
 	var plate: Dictionary = current._plates.get(_cell(at), {})
 	return not plate.is_empty() and absf(plate.level - at.y) < 0.4 and current._time < plate.melts + 0.4
+
+
+## Water freezes under the detective's feet for as long as this casting goes on.
+static func keep_under(someone: Player, casting: PageCast) -> void:
+	if current and is_instance_valid(current.spell):
+		return
+	var ahead := someone.global_position + Vector3(someone.velocity.x, 0, someone.velocity.z) * 0.22
+	if absf(Matter.current.water_top(ahead) - ahead.y) > STEP:
+		return
+	var ice := Ice.new()
+	ice.player = someone
+	ice.spell = casting.clock
+	casting.world.add_child(ice)
+	casting.say("The water freezes under your feet", "For as long as the ice goes round you. It's slippery.")
 
 
 func _ready() -> void:
@@ -157,7 +172,7 @@ func _freeze_round(at: Vector3, reach: float, most: int) -> void:
 			return
 		var spot := _middle(cell)
 		var level := Matter.current.water_top(Vector3(spot.x, 0, spot.y))
-		if level < -100.0 or absf(level - at.y) > 1.6:
+		if level < -100.0 or absf(level - at.y) > STEP:
 			continue
 		if not Matter.current.ray(Vector3(spot.x, level + 0.5, spot.y), Vector3(spot.x, level - 0.02, spot.y), Matter.GROUND).is_empty():
 			continue

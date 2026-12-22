@@ -23,6 +23,8 @@ const CLIMB_SPEED := 1.9
 ## How fast water carries them up, and how much slower they are in it.
 const SWIMS_UP := 1.3
 const SWIMS := 0.6
+## And this much of it in mud.
+const WADES := 0.5
 const MIN_ZOOM := 1.8
 const MAX_ZOOM := 7.0
 const SHOULDER := 0.5
@@ -100,6 +102,8 @@ func _physics_process(delta: float) -> void:
 		speed *= bubble.pace()
 	if _swims:
 		speed *= SWIMS
+	elif is_on_floor() and Matter.current.water.is_mud(global_position):
+		speed *= WADES
 	var direction := way_of(stick)
 	var riding := carried != Vector3.INF
 

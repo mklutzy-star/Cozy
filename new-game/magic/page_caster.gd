@@ -54,9 +54,10 @@ func begin() -> void:
 		hud.say("You need the book of marks", "Look on the market table.")
 		return
 	var missing: Array[String] = []
-	for need: Array in [["quill", "a quill"], ["ink", "ink"]]:
-		if Inventory.current.find(need[0]) == null:
-			missing.append(need[1])
+	if Inventory.current.find("quill") == null:
+		missing.append("a quill")
+	if Inventory.current.ink() == null:
+		missing.append("ink")
 	book.missing = " and ".join(missing)
 	_take_up_quill()
 	player.busy = true

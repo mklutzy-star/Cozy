@@ -216,7 +216,10 @@ func _build() -> void:
 	_heart = null
 	_fit()
 	var bare := ball.kinds() - int(ball.has("space")) <= 0
-	if not bare:
+	if ball.can("lens"):
+		_show(ball_mesh(), _skin("lens", func() -> Dictionary: return {}), _parts if not ball.has("space") else _inner)
+		_crown()
+	elif not bare:
 		_show(ball_mesh(), skin_of_ball(), _turning)
 		_crown()
 	if ball.has("nature"):
@@ -295,6 +298,9 @@ func _crown() -> void:
 			values["sun"] = 0.0 if plain and not ball.has("fire") and not ball.has("wind") else 1.0
 			values["halo"] = _tone(Color(1.0, 0.90, 0.60))
 			values["glow"] = 1.0
+			if ball.can("lens"):
+				values["glow"] = 0.0
+				values["hole"] = edge * 1.12
 		elif ball.has("fire") and not ball.can("black_fire"):
 			values["halo"] = _tone(Color(1.0, 0.58, 0.26))
 			values["glow"] = 0.8 if plain else 0.45

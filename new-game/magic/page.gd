@@ -250,14 +250,14 @@ func words() -> String:
 ## the symbols make of it, and then the rest.
 func lines(most := 4) -> Array[String]:
 	var said: Array[String] = []
-	var does := ball.does()
-	for id in does.slice(0, 2):
+	var does := ball.does().filter(func(id: String) -> bool: return not Ball.DOES[id].has("waits"))
+	for id: String in does.slice(0, 2):
 		said.append(Ball.DOES[id].says)
 	for symbol in SYMBOLS:
 		if first.has(symbol) or later.has(symbol):
 			for id in ball.with(symbol).slice(0, 1):
 				said.append(Ball.WITH[symbol][id].says)
-	for id in does.slice(2):
+	for id: String in does.slice(2):
 		said.append(Ball.DOES[id].says)
 	return said.slice(0, most)
 

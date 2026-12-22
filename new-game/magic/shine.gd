@@ -6,16 +6,13 @@ extends Aura
 ## How big the star is that a ball of light leaves where it breaks, and how it bobs.
 const STAR := 0.07
 const BOBS := 0.08
-## How far round the end of a beam it reaches, and how far back along it.
+## How far round the end of a beam it reaches.
 const SPOT := 1.5
-const ALONG := 7.0
 
 static var all: Array[Shine] = []
 
 ## Light and dark together don't show it golden, but pale.
 var is_memory := false
-## For a beam, where the part of it begins that lights up the ground. Otherwise its middle.
-var from := Vector3.ZERO
 
 var _glow: Glow
 var _star: SpellLook
@@ -32,7 +29,6 @@ func _exit_tree() -> void:
 
 func _ready() -> void:
 	super()
-	from = global_position
 	_base = global_position
 	Traces.wake(cast.world)
 	if carrier == null and not is_memory:
@@ -59,16 +55,8 @@ func _leave_a_star() -> void:
 func _go(_delta: float) -> void:
 	if _star:
 		global_position = _base + Vector3.UP * (0.25 * sqrt(grown) + BOBS * sin(_age * 1.7))
-		from = global_position
 		_star.radius = maxf(STAR * grown, 0.004)
 		_glow.energy = 1.5 * sqrt(power) * grown
-
-
-func _follow() -> void:
-	super()
-	if not is_instance_valid(carrier):
-		return
-	from = carrier.before(ALONG) if carrier is SpellLaser else global_position
 
 
 ## How much of it falls on a place, from 0 to 1.
