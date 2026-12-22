@@ -33,6 +33,7 @@ var _title := Label.new()
 var _body := Label.new()
 var _say_for := 0.0
 var _fingers: Dictionary[int, TouchZone] = {}
+var _dials: Array[SpellDial] = []
 
 
 static func font() -> Font:
@@ -93,6 +94,22 @@ func _process(delta: float) -> void:
 	_say_for -= delta
 	_title.modulate.a = clampf(_say_for * 2.0, 0.0, 1.0)
 	_body.modulate.a = _title.modulate.a
+	_show_dials()
+
+
+## One dial for each spell that is still going, along the top.
+func _show_dials() -> void:
+	for dial in _dials.duplicate():
+		if not is_instance_valid(dial.spell):
+			_dials.erase(dial)
+			dial.queue_free()
+	for spell in LastingSpell.all:
+		if not _dials.any(func(dial: SpellDial) -> bool: return dial.spell == spell):
+			var dial := SpellDial.new(spell)
+			_dials.append(dial)
+			_root.add_child(dial)
+	for n in _dials.size():
+		_dials[n].position = Vector2(104.0 + (SpellDial.RADIUS * 2.0 + 10.0) * n, 28.0)
 
 
 ## Shows a line at the top for a few seconds.

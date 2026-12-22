@@ -1,6 +1,6 @@
 class_name Opening
 extends StaticBody3D
-## A way through a wall. The stone parts like a curtain, and closes again later.
+## A way through a wall. Its stones move aside, and come back later.
 ## The wall's own mesh and collision are swapped for copies with a hole cut in
 ## them, so it works on any building.
 
@@ -11,12 +11,21 @@ const DEEPEST := 14.0
 const BEFORE := 0.9
 ## The steepest the floor can be.
 const SLOPE := 0.65
+## Stones across and up that the wall comes apart into.
+const COLUMNS := 4
+const ROWS := 6
+## Seconds they shiver before they move.
+const SHIVERS := 0.42
+## Grit falls this many seconds before it closes.
+const WARNS := 5.0
+const DUST := Color("c2b59c")
 
 static var current: Opening
 
 ## The solid parts of the world that can be opened.
 var buildings: Array[Node] = []
 var player: Player
+var spell: LastingSpell
 var wide := 1.3
 
 var _deep := 0.6
@@ -26,8 +35,10 @@ var _far_floor := 0.0
 var _apron := 0.05
 var _swapped: Array = []
 var _shapes: Array[CollisionShape3D] = []
-var _leaves: Array[MeshInstance3D] = []
+## The stones that move aside: {part, middle, side, wait}.
+var _blocks: Array[Dictionary] = []
 var _time := 0.0
+var _since_dust := 0.0
 var _skin: StandardMaterial3D
 var _closing := false
 
@@ -54,7 +65,8 @@ func open() -> bool:
 	for shape in _shapes_near():
 		_cut_shape(shape, hole)
 	_line()
-	_part_curtain()
+	_add_blocks()
+	_part_stones()
 	Matter.current.water.recheck()
 	return true
 
@@ -63,19 +75,30 @@ func _physics_process(delta: float) -> void:
 	if Matter.current.paused or _closing:
 		return
 	_time += delta
-	if _time > STAYS and not _is_someone_inside():
+	_since_dust += delta
+	if _time > STAYS - WARNS and _since_dust > 0.5:
+		# Grit runs down from the top: it is about to close.
+		_since_dust = 0.0
+		add_child(Shapes.clods(Vector3(randf_range(-0.4, 0.4) * wide, _top() - 0.05, randf_range(0.0, _deep)), DUST.darkened(0.2), 6, 0.035, 0.3))
+	if (_time > STAYS or not is_instance_valid(spell)) and not _is_someone_inside():
 		close()
 
 
+## The stones come back, last out first in, and land with a thud.
 func close() -> void:
 	_closing = true
+	if is_instance_valid(spell):
+		spell.stop()
 	var shut := create_tween().set_parallel()
-	for n in 2:
-		var side := -1.0 if n == 0 else 1.0
-		_leaves[n].visible = true
-		shut.tween_property(_leaves[n], "scale:x", 1.0, 0.8)
-		shut.tween_property(_leaves[n], "position:x", side * wide / 4.0, 0.8)
+	for block in _blocks:
+		block.part.visible = true
+		_place_block(block, 1.0)
+		shut.tween_method(func(t: float) -> void: _place_block(block, t), 1.0, 0.0, 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN).set_delay(0.42 - block.wait * 0.8 + randf() * 0.06)
 	await shut.finished
+	for n in 5:
+		get_parent().add_child(Shapes.smoke(global_transform * Vector3(randf_range(-0.5, 0.5) * wide, _top() * n / 5.0, -0.12), DUST, 3, 0.5, 0.5, 0.9))
+	if player.global_position.distance_to(global_position) < 12.0:
+		player.arm().shake(0.09)
 	_restore()
 	queue_free()
 
@@ -363,21 +386,90 @@ func _line() -> void:
 	_solid(faces)
 
 
-func _part_curtain() -> void:
+## The stones that fill the hole. Before they move, they look like the wall.
+func _add_blocks() -> void:
+	var tall := _top() / ROWS
+	var across := wide / COLUMNS
+	for row in ROWS:
+		var edges: Array[float] = [-wide / 2.0]
+		# Every other row is shifted by half a stone.
+		var edge := -wide / 2.0 + across * (1.0 if row % 2 == 0 else 0.5)
+		while edge < wide / 2.0 - 0.01:
+			edges.append(edge)
+			edge += across
+		edges.append(wide / 2.0)
+		for n in edges.size() - 1:
+			var low := Vector3(edges[n] + 0.003, row * tall + 0.003, -0.01)
+			var size := Vector3(edges[n + 1] - 0.003, (row + 1) * tall - 0.003, 0.17) - low
+			var middle := low + size / 2.0
+			var part := MeshInstance3D.new()
+			part.mesh = _block(low, size)
+			part.material_override = _skin
+			part.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+			add_child(part)
+			var side := signf(middle.x) if absf(middle.x) > 0.04 else (1.0 if row % 4 == 0 else -1.0)
+			_blocks.append({part = part, middle = middle, side = side, wait = absf(middle.x) * 0.22 + row * 0.03 + randf() * 0.09})
+
+
+## A box whose points are where it stands in the wall, so that the wall's
+## picture runs on across it, and goes with it when it moves.
+static func _block(low: Vector3, size: Vector3) -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	var box := BoxMesh.new()
+	box.size = size
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.append_from(box, 0, Transform3D(Basis.IDENTITY, low + size / 2.0))
+	return tool.commit()
+
+
+## Where a stone is on its way from its place (0) into the side of the hole (1).
+func _place_block(block: Dictionary, t: float) -> void:
+	var middle: Vector3 = block.middle
+	var slide := smoothstep(0.2, 1.0, t)
+	var at := Vector3(lerpf(middle.x, block.side * (wide / 2.0 + 0.02), slide), middle.y, middle.z - 0.16 * sin(PI * clampf(t * 1.25, 0.0, 1.0)))
+	var turn := Basis(Vector3.UP, block.side * slide * 1.2).scaled_local(Vector3(1.0 - 0.94 * pow(slide, 3.0), 1.0, 1.0))
+	block.part.transform = Transform3D(turn, at) * Transform3D(Basis.IDENTITY, -middle)
+
+
+func _part_stones() -> void:
+	_glow_in_joints()
 	var part := create_tween().set_parallel()
-	for n in 2:
-		var side := -1.0 if n == 0 else 1.0
-		var slab := BoxMesh.new()
-		slab.size = Vector3(wide / 2.0, _top(), 0.1)
-		var leaf := MeshInstance3D.new()
-		leaf.mesh = slab
-		leaf.material_override = _skin
-		leaf.position = Vector3(side * wide / 4.0, _top() / 2.0, 0.03)
-		leaf.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		add_child(leaf)
-		_leaves.append(leaf)
-		part.tween_property(leaf, "scale:x", 0.02, 1.0).set_trans(Tween.TRANS_SINE)
-		part.tween_property(leaf, "position:x", side * wide / 2.0, 1.0).set_trans(Tween.TRANS_SINE)
+	for block in _blocks:
+		part.tween_method(func(_t: float) -> void:
+			block.part.position = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1.5, 0)) * 0.007, 0.0, 1.0, SHIVERS)
+		part.tween_method(func(t: float) -> void: _place_block(block, t), 0.0, 1.0, 0.55).set_delay(SHIVERS + block.wait)
+		part.tween_callback(_shed_dust.bind(block)).set_delay(SHIVERS + block.wait + 0.1)
 	part.finished.connect(func() -> void:
-		for leaf in _leaves:
-			leaf.visible = false)
+		for block in _blocks:
+			block.part.visible = false)
+
+
+func _shed_dust(block: Dictionary) -> void:
+	if randf() < 0.45:
+		add_child(Shapes.clods(block.middle + Vector3(0, 0, -0.15), DUST.darkened(0.25), 3, 0.05, 0.9))
+	if randf() < 0.4:
+		add_child(Shapes.smoke(block.middle + Vector3(0, 0, -0.2), DUST, 2, 0.4, 0.25, 0.9))
+
+
+## Light runs out along the joints from where the seal lay.
+func _glow_in_joints() -> void:
+	var words: Dictionary = SpellBook.SPELLS.earth
+	var skin := ShaderMaterial.new()
+	skin.shader = load("res://magic/cracks.gdshader")
+	skin.set_shader_parameter("color", words.color)
+	skin.set_shader_parameter("pale", words.pale)
+	skin.set_shader_parameter("stones", Vector2(COLUMNS, ROWS))
+	skin.set_shader_parameter("across", Vector2(wide, _top()))
+	var sheet := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(wide, _top())
+	sheet.mesh = quad
+	sheet.material_override = skin
+	sheet.position = Vector3(0, _top() / 2.0, -0.035)
+	sheet.rotation.y = PI
+	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(sheet)
+	var glow := create_tween()
+	glow.tween_method(func(grown: float) -> void: skin.set_shader_parameter("grown", grown), 0.0, 1.0, SHIVERS)
+	glow.tween_method(func(fade: float) -> void: skin.set_shader_parameter("fade", fade), 1.0, 0.0, 0.25)
+	glow.tween_callback(sheet.queue_free)

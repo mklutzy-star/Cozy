@@ -91,10 +91,13 @@ static func _end(stroke: PackedVector2Array, outer: bool) -> Vector2:
 static func model(sign_name: String) -> Array[PackedVector2Array]:
 	var shape: Array = {
 		"push": [[[-0.09, 0.62], [0.0, 0.74], [0.09, 0.62]]],
+		"pull": [[[-0.09, 0.75], [0.0, 0.63], [0.09, 0.75]]],
 		"part": [[[-0.035, 0.6], [-0.09, 0.76]], [[0.035, 0.6], [0.09, 0.76]]],
-		"rise": [[[0.0, 0.6], [0.0, 0.77]]],
+		"join": [[[-0.09, 0.6], [-0.035, 0.76]], [[0.09, 0.6], [0.035, 0.76]]],
+		"rise": [[[0.0, 0.6], [0.0, 0.78]]],
+		"rest": [[[-0.1, 0.69], [0.1, 0.69]]],
 	}[sign_name]
-	var places: Array = {"push": [0.0], "part": [-PI / 2.0, PI / 2.0], "rise": [0.0, TAU / 3.0, -TAU / 3.0]}[sign_name]
+	var places: Array = [-PI / 2.0, PI / 2.0] if sign_name in ["part", "join"] else [0.0]
 	var strokes: Array[PackedVector2Array] = []
 	for place: float in places:
 		for line: Array in shape:

@@ -28,6 +28,7 @@ var _lift_to := 0.0
 var _since_look := 0.0
 var _distance := 3.6
 var _ball := SphereShape3D.new()
+var _shake := 0.0
 
 @onready var camera: Camera3D = $Camera
 
@@ -45,6 +46,14 @@ func _physics_process(delta: float) -> void:
 	_distance = minf(_room_behind(_lift), _distance + GROW_SPEED * delta)
 	camera.position = Vector3(0, sin(_lift), cos(_lift)) * _distance
 	camera.h_offset = minf(camera.h_offset + delta * 2.0, _room_beside())
+	_shake = move_toward(_shake, 0.0, delta * 0.25)
+	camera.v_offset = randf_range(-1.0, 1.0) * _shake * 0.35
+	camera.rotation.z = randf_range(-1.0, 1.0) * _shake * 0.12
+
+
+## A jolt that dies away. 0.1 is a heavy thud.
+func shake(amount: float) -> void:
+	_shake = maxf(_shake, amount)
 
 
 ## How far the camera is from the detective's shoulders.

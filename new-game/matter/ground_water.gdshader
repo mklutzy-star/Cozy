@@ -36,6 +36,13 @@ void fragment() {
 		color = vec3(0.23, 0.44, 0.66);
 		alpha = 0.82;
 	}
+	if (UV.y > 0.5 && depth > 0.0009) {
+		// Frozen: chalky, with veins, and still.
+		vec2 at = (floor(world.xz * 30.0) + 0.5) / 30.0;
+		float vein = abs(sin(at.x * 9.0 + sin(at.y * 13.0) * 1.3) * cos(at.y * 7.0 - sin(at.x * 5.0)));
+		color = vein < 0.09 ? vec3(0.97, 0.995, 1.0) : (speck > 0.5 ? vec3(0.74, 0.87, 0.95) : vec3(0.68, 0.83, 0.92));
+		alpha = 0.93;
+	}
 	ALBEDO = OUTPUT_IS_SRGB ? color : pow(color, vec3(2.2));
 	ALPHA = alpha;
 }

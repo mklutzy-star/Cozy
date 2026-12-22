@@ -31,6 +31,15 @@ func raised_ground() -> ShaderMaterial:
 	return paint
 
 
+## The height of the sea or the tarn over a spot, or -1000 where it is dry.
+func water_level(x: float, z: float) -> float:
+	var ground := height_at(x, z)
+	var from_tarn := (Vector2(x, z) - IslandBuilder.TARN_CENTRE).abs()
+	if ground < IslandBuilder.TARN_LEVEL and maxf(from_tarn.x, from_tarn.y) < 38.0:
+		return IslandBuilder.TARN_LEVEL
+	return 0.0 if ground < 0.0 else -1000.0
+
+
 ## Ground height in metres at a world position. Sea level is 0.
 func height_at(x: float, z: float) -> float:
 	var half := _west if x < (_west.position.x + _east.position.x) / 2.0 else _east

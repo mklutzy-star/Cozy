@@ -4,22 +4,24 @@ extends RefCounted
 ## what is there decides the result. Nothing is off limits.
 
 const SPELLS := {
-	"fire": {element = "Fire", name = "Kindle", color = Color("ff9a4a"), pale = Color("ffd27a"), does = "It puts heat on whatever you aim at."},
-	"water": {element = "Water", name = "Fill", color = Color("8fd8f0"), pale = Color("d8f2ff"), does = "It brings water to wherever you aim."},
-	"earth": {element = "Earth", name = "Mend", color = Color("d99a63"), pale = Color("f0c98a"), does = "It holds things together, or raises the ground."},
-	"wind": {element = "Wind", name = "Sweep", color = Color("fbf6e6"), pale = Color("ffffff"), does = "It gathers whatever is light enough."},
-	"spirit": {element = "Spirit", name = "Keep company", color = Color("dfeaff"), pale = Color("ffffff"), keeps_paper = true, does = "It shows what a place or a thing remembers."},
-	"barrier": {element = "Barrier", name = "Threshold", color = Color("cfe0ff"), pale = Color("e9f1ff"), keeps_paper = true, does = "It stands a wall wherever you aim."},
-	"nature": {element = "Nature", name = "Quicken", color = Color("a9d873"), pale = Color("e36a72"), keeps_paper = true, does = "It makes things grow wherever you aim."},
+	"fire": {element = "Fire", name = "Kindle", color = Color("ff9a4a"), pale = Color("ffd27a"), gesture = "throw", does = "It puts heat on whatever you aim at."},
+	"water": {element = "Water", name = "Fill", color = Color("8fd8f0"), pale = Color("d8f2ff"), gesture = "raise", does = "It brings water to wherever you aim."},
+	"earth": {element = "Earth", name = "Mend", color = Color("d99a63"), pale = Color("f0c98a"), gesture = "shut", does = "It holds things together, or raises the ground."},
+	"wind": {element = "Wind", name = "Sweep", color = Color("fbf6e6"), pale = Color("ffffff"), gesture = "sweep", does = "It gathers whatever is light enough."},
+	"spirit": {element = "Spirit", name = "Keep company", color = Color("dfeaff"), pale = Color("ffffff"), gesture = "cup", keeps_paper = true, does = "It shows what a place or a thing remembers."},
+	"barrier": {element = "Barrier", name = "Threshold", color = Color("cfe0ff"), pale = Color("e9f1ff"), gesture = "halt", seal = "fill", keeps_paper = true, does = "It stands a wall wherever you aim."},
+	"nature": {element = "Nature", name = "Quicken", color = Color("a9d873"), pale = Color("e36a72"), gesture = "raise", keeps_paper = true, does = "It makes things grow wherever you aim."},
 }
 ## What a sign round the mark changes. Any pair not listed here does nothing yet.
 const SIGNED := {
-	"fire+push": {name = "Fire bolt", does = "It flies straight and lights whatever can burn."},
-	"water+push": {name = "Water bolt", does = "It flies straight and puts out fires."},
-	"wind+push": {name = "Gust", does = "It blows hard the way you face. Small flames go out, big ones run."},
-	"earth+part": {name = "Open wall", does = "It parts a wall like a curtain for half a minute."},
-	"earth+rise": {name = "Pillar", does = "It lifts the ground, and you with it."},
-	"wind+rise": {name = "Updraft", does = "It carries you and anything light into the air."},
+	"fire+rest": {name = "Wisp", gesture = "cup", seal = "hands", does = "It hatches a small living flame that follows you."},
+	"fire+push": {name = "Fire bolt", gesture = "throw", seal = "throw", does = "It flies straight and lights whatever can burn."},
+	"water+rest": {name = "Freeze", gesture = "press", does = "It turns water to ice you can walk on, and frosts anything else."},
+	"water+push": {name = "Water bolt", gesture = "throw", seal = "throw", does = "It flies straight and puts out fires."},
+	"wind+push": {name = "Gust", gesture = "halt", seal = "throw", does = "It blows hard the way you face. Small flames go out, big ones run."},
+	"earth+part": {name = "Open wall", gesture = "part", does = "It parts a wall like a curtain for half a minute."},
+	"earth+rise": {name = "Pillar", gesture = "raise", does = "It lifts the ground, and you with it."},
+	"wind+rise": {name = "Updraft", gesture = "raise", does = "It carries you and anything light into the air."},
 }
 const REACH := 8.0
 const BOLT_REACH := 30.0
@@ -70,6 +72,10 @@ static func words(spell: String, sign_name := "") -> Dictionary:
 
 static func _signed_target(both: String, aim: Aim) -> Dictionary:
 	match both:
+		"fire+rest":
+			return {things = [] as Array[Thing], at = aim.feet + Vector3(aim.way.x, 0, aim.way.z).normalized(), label = "Hatch a wisp"}
+		"water+rest":
+			return _to_freeze(aim)
 		"fire+push", "water+push":
 			var thing := aim.pick(BOLT_REACH, func(t: Thing) -> bool: return not t.id in TOO_SMALL)
 			if thing:
@@ -134,14 +140,47 @@ static func _on_surface(spell: String, aim: Aim) -> Dictionary:
 		found.stuff = Matter.current.stuff_of(aim.hit.collider, found.at)
 	else:
 		found.stuff = Matter.current.stuff_of(Matter.current.ground_body(), found.at)
+	found.merge(_open_water(aim), true)
 	match spell:
 		"fire":
-			found.label = {"wood": "Set the wood alight", "soil": "Burn the grass", "water": "Boil the water"}.get(found.stuff, "Scorch the stone")
+			found.label = {"wood": "Set the wood alight", "soil": "Burn the grass", "water": "Boil the water", "ice": "Melt the ice"}.get(found.stuff, "Scorch the stone")
 		"water":
 			found.label = "Pour water here"
 		"nature":
 			found.wide = 0.5
 			found.label = "Grow something here"
+	return found
+
+
+## Where the crosshair meets the sea or the tarn, if it does: {at, open_water}.
+static func _open_water(aim: Aim) -> Dictionary:
+	var level := Matter.current.water_top(aim.point)
+	if level < aim.point.y or aim.eye.y < level or aim.way.y > -0.001:
+		return {}
+	var at := aim.eye + aim.way * ((level - aim.eye.y) / aim.way.y)
+	var flat := Vector2(at.x - aim.feet.x, at.z - aim.feet.z).limit_length(REACH)
+	at = Vector3(aim.feet.x + flat.x, level, aim.feet.z + flat.y)
+	if Matter.current.water_top(at) != level:
+		return {}
+	return {at = at, open_water = true, normal = Vector3.UP, stuff = "water"}
+
+
+static func _to_freeze(aim: Aim) -> Dictionary:
+	var thing := aim.pick(REACH, func(t: Thing) -> bool: return not t.id in TOO_SMALL)
+	if thing:
+		var label := "Frost the %s"
+		if thing.lit or thing.burning >= 0.0:
+			label = "Freeze out the fire on the %s"
+		elif thing.litres > 0.05:
+			label = "Freeze the water in the %s"
+		elif thing.damp > 0.0:
+			label = "Freeze the %s where it is"
+		return {things = [thing] as Array[Thing], at = thing.global_position, label = label % thing.facts.name.to_lower()}
+	var found := _on_surface("water", aim)
+	found.wide = 1.2
+	found.label = {"water": "Freeze the puddle", "ice": "Freeze it harder"}.get(found.stuff, "Frost the %s" % {"soil": "ground"}.get(found.stuff, found.stuff))
+	if found.has("open_water"):
+		found.label = "Freeze the tarn" if found.at.y > 1.0 else "Freeze the sea"
 	return found
 
 
@@ -151,7 +190,9 @@ static func _on_thing(spell: String, thing: Thing) -> Dictionary:
 	var label := ""
 	match spell:
 		"fire":
-			if thing.facts.has("wick"):
+			if thing.frozen > 0.0:
+				label = "Thaw the ice in the %s"
+			elif thing.facts.has("wick"):
 				label = "Light the %s" if not thing.lit else "The %s is already lit"
 			elif thing.litres > 0.05:
 				label = "Warm the water in the %s"
@@ -164,7 +205,9 @@ static func _on_thing(spell: String, thing: Thing) -> Dictionary:
 			else:
 				label = "Bake the %s"
 		"water":
-			if thing.lit or thing.burning >= 0.0:
+			if thing.frozen > 0.0:
+				label = "Pour water over the %s"
+			elif thing.lit or thing.burning >= 0.0:
 				label = "Put out the %s" if not thing.facts.has("sheltered") else "Soak the %s"
 			elif thing.facts.has("litres") and thing.litres < thing.facts.litres - 0.05:
 				label = "Fill the %s"

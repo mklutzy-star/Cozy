@@ -13,24 +13,34 @@ var power := 1
 
 var _gone := 0.0
 var _since_puff := 0.0
-var _body := MeshInstance3D.new()
 
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
-	if spell == "fire":
-		var flame := Flame.new()
-		flame.tall = 0.26 + 0.06 * power
-		flame.position.y = -0.1
-		add_child(flame)
+	var wide := 0.09 + 0.025 * power
+	var body := MeshInstance3D.new()
 	var ball := SphereMesh.new()
-	ball.radius = 0.07 + 0.02 * power
-	ball.height = ball.radius * 2.0
-	ball.radial_segments = 7
-	ball.rings = 4
-	_body.mesh = ball
-	_body.material_override = Shapes.flat(SpellBook.SPELLS[spell].pale)
-	add_child(_body)
+	ball.radius = wide
+	ball.height = wide * 2.0
+	ball.radial_segments = 10
+	ball.rings = 6
+	body.mesh = ball
+	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(body)
+	if spell == "fire":
+		body.material_override = Shapes.flat(Color("fff0b8"))
+		body.scale = Vector3.ONE * 0.6
+		var flame := Flame.new()
+		flame.tall = 0.3 + 0.06 * power
+		flame.position.y = -0.12
+		add_child(flame)
+		add_child(Shapes.trail([Color("fff0b8"), Color("ffb03a"), Color("ee5a1c"), Color("8a2414", 0.0)], wide * 3.2, 0.24))
+	else:
+		var skin := ShaderMaterial.new()
+		skin.shader = load("res://matter/blob.gdshader")
+		skin.set_shader_parameter("wobble", 0.2)
+		body.material_override = skin
+		add_child(Shapes.trail([Color("d8f2ff"), Color("8fd8f0"), Color("4a86c0", 0.0)], wide * 2.0, 0.2))
 	reset_physics_interpolation()
 
 
@@ -47,9 +57,9 @@ func _physics_process(delta: float) -> void:
 	global_position = to
 	_gone += SPEED * delta
 	_since_puff += delta
-	if _since_puff > 0.05:
+	if _since_puff > 0.04:
 		_since_puff = 0.0
-		get_parent().add_child(Shapes.burst(from, SpellBook.SPELLS[spell].color, 3, 0.035, 0.15, 0.4, 1.0, 1.0))
+		get_parent().add_child(Shapes.sparks(from, SpellBook.SPELLS[spell].pale, 3, 0.9, 0.5, 0.03, 3.0 if spell == "water" else -0.5))
 	if _gone > RANGE or to.y < 0.0:
 		Matter.current.puff(to, Color("e8eef2"))
 		queue_free()
@@ -58,7 +68,10 @@ func _physics_process(delta: float) -> void:
 func _strike(hit: Dictionary) -> void:
 	var matter := Matter.current
 	var words: Dictionary = SpellBook.SPELLS[spell]
-	get_parent().add_child(Shapes.burst(hit.position + hit.normal * 0.05, words.pale, 14, 0.05, 1.3, 0.7, 1.4, 2.0))
+	var at: Vector3 = hit.position + hit.normal * 0.08
+	get_parent().add_child(Shapes.sparks(at, words.pale, 26, 4.2, 0.6, 0.04, 6.0))
+	get_parent().add_child(Shapes.flash(at + hit.normal * 0.3, words.color, 3.0, 6.0, 0.35))
+	Matter.current.puff(at, Color("4d4744") if spell == "fire" else Color("dcecf5"), 0.3)
 	if (hit.collider as CollisionObject3D).collision_layer & Matter.BARRIER:
 		return
 	if spell == "water":

@@ -35,6 +35,9 @@ var adrift := 0.0
 var damp := 0.0
 var hot := 0.0
 var stuck := 0.0
+## Seconds its water stays frozen, and seconds of frost left on it.
+var frozen := 0.0
+var cold := 0.0
 ## Where it was last picked up, and what happened there, for Keep company.
 var came_from := Vector3.INF
 var story := ""
@@ -90,7 +93,7 @@ func about() -> String:
 	if id == "plant" and bloomed:
 		return "It is in flower."
 	if facts.has("litres"):
-		return "%.1f of %.1f litres.%s" % [litres, facts.litres, " It leaks." if leaking else ""]
+		return "%.1f of %.1f litres.%s%s" % [litres, facts.litres, " It leaks." if leaking else "", " Frozen solid." if frozen > 0.0 else ""]
 	return facts.get("about", "")
 
 
@@ -120,6 +123,8 @@ func is_seen() -> bool:
 
 
 func add_water(amount: float) -> float:
+	if frozen > 0.0:
+		return 0.0
 	var taken := minf(amount, float(facts.litres) - litres)
 	set_water(litres + taken)
 	return taken
@@ -136,6 +141,28 @@ func set_water(amount: float) -> void:
 	_water.position.y = lerpf(shape[0], shape[2], full)
 	var wide := lerpf(shape[1], shape[3], full)
 	_water.scale = Vector3(wide, 1, wide)
+
+
+func freeze_water() -> void:
+	frozen = Matter.STAYS_FROZEN
+	_paint(_water, Color("dff1fa"))
+
+
+func thaw() -> void:
+	frozen = 0.0
+	cold = minf(cold, 0.01)
+	_paint(_water, Color("7fc3e8"))
+
+
+## Frost settles on it. If it is wet, it freezes to whatever it stands on.
+func chill() -> void:
+	cold = Matter.STAYS_FROZEN
+	if litres > 0.05:
+		freeze_water()
+	if damp > 0.0 and is_inside_tree():
+		damp = 0.01
+		stuck = Matter.STAYS_FROZEN
+		freeze = true
 
 
 func soak() -> void:
@@ -207,6 +234,13 @@ func settle(delta: float) -> void:
 	if hot > 0.0:
 		hot -= delta
 		skin.set_shader_parameter("heat", 0.8 * clampf(hot / Matter.STAYS_HOT, 0.0, 1.0))
+	if frozen > 0.0:
+		frozen -= delta
+		if frozen <= 0.0:
+			thaw()
+	if cold > 0.0:
+		cold -= delta
+		skin.set_shader_parameter("frost", clampf(cold / 6.0, 0.0, 1.0))
 	if stuck > 0.0:
 		stuck -= delta
 		if stuck <= 0.0 and is_inside_tree():

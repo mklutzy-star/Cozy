@@ -1,0 +1,88 @@
+class_name WindSpells
+extends RefCounted
+## Sweep and Whirlwind, and the gust and the updraft.
+
+
+static func cast(sign_name: String, power: int, target: Dictionary, caster: SpellCaster) -> void:
+	var words: Dictionary = SpellBook.SPELLS.wind
+	match sign_name:
+		"":
+			_sweep(target.at, words, caster)
+		"push":
+			_gust((target.at - caster.player.global_position).normalized(), power, words, caster)
+		"rise":
+			var draft := Updraft.new()
+			draft.tall = 3.5 + 1.5 * mini(power, 4)
+			draft.player = caster.player
+			draft.position = target.at
+			caster.add_child(draft)
+
+
+static func _sweep(heap: Vector3, words: Dictionary, caster: SpellCaster) -> void:
+	var reach := 6.0 if Inventory.current.find("besom") else 3.0
+	# It draws in whatever lies around the spot, a little more from their side.
+	var centre := heap + (caster.player.global_position - heap).limit_length(reach * 0.4)
+	for n in 4:
+		var band := SpellEffects.ribbon(_curl(TAU * n / 4.0, reach * 0.55, 0.12 + 0.13 * n), words.color)
+		caster.add_child(band)
+		band.global_position = heap
+		var skin: ShaderMaterial = band.material_override
+		var draw := caster.create_tween()
+		draw.tween_method(func(t: float) -> void:
+			skin.set_shader_parameter("head", t)
+			skin.set_shader_parameter("tail", t - 0.4), 0.0, 1.4, 1.5).set_delay(n * 0.08)
+		draw.tween_callback(band.queue_free)
+	for blaze: Blaze in Matter.current.blazes.duplicate():
+		if blaze.is_burning() and blaze.global_position.distance_to(centre) < reach:
+			blaze.fan()
+	var ticks := 0
+	while ticks < 90:
+		await caster.get_tree().physics_frame
+		if not Matter.current.paused:
+			Matter.current.blow(centre, reach, heap, 7.0)
+			ticks += 1
+
+
+static func _curl(start: float, wide: float, high: float) -> Array[PackedVector3Array]:
+	var lefts := PackedVector3Array()
+	var rights := PackedVector3Array()
+	for n in 41:
+		var t := n / 40.0
+		var out := Vector3(cos(start + t * 5.0), 0, sin(start + t * 5.0)) * wide * (1.0 - t * 0.93)
+		var up := high + 0.25 * t * t + 0.05 * sin(t * 9.0)
+		var half := 0.045 * sin(PI * clampf(t * 0.95 + 0.03, 0.0, 1.0))
+		lefts.append(out + Vector3.UP * (up - half))
+		rights.append(out + Vector3.UP * (up + half))
+	return [lefts, rights]
+
+
+## Hard wind in a straight line. Fires on the way go out, or run with it.
+static func _gust(way: Vector3, power: int, words: Dictionary, caster: SpellCaster) -> void:
+	var from := caster.player.global_position
+	var reach := 7.0 + 1.5 * power
+	for n in 5:
+		var side := way.cross(Vector3.UP) * (n - 2) * 0.35 + Vector3.UP * (0.3 + 0.28 * ((n * 2) % 5))
+		var lefts := PackedVector3Array()
+		var rights := PackedVector3Array()
+		for k in 21:
+			var t := k / 20.0
+			var at := side * (1.0 + t) + way * reach * t + Vector3.UP * 0.08 * sin(t * 9.0 + n)
+			var half := 0.045 * sin(PI * t)
+			lefts.append(at - Vector3.UP * half)
+			rights.append(at + Vector3.UP * half)
+		var band := SpellEffects.ribbon([lefts, rights], words.color)
+		caster.add_child(band)
+		band.global_position = from
+		var skin: ShaderMaterial = band.material_override
+		var draw := caster.create_tween()
+		draw.tween_method(func(t: float) -> void:
+			skin.set_shader_parameter("head", t)
+			skin.set_shader_parameter("tail", t - 0.4), 0.0, 1.4, 0.7).set_delay(n * 0.06)
+		draw.tween_callback(band.queue_free)
+	for blaze: Blaze in Matter.current.blazes.duplicate():
+		var to := blaze.global_position - from
+		if blaze.is_burning() and to.length() < reach and Vector3(to.x, 0, to.z).angle_to(way) < 0.7:
+			blaze.gust(way)
+	for ticks in 60:
+		await caster.get_tree().physics_frame
+		Matter.current.blow(from + way * reach * 0.5, reach * 0.55, from + way * reach * 1.6, 11.0 + power)

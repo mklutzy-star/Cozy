@@ -43,6 +43,8 @@ var _flow_e := PackedFloat32Array()
 var _flow_s := PackedFloat32Array()
 var _links: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
 var _spill: Dictionary[int, float] = {}
+## Squares that are ice, and how many seconds they stay so.
+var _frozen: Dictionary[int, float] = {}
 
 var _drop_at := PackedVector3Array()
 var _drop_speed := PackedVector3Array()
@@ -90,6 +92,7 @@ func _physics_process(delta: float) -> void:
 	_move_drops(delta)
 	if _index.is_empty():
 		return
+	_thaw(delta)
 	_flow(delta)
 	_since_draw += delta
 	if _since_draw > 0.05:
@@ -120,7 +123,47 @@ func litres_in_air() -> float:
 ## Depth in metres at a point on the ground.
 func depth_at(at: Vector3) -> float:
 	var n := _square_at(at)
-	return _depth[n] if n >= 0 else 0.0
+	return _depth[n] if n >= 0 and not _frozen.has(n) else 0.0
+
+
+func is_frozen(at: Vector3) -> bool:
+	return _frozen.has(_square_at(at))
+
+
+## Sets the water round a spot hard. It keeps its place and its litres.
+func freeze(at: Vector3, reach: float, seconds: float) -> int:
+	var count := 0
+	for where: Vector3i in _index:
+		var n := _index[where]
+		if _depth[n] > FILM * 0.5 and _middle(n).distance_to(at) < reach:
+			_frozen[n] = seconds * randf_range(0.85, 1.1)
+			for way in 4:
+				var other := _links[way][n]
+				if other >= 0:
+					_links[way ^ 1][other] = WALL
+				_links[way][n] = WALL
+			_flow_e[n] = 0.0
+			_flow_s[n] = 0.0
+			count += 1
+	return count
+
+
+func melt(at: Vector3, reach: float) -> void:
+	for n: int in _frozen:
+		if _middle(n).distance_to(at) < reach:
+			_frozen[n] = minf(_frozen[n], randf_range(0.05, 0.6))
+
+
+func _thaw(delta: float) -> void:
+	for n: int in _frozen.keys():
+		_frozen[n] -= delta
+		if _frozen[n] <= 0.0:
+			_frozen.erase(n)
+			for way in 4:
+				_links[way][n] = UNKNOWN
+				var other: int = _index.get(_where[n] + Vector3i(WAYS[way].x, 0, WAYS[way].y), -1)
+				if other >= 0:
+					_links[way ^ 1][other] = UNKNOWN
 
 
 ## Which way the water runs here, in metres a second.
@@ -162,6 +205,8 @@ func push_drops(centre: Vector3, reach: float, wind: Vector3) -> void:
 func recheck() -> void:
 	for way in 4:
 		_links[way].fill(UNKNOWN)
+		for n: int in _frozen:
+			_links[way][n] = WALL
 	_flow_e.fill(0.0)
 	_flow_s.fill(0.0)
 
@@ -315,7 +360,7 @@ func _flow(delta: float) -> void:
 		if north[n] >= 0:
 			gain += _flow_s[north[n]]
 		var depth := maxf(_depth[n] + gain * delta / AREA, 0.0)
-		if depth > 0.0:
+		if depth > 0.0 and not _frozen.has(n):
 			var gone := minf(depth, SOAK * delta)
 			soaked += gone * AREA * 1000.0
 			depth -= gone
@@ -377,7 +422,7 @@ func _look_at(n: int, way: Vector2i) -> int:
 		return WALL
 	var where := Vector3i(here.x + way.x, deck, here.z + way.y)
 	if _index.has(where):
-		return _index[where]
+		return WALL if _frozen.has(_index[where]) else _index[where]
 	return _new_square(where, hit.position.y) if _index.size() < MOST_SQUARES else WALL
 
 
@@ -469,7 +514,7 @@ func _draw_surface() -> void:
 					high += _ground[other]
 					met += 1
 			points.append(Vector3((where.x + 0.5 + corner.x * 0.5) * SIDE, (high + depth) / met + 0.008, (where.z + 0.5 + corner.y * 0.5) * SIDE))
-			depths.append(Vector2(depth / 4.0, 0))
+			depths.append(Vector2(depth / 4.0, 1.0 if _frozen.has(n) else 0.0))
 		order.append_array([first, first + 1, first + 2, first, first + 2, first + 3])
 	_surface_mesh.clear_surfaces()
 	if points.is_empty():

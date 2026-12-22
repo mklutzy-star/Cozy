@@ -15,6 +15,8 @@ uniform float sprout_from = 1000.0;
 // Red-hot metal, and wood or paper darkened by water.
 uniform float heat = 0.0;
 uniform float damp = 0.0;
+// White frost that has settled on it.
+uniform float frost = 0.0;
 
 varying vec3 tint;
 
@@ -32,6 +34,8 @@ void vertex() {
 void fragment() {
 	vec2 at = vec2((floor(UV2.x + 0.5) + clamp(fract(UV.x), 0.01, 0.99)) / 4.0, fract(UV.y));
 	ALBEDO = tint * texture(surfaces, at).r * brightness * 1.12 * (1.0 - 0.35 * damp);
+	float rime = fract(sin(dot(floor(UV * 14.0), vec2(12.9898, 78.233))) * 43758.5453);
+	ALBEDO = mix(ALBEDO, vec3(0.80, 0.92, 0.98) * brightness, step(rime, frost * 0.4) * 0.8);
 	ROUGHNESS = 1.0;
 	EMISSION = tint * vec3(1.0, 0.6, 0.2) * glow * UV2.y + vec3(1.0, 0.32, 0.08) * heat;
 }

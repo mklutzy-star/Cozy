@@ -64,6 +64,8 @@ func _act_name(held: Thing) -> String:
 	if player.busy:
 		return ""
 	if held == null:
+		if _target.has("label") and not Wisp.all.is_empty():
+			return "Send"
 		return "Untie" if market.thread_tied and market.near_posts(player.global_position) else ""
 	if held.facts.has("spell"):
 		return "Cast"
@@ -71,7 +73,7 @@ func _act_name(held: Thing) -> String:
 		return "Draw"
 	if held.id == "thread" and market.near_posts(player.global_position) and not market.thread_tied:
 		return "Tie"
-	if held.facts.has("litres") and (held.litres > 0.02 or _pouring):
+	if held.facts.has("litres") and (held.litres > 0.02 or _pouring) and held.frozen <= 0.0:
 		return "Pour"
 	return "Put down"
 
@@ -83,6 +85,11 @@ func _on_act() -> void:
 			hud.cancel.visible = true
 		"Draw":
 			caster.begin()
+		"Send":
+			var errand := _target.duplicate()
+			if _target.things:
+				errand.thing = _target.things[0]
+			Wisp.all[0].send(errand)
 		"Tie":
 			var thread := Inventory.current.held()
 			Inventory.current.lose(thread)
@@ -129,6 +136,7 @@ func _point(held: Thing) -> void:
 	_target = {}
 	var marked: Array[Thing] = []
 	var spell: String = held.facts.get("spell", "") if held else ""
+	hud.crosshair.visible = not player.casting and not hud.panel_open()
 	if player.busy or hud.panel_open():
 		hud.crosshair.show_target("", false)
 	else:
@@ -142,6 +150,10 @@ func _point(held: Thing) -> void:
 			_target = SpellBook.target(spell, held.facts.sign, aim, market)
 			marked.assign(_target.get("things", []))
 			hud.crosshair.show_target(_target.get("label", _target.get("why", "")), _target.has("label"), SpellBook.SPELLS[spell].color)
+		elif held == null and _wisp_can_light(aim):
+			spell = "fire"
+			marked.assign(_target.things)
+			hud.crosshair.show_target(_target.label, true, SpellBook.SPELLS.fire.color)
 		elif _near:
 			marked.append(_near)
 			hud.crosshair.show_target(_near.facts.name, true)
@@ -162,6 +174,19 @@ func _point(held: Thing) -> void:
 	_outlined = marked
 	hud.take.visible = _near != null or not _fixture.is_empty()
 	hud.take.text = _fixture.get("action", "Take")
+
+
+## With a wisp and empty hands: something it could be sent to set alight.
+func _wisp_can_light(aim: Aim) -> bool:
+	if Wisp.all.is_empty() or _fixture:
+		return false
+	_target = SpellBook.target("fire", "", aim, market)
+	var burns: bool = _target.get("stuff", "") in ["wood", "soil"]
+	for thing: Thing in _target.things:
+		burns = thing.burning < 0.0 and (Matter.BURNS_FOR.has(thing.facts.stuff) or thing.facts.has("wick")) and not thing.lit
+	if not burns:
+		_target = {}
+	return burns
 
 
 # --- Picking up ------------------------------------------------------------------
@@ -230,7 +255,7 @@ func _put_down(slot: int) -> void:
 # --- Pouring -----------------------------------------------------------------------
 
 func _pour(held: Thing, delta: float) -> void:
-	var able := _pouring and held != null and held.facts.has("litres") and held.litres > 0.0 and not player.busy
+	var able := _pouring and held != null and held.facts.has("litres") and held.litres > 0.0 and held.frozen <= 0.0 and not player.busy
 	player.model.tilt = move_toward(player.model.tilt, 1.75 if able else 0.0, delta * 5.0)
 	_stream.visible = able and player.model.tilt > 1.3
 	if not _stream.visible:

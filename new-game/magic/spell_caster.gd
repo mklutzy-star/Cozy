@@ -4,6 +4,11 @@ extends Node3D
 ## the ink burns through it and the effect begins where the crosshair was.
 
 const SHEET := Vector2(0.2, 0.25)
+## How the arms wind up and then let a spell go, as stances of DetectiveModel.
+const GESTURES := {
+	"throw": ["wound", "thrust"], "press": ["raise", "press"], "raise": ["low", "raise"], "cup": ["wound", "cup"],
+	"halt": ["wound", "halt"], "shut": ["wide", "shut"], "part": ["shut", "wide"], "sweep": ["across", "swept"],
+}
 
 @export var player: Player
 @export var hud: Hud
@@ -146,74 +151,120 @@ func _make_spell(spell: String, strokes: Array[PackedVector2Array], sign_name: S
 	return drawn
 
 
-## Casts a drawn spell, and uses it up.
+## Casts a drawn spell, and uses it up. The drawing lifts off the sheet as a seal
+## of light, and lies down where the spell lands.
 func cast(drawn: Thing, target: Dictionary) -> void:
 	var spell: String = drawn.facts.spell
 	var sign_name: String = drawn.facts.sign
 	var power: int = drawn.facts.power
 	var words := SpellBook.words(spell, sign_name)
+	var model := player.model
+	var gesture: Array = GESTURES[words.gesture]
 	player.busy = true
+	player.casting = true
 	for name_of_it: String in ["ink", "glow", "element"]:
 		_sheet_skin.set_shader_parameter(name_of_it, drawn.skin.get_shader_parameter(name_of_it))
 	_sheet_skin.set_shader_parameter("burn", 0.0)
-	_hold_sheet_in(player.model.right_hand)
+	_hold_sheet_in(model.right_hand)
 	_sheet.transform = drawn.look.transform
 	_sheet.visible = true
 	Inventory.current.lose(drawn)
 	hud.say(words.name)
-	var way: Vector3 = target.at - player.global_position
-	if Vector2(way.x, way.z).length() > 0.3:
-		var turn := player.model.rotation.y
-		create_tween().tween_property(player.model, "rotation:y", turn + angle_difference(turn, atan2(-way.x, -way.z)), 0.2)
-	# The detective holds the sheet out at arm's length, mark facing them.
-	player.model.stance = "cast"
-	await get_tree().create_timer(0.4).timeout
-	var burn := create_tween()
-	burn.tween_method(_burn, 0.0, 1.0, 1.1)
-	if spell in ["fire", "spirit", "barrier", "nature"]:
-		add_child(Shapes.burst(_sheet.global_position, words.color, 10, 0.02, 0.5, 0.8))
-	await get_tree().create_timer(0.4).timeout
-	if spell in ["fire", "water", "earth"] and sign_name != "push":
-		await _send_spark(target.at + target.get("normal", Vector3.UP) * 0.12, words.color)
-	if sign_name:
-		SpellEffects.play_signed(spell + "+" + sign_name, power, target, self, _sheet.global_position)
-		if spell == "wind":
-			_tear_up(target.at)
-		await get_tree().create_timer(0.6).timeout
-		_leave_behind(spell)
-	elif words.has("keeps_paper"):
-		SpellEffects.play(spell, target, self, _let_sheet_go(words))
-	else:
-		SpellEffects.play(spell, target, self, null)
-		if spell == "wind":
-			_tear_up(target.at)
-		await get_tree().create_timer(0.6).timeout
+	_turn_to(target.at)
+	model.haste = 16.0
+	model.stance = "ready"
+	await _wait(0.2)
+
+	# The lines light up in the order they were drawn, and leave the paper.
+	var seal := Seal.new(_sheet_skin.get_shader_parameter("ink"), words)
+	add_child(seal)
+	seal.global_transform = _sheet.global_transform.orthonormalized().scaled_local(Vector3.ONE * SHEET.y)
+	seal.wake(0.34)
+	create_tween().tween_method(_burn, 0.0, 1.0, 1.1)
+	model.stance = gesture[0]
+	model.stir = 0.45
+	var face := Basis(Vector3.UP, model.global_rotation.y)
+	var before := player.global_position + face * Vector3(0.0, 1.22, -0.8)
+	seal.go(Transform3D(face.scaled(Vector3.ONE * Seal.HANGS), before), 0.44)
+	add_child(Shapes.gathering(before, words.color, 22, 1.0, 0.44))
+	await _wait(0.46)
+
+	model.haste = 26.0
+	model.stance = gesture[1]
+	player.arm().shake(0.05)
+	add_child(Shapes.flash(before, words.color, 2.2, 5.0, 0.35))
+	add_child(Shapes.sparks(before, words.pale, 10, 2.4, 0.45, 0.026, 1.5))
+	await _send(seal, target, words)
+	var hand := _sheet.global_position
+	SpellEffects.cast(spell, sign_name, power, target, self, _let_sheet_go(words) if words.has("keeps_paper") else null, hand)
+	if spell == "wind":
+		_tear_up(target.at)
+	await _wait(0.4)
+	if not words.has("keeps_paper"):
 		_leave_behind(spell)
 	_sheet.visible = false
-	await get_tree().create_timer(0.25).timeout
-	player.model.stance = ""
+	model.haste = 9.0
+	model.stance = ""
+	player.casting = false
 	player.busy = false
 
 
-## A fleck of the burning ink flies from the sheet to where the spell lands.
-func _send_spark(to: Vector3, color: Color) -> void:
-	var spark := MeshInstance3D.new()
-	var ball := SphereMesh.new()
-	ball.radius = 0.035
-	ball.height = 0.07
-	ball.radial_segments = 6
-	ball.rings = 3
-	spark.mesh = ball
-	spark.material_override = Shapes.flat(color)
-	spark.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	add_child(spark)
-	var from := _sheet.global_position
-	var high := from.distance_to(to) * 0.08
-	var fly := create_tween()
-	fly.tween_method(func(t: float) -> void: spark.global_position = from.lerp(to, t) + Vector3.UP * high * sin(t * PI),
-		0.0, 1.0, clampf(from.distance_to(to) / 14.0, 0.1, 0.6))
-	await fly.finished
-	spark.queue_free()
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+func _turn_to(at: Vector3) -> void:
+	var way := at - player.global_position
+	if Vector2(way.x, way.z).length() > 0.3:
+		var turn := player.model.rotation.y
+		create_tween().tween_property(player.model, "rotation:y", turn + angle_difference(turn, atan2(-way.x, -way.z)), 0.18)
+
+
+## The seal goes to where the spell lands.
+func _send(seal: Seal, target: Dictionary, words: Dictionary) -> void:
+	var from := seal.global_position
+	var face := seal.global_basis.orthonormalized()
+	match words.get("seal", "land"):
+		"throw":
+			# It stays where it is, and the spell goes off through it.
+			seal.go(Transform3D(face.scaled(Vector3.ONE * Seal.HANGS * 1.45), from + (target.at - from).normalized() * 0.5), 0.3, Tween.EASE_OUT, Tween.TRANS_CUBIC)
+			seal.leave(0.26, 0.04)
+		"hands":
+			var hands := (player.model.right_hand.global_position + player.model.left_hand.global_position) / 2.0 + player.facing() * 0.12
+			await seal.go(Transform3D(face.scaled(Vector3.ONE * 0.12), hands), 0.24, Tween.EASE_IN, Tween.TRANS_CUBIC, 1.0).finished
+			seal.queue_free()
+		"fill":
+			var gap: Dictionary = target.gap
+			var turn: Basis = gap.turn if face.z.dot((gap.turn as Basis).z) > 0.0 else (gap.turn as Basis) * Basis(Vector3.UP, PI)
+			var across := minf(gap.wide, gap.tall) * SpellPaper.EDGE
+			await seal.go(Transform3D(turn.scaled(Vector3.ONE * across), gap.at + Vector3.UP * gap.tall / 2.0), _flight(from, target.at), Tween.EASE_OUT, Tween.TRANS_CUBIC).finished
+			seal.leave(0.9, 0.5)
+		_:
+			var at: Vector3 = target.at
+			var normal: Vector3 = target.get("normal", Vector3.UP)
+			var reach: float = clampf(target.get("wide", 0.5), 0.45, 1.6)
+			var stays := 1.2
+			if target.has("door"):
+				normal = -(target.door as Transform3D).basis.z
+				at += Vector3.UP * 1.2
+				reach = 0.9
+				stays = 0.0
+			elif target.things:
+				var thing: Thing = target.things[0]
+				if is_instance_valid(thing) and thing.is_inside_tree():
+					reach = clampf(thing.half_size() * 1.3, 0.35, 0.9)
+					var under := Matter.current.ray(thing.middle(), thing.middle() + Vector3.DOWN * 2.0, Matter.GROUND | Matter.BIG)
+					at = under.position if under and under.collider != thing else thing.global_position
+			var flat := Shapes.upright_on(normal) * Basis(Vector3.RIGHT, -PI / 2.0)
+			await seal.go(Transform3D(flat.scaled(Vector3.ONE * reach * 2.0 * SpellPaper.EDGE), at + normal * 0.06), _flight(from, at), Tween.EASE_IN, Tween.TRANS_QUAD, 0.5).finished
+			seal.lie_down(at, normal, reach, player.facing() if normal.y > 0.5 else Vector3.UP, target.has("open_water"))
+			seal.leave(0.8, stays)
+			add_child(Shapes.sparks(at + normal * 0.08, words.pale, 14, 2.0 + reach, 0.5, 0.03, 5.0))
+			add_child(Shapes.flash(at + normal * 0.5, words.color, 1.8, 4.0, 0.4))
+
+
+func _flight(from: Vector3, to: Vector3) -> float:
+	return clampf(from.distance_to(to) / 24.0, 0.12, 0.34)
 
 
 ## The left hand holds it to be drawn on, the right hand to be cast.

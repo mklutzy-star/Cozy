@@ -31,11 +31,19 @@ const METALS := ["iron", "brass"]
 const STAYS_DAMP := 90.0
 const STAYS_HOT := 20.0
 const STAYS_STUCK := 60.0
+const STAYS_FROZEN := 45.0
 ## Kilograms per cubic metre, for floating.
 const DENSITY := {
 	"feather": 300.0, "paper": 800.0, "leaf": 500.0, "thread": 900.0, "wood": 600.0, "tallow": 900.0,
 	"clay": 1900.0, "iron": 3000.0, "brass": 8500.0,
 }
+
+## Something hot has touched this spot.
+signal heated(at: Vector3)
+## Water or frost has put out what burns round here.
+signal doused(at: Vector3, reach: float)
+## A wind is blowing here, in metres a second.
+signal blown(centre: Vector3, reach: float, wind: Vector3)
 
 static var current: Matter
 
@@ -158,7 +166,11 @@ func _burn_away(thing: Thing) -> void:
 ## Puts heat on a thing: what happens depends on what it is made of.
 func heat(thing: Thing) -> void:
 	var top := at_top(thing)
-	if thing.facts.has("wick"):
+	heated.emit(thing.middle())
+	if thing.frozen > 0.0:
+		puff(top, Color("e8eef2"))
+		thing.thaw()
+	elif thing.facts.has("wick"):
 		thing.light_up()
 	elif thing.litres > 0.05:
 		puff(top, Color("e8eef2"))
@@ -184,6 +196,11 @@ func heat_spot(at: Vector3, normal: Vector3, stuff: String) -> Blaze:
 	for thing in things.duplicate():
 		if thing.is_inside_tree() and thing.middle().distance_to(at) < 0.35:
 			heat(thing)
+	heated.emit(at)
+	if stuff == "ice":
+		puff(at, Color("eef3f6"), 0.3)
+		water.melt(at, 0.8)
+		return null
 	if stuff == "water":
 		puff(at, Color("e8eef2"))
 		puff(at + Vector3.UP * 0.2, Color("ffffff"))
@@ -200,6 +217,7 @@ func heat_spot(at: Vector3, normal: Vector3, stuff: String) -> Blaze:
 
 ## Puts out every fire on or near a spot.
 func douse_near(at: Vector3, reach: float) -> void:
+	doused.emit(at, reach)
 	for blaze in blazes:
 		if blaze.is_burning() and blaze.global_position.distance_to(at) < reach:
 			puff(blaze.global_position, Color("e8eef2"))
@@ -216,7 +234,7 @@ func douse_near(at: Vector3, reach: float) -> void:
 func _water_rules(thing: Thing, delta: float) -> void:
 	if thing.is_inside_tree():
 		_flood_rules(thing)
-	if thing.litres <= 0.0:
+	if thing.litres <= 0.0 or thing.frozen > 0.0:
 		return
 	var from := thing.look.global_position
 	if thing.leaking:
@@ -282,12 +300,28 @@ func _douse(thing: Thing) -> void:
 	thing.put_out()
 
 
+## Cold settles on a spot: fires go out, water sets hard and things get frost on
+## them.
+func freeze_near(at: Vector3, reach: float) -> void:
+	doused.emit(at, reach)
+	for blaze in blazes:
+		if blaze.is_burning() and blaze.global_position.distance_to(at) < reach:
+			blaze.put_out()
+	water.freeze(at, reach, STAYS_FROZEN)
+	for thing in things:
+		if thing.is_inside_tree() and thing.middle().distance_to(at) < reach + thing.half_size() * 0.5:
+			if (thing.lit or thing.burning >= 0.0) and not thing.facts.has("sheltered"):
+				_douse(thing)
+			thing.chill()
+
+
 # --- Wind -------------------------------------------------------------------
 
 ## One moment of wind blowing towards `heap` over everything near `centre`.
 ## Whether something moves depends on its weight and the face it shows.
 func blow(centre: Vector3, reach: float, heap: Vector3, speed: float) -> void:
 	water.push_drops(centre, reach, (heap - centre).normalized() * speed * 0.03)
+	blown.emit(centre, reach, (heap - centre).normalized() * speed)
 	for thing in things:
 		if not thing.is_inside_tree() or thing.freeze:
 			continue
@@ -345,9 +379,16 @@ func stuff_of(body: Object, at: Vector3) -> String:
 		return body.facts.stuff
 	if body and body.has_meta("stuff"):
 		return body.get_meta("stuff")
+	if water.is_frozen(at):
+		return "ice"
 	if body and body.name == "GroundBody":
 		return "water" if water.depth_at(at) > 0.004 else _island.stuff_at(at)
 	return "stone"
+
+
+## The height of the sea or tarn over a spot, or -1000 where it is dry.
+func water_top(at: Vector3) -> float:
+	return _island.water_level(at.x, at.z) if _island else -1000.0
 
 
 func ground_body() -> Node:
@@ -366,9 +407,9 @@ func ray(from: Vector3, to: Vector3, mask: int) -> Dictionary:
 	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, mask))
 
 
-## A few flat shapes of smoke or steam.
-func puff(at: Vector3, color: Color) -> void:
-	add_child(Shapes.burst(at, color, 7, 0.05, 0.35, 0.9, 0.4))
+## A few puffs of smoke or steam.
+func puff(at: Vector3, color: Color, wide := 0.16) -> void:
+	add_child(Shapes.smoke(at, color, 6, wide, wide * 3.6, 1.1))
 
 
 func total(id: String) -> int:

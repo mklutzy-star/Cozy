@@ -6,6 +6,8 @@ extends CharacterBody3D
 const WALK_SPEED := 2.4
 const RUN_SPEED := 6.5
 const ACCELERATION := 14.0
+## How well shoes grip ice.
+const GRIP_ON_ICE := 2.6
 const TURN_SPEED := 10.0
 const GRAVITY := 20.0
 ## Deepest water the detective will wade into.
@@ -20,6 +22,8 @@ const AIM_ZOOM := 2.2
 var busy := false
 ## True while aiming a spell: they face where the camera looks, and walk.
 var aiming := false
+## True while casting, which keeps the camera close.
+var casting := false
 
 var _look_touches: Dictionary[int, Vector2] = {}
 var _zoom := 3.6
@@ -47,7 +51,8 @@ func _physics_process(delta: float) -> void:
 		speed = minf(speed, WALK_SPEED)
 	var direction := (_yaw.global_basis * Vector3(stick.x, 0, stick.y)).normalized()
 
-	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(direction * speed, ACCELERATION * delta)
+	var sliding := is_on_floor() and (Ice.holds(global_position) or Frost.slippery(global_position))
+	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(direction * speed, (GRIP_ON_ICE if sliding else ACCELERATION) * delta)
 	flat = _keep_out_of_the_sea(flat)
 	velocity = Vector3(flat.x, velocity.y - GRAVITY * delta, flat.z)
 	move_and_slide()
@@ -59,7 +64,8 @@ func _physics_process(delta: float) -> void:
 		model.rotation.y = lerp_angle(model.rotation.y, _yaw.rotation.y, minf(TURN_SPEED * delta, 1.0))
 	elif flat.length() > 0.2:
 		model.rotation.y = lerp_angle(model.rotation.y, atan2(-flat.x, -flat.z), minf(TURN_SPEED * delta, 1.0))
-	model.animate(travelled, delta)
+	# On ice the legs do what the thumb asks, not what the ground does.
+	model.animate(minf(travelled, speed) if sliding else travelled, delta, sliding and travelled > speed + 0.8)
 
 
 ## Rising air carries them up at this speed or faster.
@@ -74,6 +80,10 @@ func facing() -> Vector3:
 
 func camera() -> Camera3D:
 	return _arm.camera
+
+
+func arm() -> FollowCamera:
+	return _arm
 
 
 ## Swings the camera over the right shoulder for drawing, and back again.
@@ -109,7 +119,7 @@ func _push_things(move: Vector3) -> void:
 
 
 func _process(delta: float) -> void:
-	var zoom := minf(_zoom, AIM_ZOOM) if aiming else _zoom
+	var zoom := minf(_zoom, AIM_ZOOM) if aiming or casting else _zoom
 	_arm.zoom = lerpf(_arm.zoom, zoom, minf(delta * 8.0, 1.0))
 	# With no room at all the camera ends up against their head, so look past them.
 	model.visible = _arm.distance() > 0.45
@@ -117,7 +127,7 @@ func _process(delta: float) -> void:
 
 ## Puts the detective back on their last footing if they tumble off a cliff into the sea.
 func _climb_out_of_deep_water() -> void:
-	if is_on_floor() and global_position.y > -WADING_DEPTH:
+	if is_on_floor() and global_position.y > -WADING_DEPTH and not Ice.holds(global_position):
 		_last_dry_spot = global_position
 	elif global_position.y < -WADING_DEPTH - 0.4:
 		global_position = _last_dry_spot

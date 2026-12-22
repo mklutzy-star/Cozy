@@ -15,19 +15,25 @@ var creeps := 2
 
 var _flame := Flame.new()
 var _mark := MeshInstance3D.new()
+var _burnt := ShaderMaterial.new()
 var _left := 0.0
 
 
 func _ready() -> void:
 	_left = BURNS_FOR.get(stuff, 1.6)
-	_mark.mesh = Shapes.disc()
-	_mark.basis = Shapes.upright_on(normal).scaled_local(Vector3(0.2, 1, 0.17))
-	_mark.position = normal * 0.012
-	_mark.material_override = Shapes.flat(Color("2b2522"), 0.75)
+	_burnt.shader = load("res://matter/scorch.gdshader")
+	_burnt.set_shader_parameter("seed", randf() * 50.0)
+	_mark.mesh = Shapes.drape(global_position, normal, 0.34, 4)
+	_mark.material_override = _burnt
+	_mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_mark)
-	_flame.tall = 0.34
+	var spread := create_tween().set_parallel()
+	spread.tween_method(func(grown: float) -> void: _burnt.set_shader_parameter("grown", grown), 0.25, 1.0, 2.5)
+	spread.tween_method(func(embers: float) -> void: _burnt.set_shader_parameter("embers", embers), 1.0, 0.45, 5.0)
+	_flame.tall = 0.4 if stuff == "wood" else 0.34
 	_flame.position = normal * 0.04
 	add_child(_flame)
+	_flame.flare()
 	Matter.current.blazes.append(self)
 
 
@@ -46,7 +52,7 @@ func fan() -> void:
 		put_out()
 	elif size < 1.8:
 		size += 0.4
-		_flame.scale = Vector3.ONE * size
+		_flame.create_tween().tween_property(_flame, "scale", Vector3.ONE * size, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		_left += 4.0
 
 
@@ -76,11 +82,13 @@ func _creep(by: Vector3, more: int) -> void:
 func put_out() -> void:
 	if _flame == null:
 		return
-	_flame.queue_free()
+	_flame.die_down(0.2)
 	_flame = null
-	Matter.current.puff(global_position + normal * 0.1, Color("8b8783"))
+	Matter.current.puff(global_position + normal * 0.1, Color("8b8783"), 0.14 + 0.1 * size)
 	var fade := create_tween()
+	fade.tween_method(func(embers: float) -> void: _burnt.set_shader_parameter("embers", embers), 0.45, 0.0, 6.0)
 	fade.tween_interval(MARK_STAYS)
+	fade.tween_method(func(grown: float) -> void: _burnt.set_shader_parameter("grown", grown), 1.0, 0.0, 4.0)
 	fade.tween_callback(queue_free)
 
 
