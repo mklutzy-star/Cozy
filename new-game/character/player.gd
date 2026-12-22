@@ -19,6 +19,7 @@ const WADING_DEPTH := 0.9
 ## Where they are put back after going too deep, it is no deeper than this.
 const ANKLE_DEEP := 0.25
 const LOOK_SPEED := 0.0045
+const CLIMB_SPEED := 1.9
 const MIN_ZOOM := 1.8
 const MAX_ZOOM := 7.0
 const SHOULDER := 0.5
@@ -34,6 +35,8 @@ var casting := false
 var bubble: Bubble
 ## Set at each moment by whatever is carrying them: its speed over the ground.
 var carried := Vector3.INF
+## The beanstalk they are climbing, if they are.
+var stalk: Beanstalk
 
 var _look_touches: Dictionary[int, Vector2] = {}
 var _zoom := 3.6
@@ -42,6 +45,14 @@ var _yaw_before := 0.0
 var _over_shoulder := false
 var _last_dry_spot := Vector3.ZERO
 var _sinking := false
+## Which side of the beanstalk they hang on, and how high their feet are.
+var _side := 0.0
+var _high := 0.0
+## From 0 to 1 while they climb onto the leaves at the top, or off them.
+var _over := 0.0
+var _over_to := 0.0
+## Seconds before they take hold of one again.
+var _hands_off := 0.0
 
 @onready var model: DetectiveModel = $Detective
 @onready var _yaw: Node3D = $CameraYaw
@@ -56,6 +67,9 @@ func _physics_process(delta: float) -> void:
 	var stick := Input.get_vector("walk_left", "walk_right", "walk_forward", "walk_back")
 	if busy:
 		stick = Vector2.ZERO
+	if stalk:
+		_climb(stick, delta)
+		return
 	var push := stick.length()
 	var speed := RUN_SPEED if push > 0.85 else WALK_SPEED * clampf(push / 0.6, 0.0, 1.0)
 	if aiming or Input.is_action_pressed("walk_slowly"):
@@ -73,6 +87,11 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_push_things(flat)
 	_mind_deep_water()
+	_hands_off -= delta
+	if push > 0.2 and _hands_off <= 0.0 and not aiming:
+		var found := Beanstalk.in_reach(global_position, direction)
+		if found:
+			take_hold(found)
 
 	var travelled := Vector2(get_real_velocity().x, get_real_velocity().z).length()
 	if aiming:
@@ -84,6 +103,68 @@ func _physics_process(delta: float) -> void:
 		model.animate(0.0, delta, true)
 	else:
 		model.animate(minf(travelled, speed) if sliding else travelled, delta, sliding and travelled > speed + 0.8)
+
+
+## Takes hold of a beanstalk where they are. From the top, they climb over the edge
+## first.
+func take_hold(found: Beanstalk, from_top := false) -> void:
+	stalk = found
+	velocity = Vector3.ZERO
+	_high = global_position.y - stalk.global_position.y
+	var out := global_position - stalk.global_position - stalk.middle(_high + Beanstalk.HIPS)
+	if Vector2(out.x, out.z).length() < 0.15:
+		out = -facing()
+	_side = atan2(out.z, out.x)
+	_over = 1.0 if from_top else 0.0
+	_over_to = 0.0
+
+
+## Lets go, and drops.
+func let_go() -> void:
+	if stalk == null:
+		return
+	velocity = Vector3(cos(_side), 0, sin(_side)) * 1.4
+	stalk = null
+	_hands_off = 0.8
+
+
+## How high their feet are on the beanstalk.
+func grip_height() -> float:
+	return _high
+
+
+## Up and down go with the thumb, and left and right go round.
+func _climb(stick: Vector2, delta: float) -> void:
+	var top := stalk.up - Beanstalk.REACHES
+	var out := Vector3(cos(_side), 0, sin(_side))
+	var along := Vector3(-out.z, 0, out.x)
+	var before := _high
+	if _over == 0.0 and _over_to == 0.0:
+		var side := _side + stick.x * along.dot(_yaw.global_basis.x) * delta * 2.4
+		# Not into a wall that it grows beside.
+		var hips := stalk.global_position + stalk.middle(_high + Beanstalk.HIPS)
+		if Matter.current.ray(hips, hips + Vector3(cos(side), 0, sin(side)) * 0.75, Matter.GROUND).is_empty():
+			_side = side
+		_high = clampf(_high - stick.y * CLIMB_SPEED * delta, 0.0, maxf(top, 0.0))
+		if _high >= top - 0.01 and stick.y < -0.3 and not stalk.going:
+			_over_to = 1.0
+		elif _high <= 0.0 and stick.y > 0.3:
+			let_go()
+			return
+	_over = move_toward(_over, _over_to, delta * 1.7)
+	_high = minf(_high, maxf(top, 0.0)) if _over == 0.0 else top
+	# Hanging from the side of it, then up past the leaves and onto them.
+	var hanging := stalk.global_position + stalk.middle(_high + Beanstalk.HIPS) + out * Beanstalk.HANGS - Vector3.UP * Beanstalk.HIPS
+	var stood := stalk.global_position + stalk.middle(stalk.up) + out * 0.35 + Vector3.UP * 0.02
+	var beside := Vector3(hanging.x, stood.y, hanging.z) + out * 0.75
+	global_position = hanging.lerp(beside, _over).lerp(beside.lerp(stood, _over), _over)
+	model.rotation.y = lerp_angle(model.rotation.y, atan2(out.x, out.z), minf(TURN_SPEED * delta, 1.0))
+	if _over >= 1.0 and _over_to == 1.0:
+		stalk = null
+		_hands_off = 0.8
+		velocity = Vector3.ZERO
+		return
+	model.climb(_high - before if _over == 0.0 else delta * 0.8, delta, _over)
 
 
 ## Which way over the ground the thumb asks to go.

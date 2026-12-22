@@ -89,6 +89,27 @@ func become(material: Material) -> void:
 	_coat = ShaderMaterial.new()
 
 
+## Goes up or down something hand over hand. `moved` is how many metres. `over`
+## goes from 0 to 1 as they push themselves up onto the top.
+func climb(moved: float, delta: float, over := 0.0) -> void:
+	_idle_time += delta
+	_pace = 0.0
+	_phase = wrapf(_phase + moved * 3.6, 0.0, TAU)
+	for side in 2:
+		# Each arm works with the leg on the other side.
+		var reach := sin(_phase + PI * side)
+		var push := smoothstep(0.1, 0.75, over)
+		_arms[side].rotation = Vector3(lerpf(2.35 + 0.42 * reach, 0.45, push), 0, 0.16 if side == 1 else -0.16)
+		_forearms[side].rotation.x = lerpf(0.62 - 0.4 * reach, 0.2, push)
+		_legs[side].rotation.x = lerpf(0.85 - 0.5 * reach, 1.3 * (1.0 - over) if side == 1 else 0.0, push)
+		_shins[side].rotation.x = lerpf(-1.35 + 0.5 * reach, -1.6 * (1.0 - over) if side == 1 else -0.1, push)
+	_body.position.y = _hip_height + 0.03 * absf(cos(_phase))
+	_body.rotation = Vector3(-0.06 - 0.35 * sin(PI * over), sin(_phase) * 0.1, sin(_phase) * 0.05)
+	_head.rotation = Vector3(0.3, sin(_idle_time * 0.5) * 0.1, 0)
+	_coat.set_shader_parameter("stride", sin(_phase) * 0.25)
+	_coat.set_shader_parameter("flap", 0.12)
+
+
 ## `skidding` holds the arms out for balance.
 func animate(speed: float, delta: float, skidding := false) -> void:
 	_pace = move_toward(_pace, clampf(speed / RUN_SPEED, 0.0, 1.0), delta * 4.0)

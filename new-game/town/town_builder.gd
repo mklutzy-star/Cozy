@@ -95,16 +95,16 @@ func _building(item: Dictionary) -> void:
 	var eaves := body_top - minf(ROOF, (body_top - item.ground_y) * 0.35)
 	_solid(kit, centre, turn, Vector3(width, 0, depth), foot, eaves, walls)
 	if absf(width - depth) < 1.0 and not house:
-		kit.pyramid(centre + Vector3.UP * eaves, turn, Vector3(width + 0.6, body_top - eaves, depth + 0.6), roof)
+		_pyramid(kit, centre + Vector3.UP * eaves, turn, Vector3(width + 0.6, body_top - eaves, depth + 0.6), roof)
 	else:
-		kit.gable(centre + Vector3.UP * eaves, turn, Vector3(width + 0.3, body_top - eaves, depth + 0.7), roof, walls)
+		_gable(kit, centre + Vector3.UP * eaves, turn, Vector3(width + 0.3, body_top - eaves, depth + 0.7), roof, walls)
 	if has_tower:
 		var size := clampf(minf(width, depth) * 0.6, 4.0, 8.0)
 		var at := centre
 		if width > depth * 1.3:
 			at -= turn * Vector3(width / 2.0 - size / 2.0, 0, 0)
 		_solid(kit, at, turn, Vector3(size, 0, size), eaves, top - 3.0, walls.lightened(0.12))
-		kit.pyramid(at + Vector3.UP * (top - 3.0), turn, Vector3(size + 0.6, 3.0, size + 0.6), roof)
+		_pyramid(kit, at + Vector3.UP * (top - 3.0), turn, Vector3(size + 0.6, 3.0, size + 0.6), roof)
 	_openings(kit, item, centre, turn, eaves)
 	if not house:
 		_name_board(item.name, Vector3(item.x, top + 1.5, item.z))
@@ -141,7 +141,7 @@ func _archway(item: Dictionary) -> void:
 	var under := highest + 3.2
 	var eaves: float = under + (item.floors - 1) * FLOOR
 	_solid(kit, centre, turn, Vector3(item.width, 0, item.depth), under, eaves, ARCH)
-	kit.gable(centre + Vector3.UP * eaves, turn * Basis(Vector3.UP, PI / 2.0), Vector3(item.depth + 0.2, 2.0, item.width + 0.4), TILES[0], ARCH)
+	_gable(kit, centre + Vector3.UP * eaves, turn * Basis(Vector3.UP, PI / 2.0), Vector3(item.depth + 0.2, 2.0, item.width + 0.4), TILES[0], ARCH)
 	for side: float in [-1.0, 1.0]:
 		var pier := centre + turn * Vector3(side * (item.width / 2.0 - 0.15), 0, 0)
 		_solid(kit, pier, turn, Vector3(0.3, 0, item.depth), lowest - 0.5, under, ARCH.darkened(0.15))
@@ -254,6 +254,27 @@ func _solid(kit: BlockKit, at: Vector3, turn: Basis, size: Vector3, bottom: floa
 	var shape := BoxShape3D.new()
 	shape.size = size
 	_collide(shape, Transform3D(turn, centre))
+
+
+## Draws a pitched roof that can be walked on.
+func _gable(kit: BlockKit, base: Vector3, turn: Basis, size: Vector3, color: Color, ends: Color) -> void:
+	kit.gable(base, turn, size, color, ends)
+	_roof(base, turn, size, [Vector3(-size.x / 2.0, size.y, 0), Vector3(size.x / 2.0, size.y, 0)])
+
+
+func _pyramid(kit: BlockKit, base: Vector3, turn: Basis, size: Vector3, color: Color) -> void:
+	kit.pyramid(base, turn, size, color)
+	_roof(base, turn, size, [Vector3(0, size.y, 0)])
+
+
+func _roof(base: Vector3, turn: Basis, size: Vector3, top: Array[Vector3]) -> void:
+	var shape := ConvexPolygonShape3D.new()
+	var points := PackedVector3Array(top)
+	for x: float in [-0.5, 0.5]:
+		for z: float in [-0.5, 0.5]:
+			points.append(Vector3(x * size.x, 0, z * size.z))
+	shape.points = points
+	_collide(shape, Transform3D(turn, base))
 
 
 func _collide(shape: Shape3D, at: Transform3D) -> void:

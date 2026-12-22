@@ -48,12 +48,13 @@ func _physics_process(delta: float) -> void:
 	hud.act.text = _act_name(held)
 	hud.act.visible = hud.act.text != ""
 	_pour(held, delta)
+	player.model.right_hand.visible = player.stalk == null
 	if not player.busy:
 		player.model.stance = _stance(held)
 
 
 func _stance(held: Thing) -> String:
-	if held == null:
+	if held == null or player.stalk:
 		return ""
 	if player.aiming:
 		return "cast"
@@ -61,7 +62,7 @@ func _stance(held: Thing) -> String:
 
 
 func _act_name(held: Thing) -> String:
-	if player.busy:
+	if player.busy or player.stalk:
 		return ""
 	if held == null:
 		if _target.has("label") and not Wisp.all.is_empty():
@@ -141,7 +142,7 @@ func _point(held: Thing) -> void:
 	var marked: Array[Thing] = []
 	var spell: String = held.facts.get("spell", "") if held else ""
 	hud.crosshair.visible = not player.casting and not hud.panel_open()
-	if player.busy or hud.panel_open():
+	if player.busy or player.stalk or hud.panel_open():
 		hud.crosshair.show_target("", false)
 	else:
 		var aim := Aim.from(player)
@@ -176,9 +177,16 @@ func _point(held: Thing) -> void:
 		if not _outlined.has(thing):
 			thing.outline(true)
 	_outlined = marked
-	var riding := _near == null and _fixture.is_empty() and Whirlwind.current != null and Whirlwind.current.riding
-	hud.take.visible = _near != null or not _fixture.is_empty() or riding
-	hud.take.text = "Step off" if riding else _fixture.get("action", "Take")
+	var way_off := ""
+	if player.stalk:
+		way_off = "Let go"
+	elif _near == null and _fixture.is_empty():
+		if Whirlwind.current and Whirlwind.current.riding:
+			way_off = "Step off"
+		elif Beanstalk.under(player.global_position):
+			way_off = "Down"
+	hud.take.visible = _near != null or not _fixture.is_empty() or way_off != ""
+	hud.take.text = way_off if way_off else _fixture.get("action", "Take")
 
 
 ## With a wisp and empty hands: something it could be sent to set alight.
@@ -197,9 +205,19 @@ func _wisp_can_light(aim: Aim) -> bool:
 # --- Picking up ------------------------------------------------------------------
 
 func _on_take() -> void:
-	if hud.take.text == "Step off" and Whirlwind.current:
-		Whirlwind.current.step_off()
-		return
+	match hud.take.text:
+		"Step off":
+			if Whirlwind.current:
+				Whirlwind.current.step_off()
+			return
+		"Let go":
+			player.let_go()
+			return
+		"Down":
+			var stalk := Beanstalk.under(player.global_position)
+			if stalk:
+				player.take_hold(stalk, true)
+			return
 	if _fixture and not _fixture.body.use(_fixture.leaf, player):
 		hud.say("You're in the doorway", "Step out of the way first.")
 	if _near == null:

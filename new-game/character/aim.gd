@@ -63,7 +63,7 @@ func spot(reach: float, least := 0.6) -> Vector3:
 	var level := flat.normalized() * clampf(flat.length() - from_wall, least, maxf(reach, least))
 	var top := feet + level + Vector3.UP * (lerpf(1.2, point.y - feet.y + 1.2, clampf(level.length() / maxf(flat.length(), 0.01), 0.0, 1.0)))
 	top.y = clampf(top.y, feet.y + 0.6, feet.y + 4.0)
-	var under := Matter.current.ray(top, top + Vector3.DOWN * 6.0, Matter.GROUND)
+	var under := Matter.current.ray(top, top + Vector3.DOWN * 30.0, Matter.GROUND)
 	return under.position if under else feet + level
 
 

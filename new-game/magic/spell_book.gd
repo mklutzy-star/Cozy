@@ -24,6 +24,7 @@ const SIGNED := {
 	"wind+push": {name = "Gust", gesture = "halt", seal = "throw", does = "It blows hard the way you face. Small flames go out, big ones run."},
 	"earth+part": {name = "Open wall", gesture = "part", does = "It parts a wall like a curtain for half a minute."},
 	"earth+rise": {name = "Pillar", gesture = "raise", does = "It lifts the ground, and you with it."},
+	"nature+rise": {name = "Beanstalk", gesture = "raise", keeps_paper = false, does = "It grows a beanstalk you can climb. Cast it at your feet to be carried up."},
 	"wind+rise": {name = "Updraft", gesture = "raise", does = "It carries you and anything light into the air."},
 }
 const REACH := 8.0
@@ -107,6 +108,13 @@ static func _signed_target(both: String, aim: Aim) -> Dictionary:
 			return _on_wall(aim)
 		"earth+rise":
 			return _on_ground(_near_feet(aim), 0.8, "Raise a pillar")
+		"nature+rise":
+			var spot := _near_feet(aim)
+			if Beanstalk.under(spot):
+				return {things = [] as Array[Thing], at = spot, stuff = "vine", normal = Vector3.UP, wide = 0.9, label = "Make it grow taller"}
+			if Beanstalk.plan(spot).is_empty():
+				return {why = "There's no room for it here", hint = "A beanstalk needs open sky, or a high ceiling."}
+			return _on_ground(spot, 0.9, "Grow a beanstalk")
 		"wind+rise":
 			return _on_ground(_near_feet(aim), Updraft.WIDE, "Start an updraft")
 	return {why = "", hint = ""}
@@ -160,12 +168,12 @@ static func _on_surface(spell: String, aim: Aim) -> Dictionary:
 	found.merge(_open_water(aim), true)
 	match spell:
 		"fire":
-			found.label = {"wood": "Set the wood alight", "soil": "Burn the grass", "water": "Boil the water", "ice": "Melt the ice"}.get(found.stuff, "Scorch the stone")
+			found.label = {"wood": "Set the wood alight", "vine": "Set the beanstalk alight", "soil": "Burn the grass", "water": "Boil the water", "ice": "Melt the ice"}.get(found.stuff, "Scorch the stone")
 		"water":
 			found.label = "Pour water here"
 		"nature":
 			found.wide = 0.5
-			found.label = "Grow something here"
+			found.label = "Grow something here" if found.stuff != "vine" else "Make it grow taller"
 	return found
 
 

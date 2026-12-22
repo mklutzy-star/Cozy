@@ -8,12 +8,41 @@ const WIDE := 1.7
 
 
 static func cast(sign_name: String, _power: int, target: Dictionary, thing: Thing, caster: SpellCaster, sheet: Thing) -> void:
+	var old := Beanstalk.at_spot(target.at) if target.get("stuff", "") == "vine" else null
+	if old:
+		old.drink(4.0)
+		caster.add_child(Growth.petals(target.at, 20, 0.6, Growth.BEAN_LEAF, 2.0))
+		if sheet:
+			sheet.end_spell()
+		return
 	match sign_name:
+		"rise":
+			_beanstalk(target, caster)
 		"":
 			if thing and thing.facts.has("soil") and not thing.bloomed:
 				_quicken(thing, caster, sheet)
 			else:
 				_grow(thing, target, caster, sheet)
+
+
+static func _beanstalk(target: Dictionary, caster: SpellCaster) -> void:
+	var plan := Beanstalk.plan(target.at)
+	if plan.is_empty():
+		caster.hud.say("It has no room to grow")
+		return
+	var stalk := Beanstalk.new()
+	stalk.player = caster.player
+	stalk.full = plan.full
+	stalk.lean = plan.lean
+	stalk.spell = SpellEffects.last("nature", "rise", Beanstalk.STAYS, caster)
+	stalk.position = plan.at
+	caster.add_child(stalk)
+	var at: Vector3 = plan.at + Vector3.UP * 0.05
+	caster.add_child(Shapes.dust_ring(at, Color("b59b74"), 1.3, 20))
+	caster.add_child(Shapes.clods(at, Color("6b5138"), 26, 0.16, 5.0))
+	caster.add_child(Shapes.flash(at + Vector3.UP, SpellBook.SPELLS.nature.color, 2.4, 7.0, 0.8))
+	caster.player.arm().shake(0.1)
+	caster.hud.say("A beanstalk shoots up", "Walk into it to climb. Water makes it taller.")
 
 
 ## Makes something grow, out of a thing or wherever it landed. What comes up

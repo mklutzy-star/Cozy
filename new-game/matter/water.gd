@@ -201,6 +201,19 @@ func push_drops(centre: Vector3, reach: float, wind: Vector3) -> void:
 			_drop_speed[n] += wind
 
 
+## Roots take up this many litres from round a spot, or whatever there is.
+func drink(at: Vector3, reach: float, most: float) -> float:
+	var drunk := 0.0
+	for where: Vector3i in _index:
+		var n := _index[where]
+		if drunk < most and _depth[n] > FILM and not _frozen.has(n) and _middle(n).distance_to(at) < reach:
+			var litres := minf(_depth[n] * AREA * 1000.0, most - drunk)
+			_depth[n] -= litres / AREA / 1000.0
+			drunk += litres
+	soaked += drunk
+	return drunk
+
+
 ## Looks again at what is a wall, after a barrier appears or goes.
 func recheck() -> void:
 	for way in 4:

@@ -206,6 +206,9 @@ func heat_spot(at: Vector3, normal: Vector3, stuff: String) -> Blaze:
 		puff(at, Color("eef3f6"), 0.3)
 		water.melt(at, 0.8)
 		return null
+	if stuff == "vine":
+		# The beanstalk has felt it, and burns by itself.
+		return null
 	if stuff == "water":
 		puff(at, Color("e8eef2"))
 		puff(at + Vector3.UP * 0.2, Color("ffffff"))
