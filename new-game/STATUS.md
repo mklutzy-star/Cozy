@@ -7,20 +7,22 @@ _Last updated 22 December 2026._
 ## In the game now
 
 - **Island:** the west half, with a crag, a pool, heather, beaches and northern cliffs.
-- **Harbour town:** the east half, as plain blocks: 369 buildings (347 houses), the wall, 17 towers, 3 gates, 10 archways, a quay, 5 jetties and 2 harbour arms. No interiors.
+- **Harbour town:** the east half, as plain blocks: 368 buildings (346 houses), the wall, 17 towers, 3 gates, 10 archways, a quay, 5 jetties and 2 harbour arms. No interiors in the plain blocks.
 - **Church grounds:** a finished, textured church, nuns' house, maids' house, priest's house and orphanage at (252, -129), with empty rooms and attics to walk through. The church tower can be climbed to the belfry, and its clock on the south side really runs (`tower_clock.gd`; set `hours` once the game has its own time).
 - **Castle:** the capital's castle on Castle Hill at (432, -109), textured. The outer walls are hollow, with a passage inside, six round towers to climb and a wall walk on top. The buildings are outsides only with shut doors: wall and towers, gatehouse, capital's office, council hall, soldiers' quarters, officers' quarters and a training yard.
+- **Detective's house:** building 279 on the High Street at (397, 5), textured, with rooms on four levels to walk through and no furniture.
+- **Fire:** burns wood, paper, thread and grass and spreads to what is beside it. Water puts it out. Light wind feeds it, hard wind blows small flames out and drives big ones along. Burnt market goods come back once the detective is 40 m away.
 - **Detective:** an original character in the style of PlayStation 2 anime games, with a bowler hat and cape coat. They can walk, run, look around and zoom.
-- **Magic:** seven spells drawn on paper with a quill: Kindle (fire), Fill (water), Mend (earth), Sweep (wind), Keep company (spirit), Threshold (barrier) and Quicken (nature). A drawn spell is kept as an item until it is cast. Each burns its paper differently. The last three keep their paper while they last.
+- **Magic:** seven spells drawn on paper with a quill: Kindle (fire), Fill (water), Mend (earth), Sweep (wind), Keep company (spirit), Threshold (barrier) and Quicken (nature). They work on anything, and what happens depends on what it is made of. Signs drawn round the mark change the spell: Fire bolt, Water bolt, Gust, Open wall, Pillar and Updraft. A drawn spell is kept as an item until it is cast. Each burns its paper differently. The last three keep their paper while they last.
 - **Crosshair:** in the middle of the screen. It names and outlines what Take would pick up (within 2.5 m) or what a held spell would act on (within 8 m). Holding Cast aims, letting go casts.
-- **Debug menu:** a Debug button at the top left gives any item or ready-drawn spell, sorted into six kinds. It is for testing and is left out of release builds. New items need adding to the list in `debug/debug_menu.gd`.
+- **Debug menu:** a Debug button at the top left gives any item or ready-drawn spell, sorted by kind. It is for testing and is left out of release builds. New items need adding to the list in `debug/debug_menu.gd`.
 - **Items:** a writing table in the market with the quill, ink, paper, one helper item for each spell, a broken jug and a candle. 8 hotbar slots and 24 in the bag.
 - **Physics:** Jolt moves things. Our own rules add fire, wind, floating and wetting, and our own water engine makes water flow, splash, pool and soak away.
 - **Start:** in the market, at (290, -12), facing north to the table.
 
 ## Not in the game yet
 
-Furniture, rooms in the ordinary houses, other characters, dialogue, clues, sound, saving, day and night, the mainland. It has not been tested on a real tablet.
+From the free-magic design: three spell sizes, mixing marks, rings inside rings, the other signs, dangers, and people who chase. Also furniture, rooms in the ordinary houses, other characters, dialogue, clues, sound, saving, day and night, the mainland. It has not been tested on a real tablet.
 
 ## Still stand-ins
 
@@ -48,10 +50,13 @@ The game's name, every place name, the name "waking ink", and the late Victorian
 | What is on the market table | `market/market.gd` |
 | What the crosshair is on | `character/aim.gd`, `ui/crosshair.gd` |
 | Spells: names, targets, effects | `magic/spell_book.gd`, `magic/spell_effects.gd` |
+| Signs: reading them, what they do | `magic/sign_reader.gd`, `magic/bolt.gd`, `magic/opening.gd`, `magic/updraft.gd`, `magic/mound.gd` |
+| Fire on a surface | `matter/blaze.gd` |
 | Fire, wind and wetting rules | `matter/matter.gd` |
 | Water engine | `matter/water.gd` |
 | Hotbar, bag and buttons | `ui/hud.gd` |
 | Church grounds model | `town/church-grounds/` |
+| Detective's house model | `town/detectives-house/` |
 | Castle model, which shares the church's textures | `town/castle/` |
 | Rules | `CLAUDE.md` |
 | Research and sources | `docs/research/` |

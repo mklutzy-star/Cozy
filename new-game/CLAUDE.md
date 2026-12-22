@@ -7,3 +7,4 @@
 5. **Keep other chats up to date.** With every change to the game, update `STATUS.md`, then refresh the project's shared folder: the readable copy in `new-game/source/`, the download `new-game/new-game.zip`, and new pictures in `new-game/progress/`.
 6. **Textures have a PlayStation 1 look:** semi-realistic, 128 px or smaller, few colours, unsmoothed, and close enough in colour and shading to blend with the rest of the game.
 7. **Keep the map checked off.** Each time a build goes into the game, tell the thread "Track builds on the map" the building numbers and what was added, so it can put a check on them.
+8. **Every building needs a floor plan** before it is built.

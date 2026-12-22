@@ -97,7 +97,7 @@ static func _open_wall(door: Transform3D, power: int, words: Dictionary, caster:
 	var opening := Opening.new()
 	opening.player = caster.player
 	opening.wide = 1.3 + 0.35 * mini(power - 1, 3)
-	for part: String in ["Town", "ChurchGrounds", "Castle"]:
+	for part: String in ["Town", "ChurchGrounds", "Castle", "DetectivesHouse"]:
 		opening.buildings.append(caster.get_node("../" + part))
 	caster.add_child(opening)
 	opening.global_transform = door

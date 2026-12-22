@@ -1,6 +1,6 @@
 # New Game (placeholder name)
 
-An open-world detective game for Android tablets, made in Godot 4.8. So far there is one island, a walled harbour town made mostly of plain blocks, a finished church and its houses, the outside of the capital's castle, a detective to explore them with, and seven spells to draw.
+An open-world detective game for Android tablets, made in Godot 4.8. So far there is one island, a walled harbour town made mostly of plain blocks, a finished church and its houses, the capital's castle, the detective's own house, a detective to explore them with, and seven spells to draw.
 
 To play, import `project.godot` from this folder in the Godot 4.8 Android editor, then press Play.
 
@@ -13,7 +13,7 @@ To play, import `project.godot` from this folder in the Godot 4.8 Android editor
 | Pick up, draw, pour, put down | Round buttons on the right | Click |
 | Put any item down | Drag it out of its slot | Drag |
 
-To cast a spell, take the quill, ink and paper from the market table, hold the quill, and press Draw. Draw a mark in the middle of the paper, then a ring around it. The drawn spell goes on your hotbar. Hold it, point the crosshair, press and hold Cast to aim, and let go to cast. Slide to Cancel to keep it.
+To cast a spell, take the quill, ink and paper from the market table, hold the quill, and press Draw. Draw a mark in the middle of the paper, then a ring around it. Before the ring you can add signs between the mark and the ring to change the spell. Tap a sign card to see where it goes. The drawn spell goes on your hotbar. Hold it, point the crosshair, press and hold Cast to aim, and let go to cast. Slide to Cancel to keep it.
 
 To get any item or a ready-drawn spell for testing, tap Debug at the top left.
 
