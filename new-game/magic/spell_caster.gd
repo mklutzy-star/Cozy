@@ -15,11 +15,14 @@ const GESTURES := {
 @export var market: Market
 
 var page := SpellPage.new()
+var steps := PastSteps.new()
 var _sheet := MeshInstance3D.new()
 var _sheet_skin := ShaderMaterial.new()
 
 
 func _ready() -> void:
+	steps.player = player
+	add_child(steps)
 	page.visible = false
 	hud.add_child(page)
 	page.closed.connect(_stop_drawing)

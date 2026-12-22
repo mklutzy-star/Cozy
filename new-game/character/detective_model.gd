@@ -75,6 +75,15 @@ func _ready() -> void:
 		_forearms[side].add_child(hand)
 
 
+## Turns this copy of the detective into something else, all in one material.
+func become(material: Material) -> void:
+	for part: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		part.material_override = material
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# So that its coat doesn't pull at the real one.
+	_coat = ShaderMaterial.new()
+
+
 ## `skidding` holds the arms out for balance.
 func animate(speed: float, delta: float, skidding := false) -> void:
 	_pace = move_toward(_pace, clampf(speed / RUN_SPEED, 0.0, 1.0), delta * 4.0)

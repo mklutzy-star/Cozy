@@ -17,6 +17,8 @@ uniform float heat = 0.0;
 uniform float damp = 0.0;
 // White frost that has settled on it.
 uniform float frost = 0.0;
+// Above 0 once Wake has given it a life of its own.
+uniform float awake = 0.0;
 
 varying vec3 tint;
 
@@ -38,6 +40,8 @@ void fragment() {
 	ALBEDO = mix(ALBEDO, vec3(0.80, 0.92, 0.98) * brightness, step(rime + 0.001, frost * 0.4) * 0.8);
 	ROUGHNESS = 1.0;
 	EMISSION = tint * vec3(1.0, 0.6, 0.2) * glow * UV2.y + vec3(1.0, 0.32, 0.08) * heat;
+	// Pale light along its edges, that breathes.
+	EMISSION += vec3(0.10, 0.20, 0.42) * awake * (0.35 + 0.15 * sin(TIME * 4.0)) * step(0.55, 1.0 - abs(dot(NORMAL, VIEW)));
 }
 
 void light() {
