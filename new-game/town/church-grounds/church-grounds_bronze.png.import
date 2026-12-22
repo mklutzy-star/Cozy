@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bjudyyct1jfjq"
-path="res://.godot/imported/church-grounds_clock.png-6ca9577eeb6b5feaaa4debd8de49acac.ctex"
+uid="uid://hchvhqtj3ar2"
+path="res://.godot/imported/church-grounds_bronze.png-7cd73543dfcd733c52acf115f2c92c90.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "96198e169b9e8faf16d199ceb76cb3f8"
+"md5": "f1e57a572f85a9b3b6844b07fa93b98c"
 }
 
 [deps]
 
-source_file="res://town/church-grounds/church-grounds_clock.png"
-dest_files=["res://.godot/imported/church-grounds_clock.png-6ca9577eeb6b5feaaa4debd8de49acac.ctex"]
+source_file="res://town/church-grounds/church-grounds_bronze.png"
+dest_files=["res://.godot/imported/church-grounds_bronze.png-7cd73543dfcd733c52acf115f2c92c90.ctex"]
 
 [params]
 

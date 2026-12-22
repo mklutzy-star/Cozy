@@ -1,5 +1,6 @@
 extends Node3D
-## The church, the three houses, the orphanage and their yard.
+## Hides the rooms of a finished model, here the church grounds or the castle,
+## from far away.
 
 ## Rooms are only drawn from this close, to save work for the tablet.
 const ROOMS_SEEN_FROM := 45.0
