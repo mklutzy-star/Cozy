@@ -11,6 +11,9 @@ const STANCES := {
 	"hang": [0.1, 0.42, 0.12],
 	"pour": [0.95, 0.1, 0.45],
 	"write": [0.75, -0.3, 1.15, 0.56, 0.12, 0.95],
+	# The open book is in the left hand, and the right one is free.
+	"read": [null, null, null, 0.56, 0.12, 0.95],
+	"point": [1.35, 0.14, 0.12, 0.56, 0.12, 0.95],
 	"spell": [0.35, 0.2, 1.25],
 	"cast": [1.35, 0.14, 0.12],
 	# Casting. The left hand draws the seal off the sheet, then both let it go.
@@ -198,7 +201,7 @@ func _hold_arms(delta: float) -> void:
 	var pose: Array = STANCES.get(stance, [])
 	for side in 2:
 		var first := 3 if side == 0 else 0
-		var used := pose.size() > first
+		var used: bool = pose.size() > first and pose[first] != null
 		_hold[side] = move_toward(_hold[side], 1.0 if used else 0.0, delta * haste * 0.55)
 		for n in 3:
 			if used:

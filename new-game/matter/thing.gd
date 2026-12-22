@@ -125,6 +125,8 @@ func badge() -> String:
 		return str(dips)
 	if litres > 0.05:
 		return "%.1f L" % litres
+	if facts.has("page"):
+		return "p. %d" % (BookPages.all.find(facts.page) + 1)
 	if facts.has("inside"):
 		return SpellBook.SPELLS[facts.inside.spell].element
 	if facts.has("spell"):

@@ -46,4 +46,4 @@ func _draw_kept(middle: Vector2, color: Color) -> void:
 	draw_rect(Rect2(middle - Vector2(14, 17), Vector2(28, 34)), Color("e6dcc0"))
 	draw_rect(Rect2(middle - Vector2(14, 17), Vector2(28, 34)), color, false, 2.0)
 	SpellPaper.draw_mark(self, spell.spell, middle - Vector2(0, 5), 8.0, Hud.INK, 2.0)
-	BookPrint.symbol(self, middle + Vector2(0, 10), "keep", BookPrint.RED, 5.0, 1.8)
+	BookPrint.strokes(self, Symbols.strokes("keep"), middle + Vector2(0, 10), 5.0, BookPrint.RED, 1.8)

@@ -196,9 +196,7 @@ func _set_page(value: SpellPage) -> void:
 	_root.visible = page == null
 	if walk_stick:
 		walk_stick.visible = page == null
-	# While drawing, hear every point the finger passes, not one a frame.
-	Input.use_accumulated_input = page == null
-	# What was last said was about the drawing.
+	# What was last said was about the page.
 	_say_for = 0.0
 
 
@@ -293,8 +291,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _zone_at(at: Vector2) -> TouchZone:
-	# A palm that comes down while a finger draws or drags does nothing.
-	if page and (_fingers.values().has(page.paper) or page.paper.guides.carrying()):
+	# A palm that comes down while a finger drags something does nothing.
+	if page and page.sheet.carrying():
 		return null
 	var zones := (page if page else _root).find_children("*", "TouchZone", true, false)
 	zones.reverse()

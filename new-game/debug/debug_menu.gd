@@ -3,13 +3,12 @@ extends Node
 ## A menu for testing: every item and ready-drawn spell, sorted by kind. Tap one
 ## to get it. It only exists in debug builds, so a released game won't have it.
 
-## [title, things]. "spell:" gives a drawn spell, with its modifiers after an @.
-## "full:" gives it full of water.
+## [title, things]. "spell:" gives one of the old spells, and "full:" gives it full of
+## water.
 const KINDS := [
-	["Basic spells", ["spell:fire", "spell:water", "spell:earth", "spell:wind", "spell:spirit", "spell:barrier", "spell:nature",
+	["Old spells", ["spell:fire", "spell:water", "spell:earth", "spell:wind", "spell:spirit", "spell:barrier", "spell:nature",
 		"spell:fire+rest", "spell:water+rest", "spell:earth+part", "spell:wind+pull", "spell:spirit+join", "spell:barrier+pull", "spell:nature+rise"]],
-	["Other spells", ["spell:fire+push", "spell:water+push", "spell:earth+rise", "spell:wind+push", "spell:wind+rise"]],
-	["Modifiers", ["spell:earth+part@linger", "spell:barrier@flash", "spell:earth+rise@keep", "spell:wind+push@knot", "spell:barrier@parcel", "spell:fire@leap"]],
+	["More old spells", ["spell:fire+push", "spell:water+push", "spell:earth+rise", "spell:wind+push", "spell:wind+rise"]],
 	["Writing", ["book", "quill", "ink", "paper"]],
 	["Spell helpers", ["lantern", "pail", "slip", "besom", "locket", "thread", "plant"]],
 	["Vessels", ["pail", "full:pail", "jug", "full:jug", "candle", "lantern"]],
@@ -91,12 +90,8 @@ func _show_kind(kind: int) -> void:
 
 func _make(what: String) -> Thing:
 	if what.begins_with("spell:"):
-		var halves := what.trim_prefix("spell:").split("@")
-		var parts := halves[0].split("+")
-		var modifiers: Array[String] = []
-		if halves.size() > 1:
-			modifiers.assign(halves[1].split(","))
-		return caster.ready_made(parts[0], parts[1] if parts.size() > 1 else "", modifiers)
+		var parts := what.trim_prefix("spell:").split("+")
+		return caster.ready_made(parts[0], parts[1] if parts.size() > 1 else "")
 	var thing := Items.make(what.trim_prefix("full:"))
 	if what.begins_with("full:"):
 		thing.set_water(thing.facts.litres)

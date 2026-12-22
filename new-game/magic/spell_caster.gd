@@ -1,41 +1,30 @@
 class_name SpellCaster
 extends Node3D
-## Draws spells and casts them. A drawn sheet is an item like any other. Cast,
-## the ink burns through it and the effect begins where the crosshair was.
+## Casts the old spells, which only the debug menu gives now. A drawn sheet is an item
+## like any other. Cast, the ink burns through it and the effect begins where the
+## crosshair was.
 
 const SHEET := Vector2(0.2, 0.25)
-## How the left hand holds the book to draw in, and where the sheet lies on it.
-const OPEN_BOOK := Transform3D(Basis(Vector3.RIGHT, 0.75), Vector3(0.103, 0.045, -0.011))
-const RIGHT_PAGE := Transform3D(Basis(Vector3.RIGHT, -PI / 2.0), Vector3(0.108, 0.033, 0))
 ## How the arms wind up and then let a spell go, as stances of DetectiveModel.
 const GESTURES := {
 	"throw": ["wound", "thrust"], "press": ["raise", "press"], "raise": ["low", "raise"], "cup": ["wound", "cup"],
 	"halt": ["wound", "halt"], "shut": ["wide", "shut"], "part": ["shut", "wide"], "sweep": ["across", "swept"], "blow": ["cup", "wide"],
 }
 
-## What it takes to draw a spell.
-const NEEDED := {"book": "the book of marks", "quill": "a quill", "ink": "ink", "paper": "paper"}
-
 @export var player: Player
 @export var hud: Hud
 @export var market: Market
 
-var page := SpellPage.new()
 var steps := PastSteps.new()
 var _sheet := MeshInstance3D.new()
-var _open_book := MeshInstance3D.new()
 var _sheet_skin := ShaderMaterial.new()
 
 
 func _ready() -> void:
+	MarkReader.load_marks()
 	Matter.current.burnt_up.connect(_on_burnt_up)
 	steps.player = player
 	add_child(steps)
-	hud.add_child(page)
-	page.closed.connect(_stop_drawing)
-	page.paper.ring_closed.connect(_keep)
-	page.paper.hint.connect(hud.say)
-	page.hint.connect(hud.say)
 	var quad := QuadMesh.new()
 	quad.size = SHEET
 	_sheet.mesh = quad
@@ -43,113 +32,21 @@ func _ready() -> void:
 	_sheet.material_override = _sheet_skin
 	_sheet.visible = false
 	player.model.left_hand.add_child(_sheet)
-	_open_book.mesh = ItemModels.mesh("book_open")
-	_open_book.material_override = ItemModels.material()
-	_open_book.transform = OPEN_BOOK
-	_open_book.visible = false
-	player.model.left_hand.add_child(_open_book)
 	player.camera().add_child(WarmUp.new())
 
 
-func _process(_delta: float) -> void:
-	if hud.page:
-		player.model.pen = page.paper.pen.limit_length(1.2)
-
-
-## Opens the book at a clean sheet, if they carry everything it takes.
-func begin() -> void:
-	var missing: Array[String] = []
-	for id: String in NEEDED:
-		if Inventory.current.find(id) == null:
-			missing.append(NEEDED[id])
-	if not missing.is_empty():
-		var last: String = missing.pop_back()
-		hud.say("You need %s" % (last if missing.is_empty() else "%s and %s" % [", ".join(missing), last]), "Look on the market table.")
-		return
-	if Inventory.current.slots.find(null) < 0:
-		hud.say("Your bag is full", "Make room for the spell first.")
-		return
-	_take_up_quill()
-	player.busy = true
-	player.model.stance = "write"
-	_sheet_skin.set_shader_parameter("burn", 0.0)
-	_sheet_skin.set_shader_parameter("element", SpellBook.SPELLS.size())
-	_sheet_skin.set_shader_parameter("ink", null)
-	_hold_sheet_in(player.model.left_hand)
-	_sheet.transform = OPEN_BOOK * RIGHT_PAGE
-	_sheet.visible = true
-	_open_book.visible = true
-	player.look_over_shoulder(true)
-	Matter.current.paused = true
-	hud.page = page
-	page.open()
-
-
-## If they were holding the book, the quill comes to hand instead.
-func _take_up_quill() -> void:
-	var inventory := Inventory.current
-	var quill := inventory.slots.find(inventory.find("quill"))
-	if quill >= Inventory.HOTBAR:
-		var slot := inventory.selected
-		inventory.swap(quill, slot)
-		quill = slot
-	if quill != inventory.selected:
-		inventory.select(quill)
-
-
-func _stop_drawing() -> void:
-	_close_page()
-	_sheet.visible = false
-	_open_book.visible = false
-	player.model.stance = ""
-	player.busy = false
-	player.look_over_shoulder(false)
-
-
-func _close_page() -> void:
-	page.close()
-	hud.page = null
-	Matter.current.paused = false
-	player.model.pen = Vector2.ZERO
-
-
-## The ring is closed: the drawn sheet goes into the bag, ready to cast.
-func _keep() -> void:
-	var paper := page.paper
-	var its_sign := paper.sign_drawn()
-	var drawn := _make_spell(paper.mark, paper.strokes(), its_sign[0], its_sign[1], paper.modifiers(), paper.lean())
-	Inventory.current.use_sheet_and_dip()
-	_stop_drawing()
-	market.add_child(drawn)
-	Inventory.current.take(drawn)
-	var slot := Inventory.current.slots.find(drawn)
-	hud.send_to_slot(page.tear_out(), slot)
-	if slot < Inventory.HOTBAR:
-		Inventory.current.select(slot)
-		hud.say(drawn.facts.name, "Point the crosshair, hold Cast to aim, and let go. Or keep it for later.")
-	else:
-		hud.say(drawn.facts.name, "It's in your bag. Tap it there to bring it to the hotbar.")
-
-
 ## A spell drawn perfectly, for testing.
-func ready_made(spell: String, sign_name := "", modifiers: Array[String] = []) -> Thing:
+func ready_made(spell: String, sign_name := "") -> Thing:
 	var strokes: Array[PackedVector2Array] = []
 	for line: PackedVector2Array in MarkReader.marks[spell]:
 		strokes.append(line * Transform2D(0.0, Vector2.ONE * SpellPaper.MARK, 0.0, Vector2.ZERO))
-	var guides := SymbolGuides.new()
-	guides.make_room(strokes)
-	guides.choose(sign_name)
-	for id in modifiers:
-		guides.add(id)
-	for symbol in guides.placed():
-		strokes.append_array(Symbols.at(symbol.id, symbol.spot))
+	if sign_name:
+		strokes.append_array(Symbols.at(sign_name, Vector2.UP * Symbols.OUT))
 	var ring := PackedVector2Array()
 	for n in 49:
 		ring.append(Vector2.from_angle(TAU * n / 48.0))
 	strokes.append(ring)
-	var made := _make_spell(spell, strokes, sign_name, 1, guides.modifiers())
-	guides.free()
-	return made
+	return _make_spell(spell, strokes, sign_name, 1, [])
 
 
 ## A drawn sheet as an item.

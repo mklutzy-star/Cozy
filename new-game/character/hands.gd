@@ -6,6 +6,7 @@ extends Node
 @export var hud: Hud
 @export var market: Market
 @export var caster: SpellCaster
+@export var pages: PageCaster
 
 const ARM := 2.5
 ## Things further than an arm's length are named up to here.
@@ -57,7 +58,7 @@ func _stance(held: Thing) -> String:
 	if held == null or player.stalk:
 		return ""
 	if player.aiming:
-		return "cast"
+		return "point" if held.facts.has("page") else "cast"
 	return "pour" if _pouring else held.facts.get("stance", "carry")
 
 
@@ -72,6 +73,8 @@ func _act_name(held: Thing) -> String:
 		return "Untie" if market.thread_tied and market.near_posts(player.global_position) else ""
 	if held.facts.has("inside"):
 		return "Throw"
+	if held.facts.has("page"):
+		return "Cast"
 	if held.facts.has("spell"):
 		return "Wrap" if held.facts.wraps else "Cast"
 	if held.id == "quill" or held.id == "book":
@@ -93,7 +96,7 @@ func _on_act() -> void:
 			player.aiming = true
 			hud.cancel.visible = true
 		"Draw":
-			caster.begin()
+			pages.begin()
 		"Send":
 			var errand := _target.duplicate()
 			if _target.things:
@@ -264,7 +267,7 @@ func _on_take() -> void:
 
 func _show_held() -> void:
 	var held := Inventory.current.held()
-	if held == _shown and (held == null or held.look.get_parent() == player.model.right_hand):
+	if held == _shown and (held == null or held.look.get_parent() != held):
 		return
 	if is_instance_valid(_shown):
 		_shown.return_look()
@@ -272,11 +275,14 @@ func _show_held() -> void:
 	_pouring = false
 	_stop_aiming()
 	if held:
-		held.lend_look(player.model.right_hand)
+		held.lend_look(player.model.left_hand if held.facts.has("page") else player.model.right_hand)
 
 
 func _put_down(slot: int) -> void:
 	if player.busy:
+		return
+	if Inventory.current.slots[slot].facts.has("page"):
+		pages.put_back(Inventory.current.slots[slot])
 		return
 	var feet := player.global_position
 	var spot := feet + player.facing() * AHEAD

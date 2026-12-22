@@ -89,12 +89,8 @@ func lose(thing: Thing) -> void:
 	Matter.current.remove(thing)
 
 
-func use_sheet_and_dip() -> void:
-	var paper := find("paper")
-	paper.count -= 1
-	paper.weigh()
-	if paper.count <= 0:
-		lose(paper)
+## Drawing a spell takes a dip of ink.
+func use_dip() -> void:
 	var ink := find("ink")
 	ink.dips -= 1
 	if ink.dips <= 0:
