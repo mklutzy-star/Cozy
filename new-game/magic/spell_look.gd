@@ -183,7 +183,7 @@ static func ring(what: Ball, reach: float, seconds := 0.8) -> Node3D:
 	var all := Node3D.new()
 	var hoop := MeshInstance3D.new()
 	all.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	hoop.mesh = _hoop_mesh()
+	hoop.mesh = hoop_mesh()
 	hoop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	hoop.material_override = shared("wave %s" % what.key(), func() -> ShaderMaterial:
 		var made := ShaderMaterial.new()
@@ -599,7 +599,7 @@ static func _shell_mesh() -> Mesh:
 
 
 ## A hoop one from its middle and one high, that leans out a little.
-static func _hoop_mesh() -> Mesh:
+static func hoop_mesh() -> Mesh:
 	return shared("hoop", func() -> Mesh:
 		var tool := SurfaceTool.new()
 		tool.begin(Mesh.PRIMITIVE_TRIANGLES)

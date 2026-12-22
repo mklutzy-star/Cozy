@@ -25,6 +25,13 @@ const TIGHT := 0.7
 const LINGERS := 0.4
 ## Balls smaller than this go through a keyhole.
 const KEYHOLE := 0.1
+## An arrow of wind goes through this many things.
+const PIERCES := 5
+## Points along a zap where it leaves some of itself, and how much of it in each.
+const TRAILS := 6
+const TRAIL := 0.12
+## How much of its speed is left to stone that falls into the sea.
+const SINKS := 0.35
 ## Side by side they look this much bigger, so that a wall of them has no gaps.
 const FILLS := 1.18
 
@@ -34,7 +41,8 @@ var cast: PageCast
 var group: PageCast.Group
 var ball: Ball
 var radius: float: set = _set_radius
-## How many times as strong it is.
+## How big it is as Ball counts it, and how many times as strong.
+var size := 0
 var power := 1.0
 var look: SpellLook
 ## Seconds before it begins to form.
@@ -67,6 +75,13 @@ var _stuck_at := Transform3D.IDENTITY
 var _base := 0.0
 var _moment := PageCast.MOMENT
 var _is_gone := false
+## What it lies on or sticks to: {position, normal, collider}, once that is known.
+var _on := {}
+var _since_touch := 0.0
+var _touches := 0
+var _since_blown := 1.0
+var _pierced := 0
+var _is_under := false
 ## The light it gives, if it is the one of its group that has it.
 var _light: Glow
 var _feeler := PhysicsShapeQueryParameters3D.new()
@@ -78,6 +93,8 @@ func _init(of: PageCast = null, its_group: PageCast.Group = null, which := 0) ->
 	_which = which
 	ball = of.plan.ball
 	power = of.plan.power(group.landed)
+	size = of.plan.size_after() if group.landed else of.plan.first.size
+	_since_touch = -0.06 * (which % 4)
 	look = SpellLook.new(ball, group.radius)
 	radius = group.radius
 	_base = radius
@@ -164,6 +181,12 @@ func is_moving() -> bool:
 func _live(delta: float) -> void:
 	if group.orders.linger and (wall == null or group.balls.size() < 2) and is_instance_valid(cast.clock) and cast.clock.lasts < INF:
 		radius = _base * (1.0 + LINGERS * (1.0 - cast.clock.left() / cast.clock.lasts))
+	_since_touch += delta
+	if _since_touch > Touch.EVERY and group.how != "hand" and not (wall and wall.is_moving()):
+		_since_touch = 0.0
+		_brush()
+	if _light and ball.can("blow"):
+		_breathe(delta)
 	if group.landed or cast.plan.later.is_empty() or _which != 0:
 		return
 	_moment -= delta
@@ -172,10 +195,77 @@ func _live(delta: float) -> void:
 		cast.go_on_from(group)
 
 
+## How far off its heat is felt, in metres. 0 without fire in it.
+func warms() -> float:
+	return radius * 1.4 + 0.4 if ball.has("fire") and _does != Does.FORM and group.how != "hand" else 0.0
+
+
+## A gentle touch of what is round it, and of what it lies on.
+func _brush() -> void:
+	_touches += 1
+	var touch := Touch.of(self, _lies_on())
+	touch.gentle = true
+	touch.first = cast.is_new_here(touch.at, maxf(radius * 1.6, 0.6))
+	if is_instance_valid(stuck_in) and stuck_in is Thing:
+		touch.only = stuck_in
+	# All that is in it drips out while it lives. In a wall they take turns.
+	var lives := minf(cast.clock.lasts, 60.0) if is_instance_valid(cast.clock) else Ball.LIVES
+	touch.share = Touch.EVERY / lives if _touches % maxi(group.balls.size(), 1) == _which % maxi(group.balls.size(), 1) else 0.0
+	touch.go()
+
+
+## What is under it, or what it stuck to. In the air it is only where it is.
+func _lies_on() -> Dictionary:
+	if _on and (_on.has("open_water") or is_instance_valid(_on.collider)):
+		return _on
+	var here := {position = global_position, normal = Vector3.UP, collider = null}
+	if _does != Does.STAND:
+		return here
+	var past: Array[RID] = []
+	if is_instance_valid(wall):
+		past.append(wall.get_rid())
+	var low := global_position + Vector3.DOWN * (radius * 1.3 + 0.12)
+	var under := Matter.current.ray(global_position, low, Matter.GROUND | Matter.BIG, past)
+	var level := Matter.current.water_top(global_position)
+	if under and under.position.y > level:
+		_on = under
+	elif level > low.y:
+		_on = {position = Vector3(global_position.x, level, global_position.z), normal = Vector3.UP, collider = null, open_water = true}
+	return _on if _on else here
+
+
+## Wind that stays blows all the time, outwards from the middle of them all.
+func _breathe(delta: float) -> void:
+	var middle := global_position
+	var out := radius + 1.0
+	if group.how == "circle":
+		middle = _centre()
+		out += _out
+	elif group.spots.size() > 1:
+		out += group.spots[0].distance_to(group.spots[-1]) * 0.4
+	var speed := ball.strength("blow", size, power)
+	Matter.current.blow_out(middle, out, speed * 0.7)
+	_since_blown += delta
+	if _since_blown > 0.6:
+		_since_blown = 0.0
+		Matter.current.blown.emit(middle, out, Vector3.UP * speed)
+	if group.orders.up > 1 and group.on_ground and not has_node("Updraft") and is_instance_valid(cast.clock):
+		var draft := Updraft.new()
+		draft.name = "Updraft"
+		draft.tall = group.orders.up * group.cell.y * 3.0
+		draft.wide = maxf(Updraft.WIDE, group.orders.across * group.cell.x * 0.5)
+		draft.strong = power * power
+		draft.player = cast.player
+		draft.spell = cast.clock
+		draft.top_level = true
+		add_child(draft)
+		draft.global_position = Vector3(group.middle().x, group.middle().y - group.orders.up * group.cell.y * 0.5, group.middle().z)
+
+
 ## A new size, which it grows or shrinks to.
-func grow_to(size: float) -> void:
-	_base = size
-	create_tween().tween_property(self, "radius", size, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+func grow_to(wide: float) -> void:
+	_base = wide
+	create_tween().tween_property(self, "radius", wide, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 # --- One thing after another -------------------------------------------------------------
@@ -275,6 +365,12 @@ func _plan_zap() -> void:
 		var along := float(n) / JAGS
 		var off := side * randf_range(-1.0, 1.0) + side.cross(way.normalized()) * randf_range(-0.7, 0.7)
 		_jags.append(global_position + step * along + (off * swing if n > 0 and n < JAGS else Vector3.ZERO))
+	if ball.can("blow"):
+		var gust := Gust.new()
+		gust.speed = ball.strength("blow", size, power) * 0.7
+		gust.way = step.normalized()
+		gust.position = global_position
+		cast.world.add_child(gust)
 
 
 func _zap() -> void:
@@ -288,6 +384,11 @@ func _zap() -> void:
 		trail.look_at_from_position(_jags[n], _jags[n + 1], Vector3.UP if absf(_jags[n].direction_to(_jags[n + 1]).y) < 0.98 else Vector3.RIGHT)
 		trail.length = far
 		trail.leave(0.55)
+		if n > 0 and n <= TRAILS:
+			var touch := Touch.of(self, {position = _jags[n], normal = Vector3.UP, collider = null})
+			touch.share = TRAIL
+			touch.is_trail = true
+			touch.go()
 	global_position = _jags[now]
 	if _since < ZAPS:
 		return
@@ -323,6 +424,8 @@ func _fly(delta: float) -> void:
 		global_position += step * (hit.free as float)
 		_meet(hit)
 		return
+	if _meets_water(step):
+		return
 	_flown += step.length()
 	global_position += step
 	if _meet_another():
@@ -331,6 +434,23 @@ func _fly(delta: float) -> void:
 		stay()
 	elif _flown > RANGE or global_position.y < -12.0:
 		end(0.3)
+
+
+## The sea and the tarn stop everything but stone, which goes under with a splash.
+func _meets_water(step: Vector3) -> bool:
+	var to := global_position + step
+	var level := Matter.current.water_top(to)
+	if _is_under or level < -100.0 or to.y - radius * 0.4 > level or step.y > 0.0:
+		return false
+	var there := Vector3(to.x, level, to.z)
+	if ball.has("earth") and not ball.can("dust"):
+		_is_under = true
+		velocity *= SINKS
+		cast.world.add_child(Shapes.sparks(there, SpellLook.TONES.water[1], 34, 3.0 + radius * 4.0, 0.8, 0.05 + radius * 0.06, 9.0))
+		cast.world.add_child(Shapes.dust_ring(there, SpellLook.TONES.water[0], 0.6 + radius * 2.0, 14))
+		return false
+	_meet({position = there, normal = Vector3.UP, collider = null, open_water = true})
+	return true
 
 
 ## What it would run into on the way: {position, normal, collider, free}, or empty.
@@ -363,9 +483,27 @@ func _meet(hit: Dictionary) -> void:
 	if hit.collider is Thing:
 		var thing: Thing = hit.collider
 		thing.sleeping = false
-		# It hits with its own weight, and no harder than would send it flying.
-		thing.apply_impulse(velocity.normalized() * minf(ball.mass() * velocity.length() * 0.3, thing.mass * 5.0), hit.position - thing.global_position)
+		if group.is_arrow and ball.can("blow") and _pierced < PIERCES:
+			# Wind goes right through, and on to the next.
+			_pierced += 1
+			thing.apply_central_impulse(velocity.normalized() * minf(thing.mass * 5.0, ball.strength("blow", size, power) * 0.35))
+			_feeler.exclude = _feeler.exclude + [thing.get_rid()]
+			_pass_through(hit)
+			return
+		# It hits with its own weight, and no harder than would send it flying. Water only
+		# splashes into something that can hold it.
+		var hard := 0.03 if ball.can("soak") and thing.facts.has("litres") else 0.3
+		thing.apply_impulse(velocity.normalized() * minf(ball.mass() * velocity.length() * hard, thing.mass * 5.0), hit.position - thing.global_position)
 	cast.land(self, hit)
+
+
+## It gives what it has to something on the way, and flies on.
+func _pass_through(hit: Dictionary) -> void:
+	var touch := Touch.of(self, hit)
+	touch.only = hit.collider
+	touch.is_trail = true
+	touch.share = 0.5
+	touch.go()
 
 
 # --- Where it stops -------------------------------------------------------------------------
@@ -380,6 +518,7 @@ func stay(hit := {}) -> void:
 			_stuck_at = stuck_in.global_transform.affine_inverse() * global_transform
 	elif hit:
 		global_position = hit.position + hit.normal * radius * 0.9
+	_on = hit
 	velocity = Vector3.ZERO
 	look.going = Vector3.ZERO
 	_do(Does.STAND)
@@ -441,20 +580,28 @@ func _meet_another() -> bool:
 func take_in(other: SpellBall) -> void:
 	var was_heavy := maxf(ball.mass(), 0.3)
 	var other_heavy := maxf(other.ball.mass(), 0.3)
-	cast.world.add_child(Shapes.flash(global_position, PageMarks.mixed(other.ball), 1.6, 4.0, 0.3))
-	cast.world.add_child(Shapes.sparks(global_position, PageMarks.mixed(other.ball, "pale"), 14, 2.6, 0.45, 0.04, 2.0))
-	ball = ball.join(other.ball)
-	power = maxf(power, other.power)
-	look.ball = ball
-	_shine()
+	var what := other.ball
+	var pushed := other.velocity
 	grow_to(minf(pow(radius ** 3 + other.radius ** 3, 1.0 / 3.0), 4.0))
 	if group.balls.size() == 1 and is_instance_valid(cast.clock):
-		cast.clock.at_least(ball.lives(other.group.orders.stays, other.group.orders.linger))
-	var pushed := other.velocity
+		cast.clock.at_least(ball.join(what).lives(other.group.orders.stays, other.group.orders.linger))
 	other.end(0.05)
 	if is_moving():
 		velocity = (velocity * was_heavy + pushed * other_heavy) / (was_heavy + other_heavy)
-	elif is_instance_valid(wall):
+	mix(what, other.power)
+
+
+## More goes into it, and it does what all of that does together.
+func mix(what: Ball, its_power: float) -> void:
+	cast.world.add_child(Shapes.flash(global_position, PageMarks.mixed(what), 1.6, 4.0, 0.3))
+	cast.world.add_child(Shapes.sparks(global_position, PageMarks.mixed(what, "pale"), 14, 2.6, 0.45, 0.04, 2.0))
+	ball = ball.join(what)
+	power = maxf(power, its_power)
+	look.ball = ball
+	_shine()
+	if is_moving():
+		return
+	if is_instance_valid(wall):
 		if ball.is_solid() and not ball.can("molten") and not ball.can("mud"):
 			return
 		# It can't hold up any more, so it runs out and leaves a hole.

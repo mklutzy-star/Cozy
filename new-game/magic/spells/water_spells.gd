@@ -98,7 +98,7 @@ static func _crown(at: Vector3, caster: SpellCaster) -> void:
 		var way := Vector3(cos(TAU * n / 24.0), 0, sin(TAU * n / 24.0))
 		inner.append(way * 0.86)
 		outer.append(way + Vector3.UP * (0.55 + 0.25 * (n % 2)))
-	var wall := SpellEffects.ribbon([inner, outer], words.pale)
+	var wall := Shapes.ribbon(inner, outer, words.pale)
 	var skin: ShaderMaterial = wall.material_override
 	skin.set_shader_parameter("head", 1.0)
 	caster.add_child(wall)

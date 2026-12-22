@@ -46,6 +46,11 @@ static func slippery(at: Vector3) -> bool:
 	return all.any(func(frost: Frost) -> bool: return frost.normal.y > 0.7 and frost.thick_at(at) > 0.12)
 
 
+## True where a patch already lies, so that a row of balls doesn't lay one on another.
+static func covers(at: Vector3, near: float) -> bool:
+	return all.any(func(frost: Frost) -> bool: return not frost._going and frost.reach > near * 0.7 and frost.global_position.distance_to(at) < frost.reach * 0.55)
+
+
 func _ready() -> void:
 	all.append(self)
 	_lie = Shapes.upright_on(normal)

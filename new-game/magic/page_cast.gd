@@ -38,8 +38,14 @@ var world: Node3D
 var market: Market
 ## Runs while something of it stands or floats.
 var clock: LastingSpell
+## The words on the screen.
+var hud: Hud
 ## What stands or floats.
 var _kept: Array[SpellBall] = []
+## Runs while something lies where it was, such as frost.
+var _after: LastingSpell
+## Where it has touched the ground so far, for what it does there only once.
+var _been: Array[Vector3] = []
 
 
 ## Balls that are made together and do the same.
@@ -90,17 +96,19 @@ class Group:
 		return sum / spots.size()
 
 
-func _init(of: PagePlan, by: Player, home: Node3D, its_market: Market) -> void:
+func _init(of: PagePlan, by: Player, home: Node3D, its_market: Market, screen: Hud) -> void:
 	plan = of
 	player = by
 	world = home
 	market = its_market
+	hud = screen
 
 
 # --- Where everything goes --------------------------------------------------------------
 
 ## Everything that this page would do for this aim: {at, groups, label, things}.
 func look(aim: Aim) -> Dictionary:
+	_up_to_the_water(aim)
 	var orders := plan.first
 	var turn := Basis(Vector3.UP, atan2(-aim.way.x, -aim.way.z))
 	var hand := aim.feet + Vector3.UP * HAND
@@ -293,6 +301,7 @@ func _stood(orders: PagePlan.Orders, set_out: Dictionary, at: Vector3, normal: V
 		at += normal * group.radius
 		var ground := Matter.current.ray(at, at + Vector3.DOWN * 30.0, SOLID)
 		at = ground.position if ground else Vector3(at.x, player.global_position.y, at.z)
+		at.y = maxf(at.y, Matter.current.water_top(at))
 		normal = Vector3.UP
 	group.on_ground = normal.y >= 0.5
 	group.rises = group.on_ground
@@ -362,6 +371,17 @@ func _point_beams(group: Group, from: Vector3, at: Vector3) -> void:
 		ahead = group.middle().direction_to(at) if group.how == "hand" else (at - from + Vector3.UP * (HAND if group.how == "stand" else 0.0)).normalized()
 	for way in group.orders.lasers:
 		group.beams.append(Basis(Vector3.UP, -PagePlan.angle(way)) * ahead)
+
+
+## Nothing in the sea stops a ray, so this brings what is aimed at up from its bed.
+static func _up_to_the_water(aim: Aim) -> void:
+	var level := Matter.current.water_top(aim.point)
+	if level < aim.point.y or aim.eye.y < level or aim.way.y > -0.001:
+		return
+	var at := aim.eye + aim.way * ((level - aim.eye.y) / aim.way.y)
+	if Matter.current.water_top(at) == level:
+		aim.point = at
+		aim.hit = {position = at, normal = Vector3.UP, collider = null, open_water = true}
 
 
 ## How to throw something at this speed so that it comes down there.
@@ -454,6 +474,30 @@ func keep(ball: SpellBall) -> void:
 	_kept.append(ball)
 
 
+## The clock of what it leaves lying about. It runs for at least this long.
+func after(seconds: float) -> LastingSpell:
+	if not is_instance_valid(_after):
+		_after = LastingSpell.new()
+		_after.ball = plan.ball
+		_after.lasts = 0.0
+		world.add_child(_after)
+	_after.at_least(seconds)
+	return _after
+
+
+## True the first time that something of this casting touches the ground round here.
+func is_new_here(at: Vector3, apart: float) -> bool:
+	if _been.any(func(other: Vector3) -> bool: return other.distance_to(at) < apart):
+		return false
+	_been.append(at)
+	return true
+
+
+func say(title: String, more := "") -> void:
+	if hud:
+		hud.say(title, more)
+
+
 ## Somebody has had enough of it.
 func stop() -> void:
 	if is_instance_valid(clock):
@@ -479,7 +523,10 @@ func _over() -> void:
 ## is outside the ring of the page happens now.
 func land(ball: SpellBall, hit: Dictionary) -> void:
 	if ball.group.landed or plan.later.is_empty():
-		if ball.group.orders.stays or ball.group.is_arrow:
+		if ball.group.is_arrow:
+			_let_go_inside(ball, hit)
+			ball.stay(hit)
+		elif ball.group.orders.stays:
 			ball.stay(hit)
 		else:
 			burst(ball, hit)
@@ -491,7 +538,18 @@ func land(ball: SpellBall, hit: Dictionary) -> void:
 func burst(ball: SpellBall, hit: Dictionary) -> void:
 	world.add_child(SpellLook.burst(ball.ball, ball.radius, hit.position, hit.normal))
 	Matter.current.stir(hit.position, ball.radius + 0.5)
+	Touch.of(ball, hit).go()
 	ball.end()
+
+
+## An arrow gives everything to what it goes into, three times as strong.
+func _let_go_inside(ball: SpellBall, hit: Dictionary) -> void:
+	world.add_child(SpellLook.burst(ball.ball, ball.radius * 0.6, hit.position, hit.normal))
+	var touch := Touch.of(ball, hit)
+	if hit.collider is Thing:
+		touch.only = hit.collider
+		touch.power *= 3.0
+	touch.go()
 
 
 func _go_on(ball: SpellBall, hit: Dictionary) -> void:
@@ -524,6 +582,9 @@ func _go_on(ball: SpellBall, hit: Dictionary) -> void:
 		if group.how == "stand" and _breaks(orders):
 			for spot in group.spots:
 				world.add_child(SpellLook.burst(ball.ball, group.radius, spot, hit.normal))
+				var touch := Touch.of(ball, {position = spot - hit.normal * (group.cell.y * 0.5 if group.on_ground else group.radius * 0.9), normal = hit.normal, collider = hit.collider})
+				touch.power = plan.power(true)
+				touch.go()
 		else:
 			make(group, here)
 	ball.end()
@@ -594,6 +655,7 @@ func _change(group: Group, those: Array[SpellBall]) -> void:
 	group.landed = true
 	for ball in those:
 		ball.power = plan.power(true)
+		ball.size = plan.size_after()
 		if orders.size != 0:
 			ball.grow_to(ball.ball.radius(plan.size_after()))
 	if is_instance_valid(clock) and (orders.linger or orders.stays):

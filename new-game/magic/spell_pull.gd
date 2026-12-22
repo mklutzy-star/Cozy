@@ -8,6 +8,8 @@ const FURTHER := 2.0
 const LIFTS := 5.0
 const DRAGS := 80.0
 const MOST := 16
+## Fire draws in fire, and water draws in water. It gets this many times as strong at most.
+const DRINKS := 3.0
 
 var ball: SpellBall
 var reach := REACH
@@ -15,6 +17,9 @@ var reach := REACH
 ## How far round each thing is, in radians.
 var _held: Dictionary[Thing, float] = {}
 var _since_look := 1.0
+## How much it has drawn in so far, as a share of what it had.
+var _drunk := 0.0
+var _since_drink := 0.0
 
 
 func _init(of: SpellBall = null, strong := 0) -> void:
@@ -25,6 +30,10 @@ func _init(of: SpellBall = null, strong := 0) -> void:
 func _physics_process(delta: float) -> void:
 	if Matter.current.paused or not (ball.is_there() or ball.is_moving()):
 		return
+	_since_drink += delta
+	if _since_drink > 0.5 and _drunk < DRINKS - 1.0:
+		_since_drink = 0.0
+		_drink()
 	_since_look += delta
 	if _since_look > 0.2:
 		_since_look = 0.0
@@ -34,6 +43,39 @@ func _physics_process(delta: float) -> void:
 			_draw(thing, delta)
 		else:
 			_held.erase(thing)
+
+
+## It grows on whatever there is of itself round about.
+func _drink() -> void:
+	var here := ball.global_position
+	var more := 0.0
+	if ball.ball.can("burn"):
+		for blaze in Matter.current.blazes:
+			if blaze.is_burning() and blaze.global_position.distance_to(here) < reach + ball.radius:
+				_show_going_in(blaze.global_position, SpellLook.TONES.fire[1])
+				blaze.put_out()
+				more = 0.4
+				break
+	elif ball.ball.can("soak"):
+		var under := Matter.current.ray(here, here + Vector3.DOWN * reach, Matter.GROUND)
+		if under:
+			more = Matter.current.water.drink(under.position, reach, 3.0) / Ball.LITRES
+			if more > 0.02:
+				_show_going_in(under.position, SpellLook.TONES.water[1])
+	if more > 0.02:
+		var before := 1.0 + _drunk
+		_drunk = minf(_drunk + more, DRINKS - 1.0)
+		ball.power *= (1.0 + _drunk) / before
+		ball.grow_to(ball.radius * pow((1.0 + _drunk) / before, 1.0 / 3.0))
+
+
+func _show_going_in(from: Vector3, color: Color) -> void:
+	var bits := Shapes.sparks(from, color, 16, 0.6, 0.5, 0.05, 0.0)
+	bits.direction = from.direction_to(ball.global_position)
+	bits.spread = 14.0
+	bits.initial_velocity_min = from.distance_to(ball.global_position) * 1.6
+	bits.initial_velocity_max = from.distance_to(ball.global_position) * 2.2
+	ball.cast.world.add_child(bits)
 
 
 func _look_round() -> void:

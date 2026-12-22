@@ -346,6 +346,33 @@ static func _ramp(colors: Array[Color], at: Array[float]) -> Gradient:
 	return ramp
 
 
+## A line of wind or water between two edges. Its shader shows as much of it as `head`
+## and `tail` say.
+static func ribbon(lefts: PackedVector3Array, rights: PackedVector3Array, color: Color) -> MeshInstance3D:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	strip(lefts, rights, tool)
+	var skin := ShaderMaterial.new()
+	skin.shader = load("res://magic/ribbon.gdshader")
+	skin.set_shader_parameter("color", color)
+	skin.set_shader_parameter("head", 0.0)
+	var part := MeshInstance3D.new()
+	part.mesh = tool.commit()
+	part.material_override = skin
+	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return part
+
+
+## Draws a ribbon from one end to the other. It leaves the same way, and frees itself.
+static func draw_along(band: MeshInstance3D, seconds: float, after := 0.0, long := 0.4) -> void:
+	var skin: ShaderMaterial = band.material_override
+	var draw := band.create_tween()
+	draw.tween_method(func(t: float) -> void:
+		skin.set_shader_parameter("head", t)
+		skin.set_shader_parameter("tail", t - long), 0.0, 1.0 + long, seconds).set_delay(after)
+	draw.tween_callback(band.queue_free)
+
+
 ## A sheet laid over whatever is there, following bumps and steps. Its UV runs
 ## from 0 to 1 across it. `reach` is half its width.
 static func drape(at: Vector3, normal: Vector3, reach: float, cells := 8, past: Array[RID] = []) -> ArrayMesh:

@@ -86,45 +86,9 @@ static func bolt(casting: Casting) -> void:
 	casting.caster.add_child(thrown)
 
 
-static func buildings(caster: SpellCaster) -> Array[Node]:
-	var all: Array[Node] = []
-	for part: String in ["Town", "ChurchGrounds", "Castle", "DetectivesHouse", "Guildhall", "Inn", "WatchHouse"]:
-		all.append(caster.get_node("../" + part))
-	return all
-
-
-## Paint to match whatever is underfoot, indoors or out.
-static func floor_skin(at: Vector3, caster: SpellCaster) -> Material:
-	var under := Matter.current.ray(at + Vector3.UP * 0.3, at + Vector3.DOWN * 0.5, Matter.GROUND)
-	if under and under.collider != Matter.current.ground_body():
-		var skin := Surface.matching(buildings(caster), PackedVector3Array([at]), Vector3.UP)
-		if skin:
-			return skin
-	return Matter.current.raised_ground()
-
-
 static func float_to(sheet: Thing, place: Transform3D, caster: SpellCaster) -> void:
 	var from := sheet.global_transform
 	var fly := caster.create_tween()
 	fly.tween_method(func(t: float) -> void:
 		if is_instance_valid(sheet) and sheet.spell_on:
 			sheet.global_transform = from.interpolate_with(place, t), 0.0, 1.0, 0.7).set_trans(Tween.TRANS_SINE)
-
-
-static func ribbon(sides: Array[PackedVector3Array], color: Color) -> MeshInstance3D:
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	Shapes.strip(sides[0], sides[1], tool)
-	return drawn(tool.commit(), color)
-
-
-static func drawn(mesh: Mesh, color: Color) -> MeshInstance3D:
-	var skin := ShaderMaterial.new()
-	skin.shader = load("res://magic/ribbon.gdshader")
-	skin.set_shader_parameter("color", color)
-	skin.set_shader_parameter("head", 0.0)
-	var part := MeshInstance3D.new()
-	part.mesh = mesh
-	part.material_override = skin
-	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return part

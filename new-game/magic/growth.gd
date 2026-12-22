@@ -20,6 +20,7 @@ const WALL := [[TRAIL, 40, 0.6], [FERN, 7, 0.45], [THRIFT, 8, 0.32]]
 const TIMBER := [[MUSHROOM, 12, 0.2], [TRAIL, 4, 0.3], [FERN, 3, 0.3]]
 const POOL := [[PAD, 17, 0.72], [LILY, 8, 0.42]]
 const COLD := [[SNOWDROP, 46, 0.44]]
+const NIGHT := [[GRASS, 20, 0.5], [BLUEBELL, 26, 0.56], [SNOWDROP, 18, 0.42], [MUSHROOM, 12, 0.3]]
 ## And on a loose thing, where the heights are shares of its size.
 const ON_WOOD := [[TWIG, 22, 0.5]]
 const ON_SCRAP := [[DAISY, 5, 0.6], [GRASS, 5, 0.6]]
@@ -31,6 +32,11 @@ const RUNS := 2.4
 ## Seconds before fire in one patch reaches the next.
 const FIRE_SPREADS := 0.9
 const FROST_STAYS := 24.0
+## Seconds that it stays when it has no roots.
+const STAYS := 60.0
+## These many plants are for a patch that reaches this far.
+const FULL := 1.7
+const NIGHT_LIGHT := Color("a9b8ff")
 
 static var _all: Array[Growth] = []
 static var _cards: Array[ArrayMesh] = []
@@ -45,6 +51,14 @@ var host: Thing
 var ash := false
 var lush := false
 var open_water := false
+## Seconds until it dies back. INF for what has taken root.
+var stays := INF
+## All of it opens in one moment.
+var at_once := false
+## And a little later it has flowered, and sheds its seed.
+var goes_to_seed := false
+## Its flowers glow.
+var by_night := false
 ## How the spell was cast. Kept by its paper, it can't burn.
 var manner: Manner
 
@@ -59,6 +73,8 @@ var _gust := Vector3.ZERO
 var _going := false
 ## Where its plants stand.
 var _roots: Array[Vector3] = []
+var _dies_at := INF
+var _has_flowered := false
 var _since_brushed := 0.0
 
 
@@ -77,16 +93,25 @@ static func at_spot(at: Vector3, on: Thing = null) -> Growth:
 	return null
 
 
+## Everything that grows round here dies back.
+static func clear(at: Vector3, near: float) -> void:
+	for growth: Growth in _all.duplicate():
+		if growth.host == null and growth.global_position.distance_to(at) < near:
+			growth.die_back(1.2)
+
+
 func _ready() -> void:
 	_all.append(self)
 	if _all.size() > MOST:
 		_all[0].die_back()
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_skin = skin()
+	_dies_at = stays
+	var many := clampf(pow(reach / FULL, 2.0), 0.3, 3.0) if host == null else 1.0
 	var places: Array[Transform3D] = []
 	var customs: Array[Color] = []
 	for kind: Array in _what_grows():
-		for n: int in kind[1]:
+		for n: int in ceili(int(kind[1]) * many):
 			if host:
 				_place_on_host(kind[0], float(kind[2]) * reach, places, customs)
 			else:
@@ -102,6 +127,11 @@ func _ready() -> void:
 			add_child(part)
 	if stuff == "stone" and host == null:
 		_add_moss()
+	if by_night:
+		_skin.set_shader_parameter("glow", 1.0)
+		var glow := Glow.new(NIGHT_LIGHT, 0.8, 2.5 + reach)
+		glow.position = normal * 0.6
+		add_child(glow)
 	Matter.current.heated.connect(_on_heated)
 	Matter.current.doused.connect(_on_doused)
 	Matter.current.blown.connect(_on_blown)
@@ -123,6 +153,7 @@ func _exit_tree() -> void:
 ## More of the same, bigger.
 func refresh() -> void:
 	_wither = 0.0
+	_dies_at = maxf(_dies_at, _now + stays)
 	create_tween().tween_property(self, "_size", minf(_size + 0.3, 1.7), 0.9).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_shed(12)
 
@@ -158,6 +189,8 @@ func _what_grows() -> Array:
 			return TIMBER
 		"stone":
 			return PAVING
+	if by_night:
+		return NIGHT
 	if ash:
 		return AFTER_FIRE
 	return SHORE if by_the_sea() else MEADOWS.pick_random()
@@ -210,7 +243,7 @@ func _place(cell: int, tall: float, places: Array[Transform3D], customs: Array[C
 		# The sheet's tall cells are half as wide as they are high.
 		var wide := size * (0.5 if cell < TALL_CELLS else 1.0)
 		places.append(Transform3D(turn.scaled_local(Vector3(wide, size, wide)), at))
-		customs.append(Color(cell, on.length() / RUNS + randf() * 0.15, lies, randf()))
+		customs.append(Color(cell, (0.0 if at_once else on.length() / RUNS) + randf() * 0.15, lies, randf()))
 		return
 
 
@@ -237,7 +270,7 @@ func _place_on_host(cell: int, tall: float, places: Array[Transform3D], customs:
 	var wide := size * (0.5 if cell < TALL_CELLS else 1.0)
 	var turn := Shapes.upright_on(up) * Basis(Vector3.UP, randf() * TAU)
 	places.append(Transform3D(turn.scaled_local(Vector3(wide, size, wide)), best))
-	customs.append(Color(cell, randf() * 0.7, 0.0, randf()))
+	customs.append(Color(cell, randf() * (0.1 if at_once else 0.7), 0.0, randf()))
 
 
 ## A painted card for each place, or two that cross.
@@ -286,6 +319,10 @@ func _physics_process(delta: float) -> void:
 		return
 	_now += delta
 	_since_brushed += delta
+	if _now > _dies_at:
+		die_back()
+	if goes_to_seed and not _has_flowered and _now > 2.4:
+		_run_to_seed()
 	_gust = _gust.move_toward(Vector3.ZERO, delta * 1.6)
 	_skin.set_shader_parameter("now", _now)
 	_skin.set_shader_parameter("size", _size)
@@ -312,6 +349,15 @@ func _physics_process(delta: float) -> void:
 func _shed(count: int, from := Vector3.INF) -> void:
 	var near := from != Vector3.INF
 	Matter.current.add_child(petals(from if near else global_position + normal * (0.0 if host else 0.3), count, 0.25 if near else reach * 0.6))
+
+
+## A whole summer in a few seconds: the petals fall, the seed flies, and it turns to gold.
+func _run_to_seed() -> void:
+	_has_flowered = true
+	_shed(36)
+	var ripen := create_tween()
+	ripen.tween_property(self, "_wither", 0.5, 2.2)
+	ripen.tween_callback(func() -> void: Matter.current.add_child(petals(global_position + normal * 0.4, 18, reach * 0.6, PODS, 1.5)))
 
 
 ## Petals that flutter down, or leaves thrown up.
@@ -390,4 +436,6 @@ func _on_blown(centre: Vector3, near: float, wind: Vector3) -> void:
 	if is_inside_tree() and centre.distance_to(global_position) < near + reach:
 		if _gust.length() < 0.2 and _now > 1.2:
 			_shed(5)
-		_gust = (wind * 0.09).limit_length(1.0)
+		# Straight up means that it blows outwards, all round.
+		var way := (global_position - centre).normalized() * wind.length() if absf(wind.y) > absf(wind.x) + absf(wind.z) else wind
+		_gust = (way * 0.09).limit_length(1.0)

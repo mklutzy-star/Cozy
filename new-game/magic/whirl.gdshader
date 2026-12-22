@@ -11,6 +11,8 @@ uniform float spin = 1.5;
 uniform float seed = 0.0;
 // How torn it is. Higher is thinner.
 uniform float torn = 0.5;
+// Its big pixels: how many go round it, and how many up it.
+uniform vec2 cells = vec2(52.0, 34.0);
 uniform vec2 lean = vec2(0.0);
 uniform vec4 pale = vec4(1.0);
 uniform vec4 tone = vec4(1.0);
@@ -24,7 +26,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec2 at = vec2(floor(UV.x * 52.0) / 52.0, (floor(UV.y * 34.0) + 0.5) / 34.0);
+	vec2 at = vec2(floor(UV.x * cells.x) / cells.x, (floor(UV.y * cells.y) + 0.5) / cells.y);
 	float turn = at.x + seed - stepped(TIME, 18.0) * spin;
 	float bands = coil(vec2(turn * 5.0, at.y * 11.0 - turn * 3.0), 5.0, 3.0);
 	float threads = coil(vec2(turn * 11.0, at.y * 27.0 - turn * 6.0), 11.0, 6.0);

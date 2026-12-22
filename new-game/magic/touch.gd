@@ -1,0 +1,480 @@
+class_name Touch
+extends RefCounted
+## One touch of a spell on the world: a ball that breaks, one that stays and only brushes
+## it, or the end of a beam. Everything that has a rule in Ball.DOES has a function of the
+## same name in here. They run from the outside of the ball inwards: wind, water, plants,
+## earth and fire. Most of them only tell Matter what happened, and Matter knows the rest.
+
+## The order they run in. What isn't listed has no part in a touch.
+const ORDER: Array[String] = ["blow", "soak", "chill", "steam", "rain", "spring", "grow", "sow", "land", "warm", "molten", "burn"]
+## Seconds between two touches of something that stays.
+const EVERY := 0.25
+## The most fires and the most drops from one touch.
+const MOST_FIRES := 6
+const MOST_DROPS := 60
+## Seconds until a heap has come up, and things can grow on it.
+const HEAPS := 0.85
+
+var cast: PageCast
+var ball: Ball
+## Where it touches, which way is out of the surface there, and what that is made of.
+var at: Vector3
+var normal := Vector3.UP
+var stuff := ""
+## The thing or wall that it touches. Null in the air and on open water.
+var body: Object
+## How it was going, in metres a second.
+var way := Vector3.ZERO
+var radius := Ball.RADIUS
+## How big it is as Ball.strength wants it, and how many times as strong.
+var size := 0
+var power := 1.0
+## It only brushes past, about four times a second. Whatever that leaves on the ground, it
+## leaves the first time that anything of this casting comes here.
+var gentle := false
+var first := false
+## The share of its water that comes out now.
+var share := 1.0
+## Only a little of it, on the way. A zap leaves some all along.
+var is_trail := false
+## An arrow does everything to what it is in, and nothing to what is round it.
+var only: Thing
+var is_arrow := false
+
+
+## `hit` is {position, normal, collider}. In the air it has no collider.
+static func of(piece: SpellBall, hit: Dictionary) -> Touch:
+	var touch := Touch.new()
+	touch.cast = piece.cast
+	touch.ball = piece.ball
+	touch.at = hit.position
+	touch.normal = hit.normal if hit.normal != Vector3.ZERO else Vector3.UP
+	touch.body = hit.get("collider")
+	if hit.has("open_water"):
+		touch.stuff = "water"
+	elif touch.body:
+		touch.stuff = Matter.current.stuff_of(touch.body, touch.at)
+	touch.way = piece.velocity
+	touch.radius = piece.radius
+	touch.size = piece.size
+	touch.power = piece.power
+	touch.is_arrow = piece.group.is_arrow
+	return touch
+
+
+## The same touch somewhere else, for what comes later.
+func _copy_at(ground: Dictionary) -> Touch:
+	var copy := Touch.new()
+	for part: String in ["cast", "ball", "way", "radius", "size", "power", "gentle", "first", "share", "is_arrow"]:
+		copy.set(part, get(part))
+	copy.at = ground.position
+	copy.normal = ground.normal
+	copy.body = ground.collider
+	copy.stuff = Matter.current.stuff_of(ground.collider, ground.position)
+	return copy
+
+
+func go() -> void:
+	for id in ORDER:
+		if ball.can(id):
+			call("_" + id)
+
+
+# --- What it can find out ------------------------------------------------------------------
+
+func _much(id: String) -> float:
+	return ball.strength(id, size, power)
+
+
+## Every loose thing this near, but not through a wall.
+func _things(reach: float) -> Array[Thing]:
+	if only:
+		return [only]
+	var near: Array[Thing] = []
+	var from := at + normal * 0.08
+	for thing in Matter.current.things:
+		if not thing.is_inside_tree():
+			continue
+		var middle := thing.middle()
+		if thing == body or middle.distance_to(at) < reach + thing.half_size() * 0.7 and (reach < 0.6 or Matter.current.ray(from, middle, Matter.GROUND).is_empty()):
+			near.append(thing)
+	return near
+
+
+## It touches the ground, a floor, a wall or furniture, and not something loose.
+func _is_on_ground() -> bool:
+	return body != null and not body is Thing
+
+
+## The ground below, up to this far down.
+func _below(deep: float) -> Dictionary:
+	if normal.y > 0.7 and _is_on_ground() and (body as CollisionObject3D).collision_layer & Matter.GROUND:
+		return {position = at, normal = normal, collider = body}
+	return Matter.current.ray(at + normal * 0.1, at + normal * 0.1 + Vector3.DOWN * deep, Matter.GROUND)
+
+
+func _makes_heap() -> bool:
+	return ball.can("land") and not ball.can("dust") and not gentle and not is_arrow and not is_trail
+
+
+## What lies or grows on the ground waits for the heap, if one comes up here. `what` gets
+## the touch on top of it.
+func _on_top(what: Callable) -> void:
+	if not _makes_heap():
+		what.call(self)
+		return
+	var wait := cast.world.create_tween()
+	wait.tween_interval(HEAPS)
+	wait.tween_callback(func() -> void:
+		var top := Matter.current.ray(at + Vector3.UP * 2.2, at + Vector3.DOWN * 4.0, Matter.GROUND)
+		if top:
+			what.call(_copy_at(top)))
+
+
+# --- Wind ---------------------------------------------------------------------------------
+
+## What stays blows all the time. SpellBall and SpellLaser see to that.
+func _blow() -> void:
+	if gentle or is_trail:
+		return
+	var gust := Gust.new()
+	gust.speed = _much("blow")
+	# Thrown at the ground it runs on over it. Against a wall it goes outwards.
+	var on := way.slide(normal)
+	if way.length() > 3.0 and on.length() > way.length() * 0.6:
+		gust.way = on.normalized()
+	gust.position = at + normal * 0.25
+	cast.world.add_child(gust)
+	if power >= 2.0 and cast.player.global_position.distance_to(at) < 1.6:
+		# Strong enough to jump with.
+		var up := cast.world.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+		up.tween_method(func(_t: float) -> void: cast.player.lift(3.0 + gust.speed * 0.35 if is_instance_valid(gust) else 5.0), 0.0, 1.0, 0.45)
+
+
+# --- Water --------------------------------------------------------------------------------
+
+func _soak() -> void:
+	var matter := Matter.current
+	var litres := _much("soak") * share
+	if only == null:
+		matter.douse_near(at, radius + (0.15 if gentle else 0.5 * sqrt(_much("soak") / Ball.LITRES)))
+	if litres <= 0.0:
+		return
+	var left := matter.catch_water(body, litres) if body is Thing else litres
+	if left <= 0.0:
+		return
+	if gentle and body == null and stuff == "":
+		# What hangs in the air drips.
+		matter.water.add_drop(at + Vector3(randf_range(-0.5, 0.5), -0.8, randf_range(-0.5, 0.5)) * radius, Vector3.ZERO, left)
+		return
+	var lie := Shapes.upright_on(normal)
+	var drops := clampi(roundi(left * 6.0), 1, 5 if gentle else MOST_DROPS)
+	for n in drops:
+		var out := Vector2.from_angle(randf() * TAU)
+		var fast := randf_range(0.2, 1.7)
+		matter.water.add_drop(at + lie * Vector3(out.x * 0.12, 0.08 + randf() * 0.12, out.y * 0.12), lie * Vector3(out.x * fast, randf_range(0.6, 2.4), out.y * fast), left / drops)
+	if gentle or power >= 2.0:
+		# A jet pushes, and a wave carries things off.
+		for thing in _things(0.1 if gentle else radius + 1.5):
+			var off := way.normalized() if gentle else (thing.middle() - at).normalized() + Vector3.UP * 0.2
+			thing.sleeping = false
+			thing.apply_central_impulse(off * minf(litres * (1.2 if gentle else 3.0), thing.mass * (0.6 if gentle else 4.0)))
+
+
+## On open water it makes ice to walk on. Anywhere else it makes frost.
+func _chill() -> void:
+	var matter := Matter.current
+	var reach := minf(_much("chill"), 5.0) + radius * 0.5
+	if only:
+		only.chill()
+		return
+	if is_trail:
+		matter.freeze_near(at, radius + 0.3)
+		return
+	if stuff == "water" and body == null:
+		if gentle and not first:
+			return
+		if Ice.current and is_instance_valid(Ice.current.spell):
+			Ice.current.spread(at, reach * 2.0)
+			return
+		var ice := Ice.new()
+		ice.player = cast.player
+		ice.spell = cast.after(Ice.STAYS * power)
+		cast.world.add_child(ice)
+		ice.spread(at, reach * 2.0)
+		cast.say("The water sets hard", "Ice keeps forming under your feet for as long as it lasts. It's slippery.")
+		return
+	matter.freeze_near(at, radius + 0.3 if gentle else reach)
+	if _is_on_ground() and (first or not gentle):
+		_on_top(func(there: Touch) -> void: there._lay_frost(reach))
+
+
+func _lay_frost(reach: float) -> void:
+	if stuff == "ice" or Frost.covers(at, reach):
+		return
+	var frost := Frost.new()
+	frost.normal = normal
+	frost.reach = reach
+	frost.spell = cast.clock if gentle and is_instance_valid(cast.clock) else cast.after(Frost.STAYS * power)
+	frost.position = at
+	cast.world.add_child(frost)
+
+
+func _steam() -> void:
+	if gentle or is_trail:
+		if first or is_trail or randf() < 0.25:
+			Matter.current.puff(at + Vector3.UP * radius, Color("eef3f6"), radius)
+		return
+	var cloud := Cloud.new("steam", _much("steam"))
+	cloud.position = at + normal * 0.25
+	cast.world.add_child(cloud)
+
+
+func _rain() -> void:
+	if gentle and not first or is_trail:
+		return
+	var cloud := Cloud.new("rain", _much("rain") / Ball.LITRES)
+	var low := at + normal * 0.2
+	var roof := Matter.current.ray(low, low + Vector3.UP * (Cloud.HIGH + 0.5), Matter.GROUND)
+	cloud.position = low + Vector3.UP * (maxf(roof.position.y - low.y - 0.5, 0.3) if roof else Cloud.HIGH)
+	cloud.lasts = _goes_on()
+	cast.world.add_child(cloud)
+
+
+## Hot water wells up.
+func _spring() -> void:
+	if gentle and not first or is_trail:
+		return
+	var ground := _below(4.0)
+	if ground.is_empty():
+		return
+	var spring := Cloud.new("spring", _much("spring") / Ball.LITRES)
+	spring.position = ground.position
+	spring.lasts = _goes_on()
+	cast.world.add_child(spring)
+
+
+## Seconds that something goes on which has no end of its own.
+func _goes_on() -> float:
+	return minf(cast.clock.left() if gentle and is_instance_valid(cast.clock) else ball.lives(false, 0), 120.0)
+
+
+# --- Plants ------------------------------------------------------------------------------
+
+func _grow() -> void:
+	if gentle and not first or is_trail:
+		return
+	var thing := (only if only else body) as Thing
+	var reach := sqrt(_much("grow")) * (0.75 if gentle else 1.15)
+	var pots := _things(radius + 0.5).filter(func(pot: Thing) -> bool: return pot.facts.has("soil") and not pot.bloomed)
+	if pots:
+		for pot: Thing in pots:
+			_wake(pot)
+	elif thing:
+		_plant(reach, thing)
+	elif ball.can("rise_from_ash"):
+		# It burns away first. Once the fire is out, it grows back thicker.
+		var wait := cast.world.create_tween()
+		wait.tween_interval(maxf((Blaze.BURNS_FOR.get(stuff, 1.6) as float) + 0.6, HEAPS if _makes_heap() else 0.0))
+		wait.tween_callback(func() -> void: _come_up(at, reach * 1.2, true))
+	elif _is_on_ground() or stuff == "water":
+		_on_top(func(there: Touch) -> void: there._plant(reach))
+	elif gentle:
+		# What goes round somebody leaves a trail.
+		_come_up(at, reach)
+
+
+## A plant in a pot flowers, unless it is dry.
+func _wake(pot: Thing) -> void:
+	if ball.can("lush"):
+		pot.soak()
+	if pot.wet_for <= 0.0 and gentle:
+		return
+	var sprout := func(amount: float) -> void: pot.skin.set_shader_parameter("sprout", amount)
+	var grow := pot.create_tween()
+	if pot.wet_for <= 0.0:
+		grow.tween_method(sprout, 1.0, 1.18, 0.5).set_trans(Tween.TRANS_SINE)
+		grow.tween_interval(1.0)
+		grow.tween_method(sprout, 1.18, 1.06, 0.8)
+		cast.say("It lifts its head a little", "The soil is dry. Water it, or put water in the spell as well.")
+		return
+	grow.tween_method(sprout, 1.0, 0.25, 0.25)
+	grow.tween_callback(func() -> void:
+		pot.bloom()
+		Inventory.current.changed.emit())
+	grow.tween_method(sprout, 0.25, 1.0, 0.9).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	cast.world.add_child(Growth.petals(pot.middle() + Vector3.UP * 0.2, 10, 0.12))
+	cast.say("The plant lifts its head", "It has come into flower.")
+
+
+## Something grows here. What comes up depends on what is there.
+func _plant(reach: float, on: Thing = null, ash := false) -> void:
+	var stays := INF if ball.can("root") else Growth.STAYS * power
+	var old := Growth.at_spot(at, on)
+	if old:
+		old.stays = maxf(old.stays, stays)
+		old.refresh()
+		return
+	var growth := Growth.new()
+	growth.player = cast.player
+	growth.host = on
+	growth.normal = normal
+	growth.stays = stays
+	growth.lush = ball.can("lush") or ash
+	growth.at_once = ball.can("open_flowers") or ball.can("season")
+	growth.goes_to_seed = ball.can("season")
+	growth.by_night = ball.can("night_flowers")
+	if on:
+		growth.stuff = on.facts.stuff
+		growth.reach = maxf(on.half_size(), 0.16) * clampf(reach, 0.8, 1.6)
+		growth.lush = growth.lush or on.damp > 0.0
+		growth.position = on.mesh.mesh.get_aabb().get_center()
+		on.look.add_child(growth)
+	else:
+		growth.stuff = stuff
+		growth.open_water = stuff == "water" and body == null
+		growth.reach = clampf(reach, 0.45, 3.4)
+		growth.lush = growth.lush or Matter.current.water.depth_at(at) > 0.001
+		growth.ash = ash
+		for blaze: Blaze in Matter.current.blazes.duplicate():
+			if blaze.global_position.distance_to(at) < 1.0 and not blaze.is_burning():
+				growth.ash = growth.ash or blaze.stuff == "soil"
+				blaze.heal()
+		growth.position = at
+		cast.world.add_child(growth)
+	if not gentle:
+		cast.world.add_child(Growth.petals(growth.global_position + normal * 0.15, 16, growth.reach * 0.35, Growth.BEAN_LEAF, 2.4))
+
+
+## Seeds go on the wind, and come up further on.
+func _sow() -> void:
+	if gentle and not first or only or is_trail:
+		return
+	var ahead := Vector3(way.x, 0, way.z)
+	ahead = ahead.normalized() if ahead.length() > 0.5 else Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
+	for n in 4:
+		var to := at + ahead.rotated(Vector3.UP, randf_range(-0.7, 0.7)) * (1.3 + 0.9 * n)
+		cast.world.add_child(Growth.petals(at.lerp(to, 0.5) + Vector3.UP * 0.5, 5, 0.3, Growth.PODS, 0.7))
+		var fly := cast.world.create_tween()
+		fly.tween_interval(0.5 + 0.2 * n)
+		fly.tween_callback(func() -> void: _come_up(to, 0.7))
+
+
+## Grows on whatever is under this place, if there is something.
+func _come_up(there: Vector3, reach: float, ash := false) -> void:
+	var ground := Matter.current.ray(there + Vector3.UP * 1.0, there + Vector3.DOWN * 3.0, Matter.GROUND)
+	if ground:
+		_copy_at(ground)._plant(reach, null, ash)
+
+
+# --- Earth -------------------------------------------------------------------------------
+
+## The blow itself is done already. Now it leaves a heap.
+func _land() -> void:
+	if gentle or is_trail:
+		return
+	if cast.plan.first.pull or cast.plan.later.pull:
+		var pieces := _things(SpellPull.REACH).filter(func(piece: Thing) -> bool: return piece.facts.has("shard"))
+		if pieces.size() >= Mending.LEAST:
+			Mending.mend(pieces, cast.world, cast.hud)
+			return
+	var thing := body as Thing
+	if thing and thing.leaking:
+		thing.leaking = false
+		cast.say("The crack is sealed", "It holds water now.")
+		return
+	if not _makes_heap() or ball.can("molten"):
+		return
+	var ground := _below(5.0)
+	if ground.is_empty():
+		return
+	var strong := _much("land") / 15.0
+	var heap := Mound.new()
+	heap.wide = clampf(radius * 2.6 * sqrt(sqrt(power)), 0.4, 4.5)
+	heap.tall = clampf(radius * 0.95 * sqrt(strong / pow(radius / Ball.RADIUS, 1.5)), 0.12, 2.0)
+	heap.skin = Matter.current.floor_skin(ground.position)
+	_raise(heap, ground)
+	var color := Color("6b5638") if stuff == "soil" else Color("9a8f7a")
+	cast.world.add_child(Shapes.dust_ring(ground.position + Vector3.UP * 0.1, color.lightened(0.25), heap.wide, 14))
+	cast.player.arm().shake(clampf(0.02 * strong, 0.02, 0.09))
+
+
+func _raise(heap: Mound, ground: Dictionary) -> void:
+	# What has roots holds it together for good.
+	heap.spell = null if ball.can("root") else cast.after(Mound.STAYS)
+	heap.position = ground.position
+	heap.rider = cast.player
+	heap.set_meta("stuff", "stone" if heap.is_molten else Matter.current.stuff_of(ground.collider, ground.position))
+	cast.world.add_child(heap)
+
+
+# --- Fire --------------------------------------------------------------------------------
+
+## Dries, thaws and melts, and lights nothing.
+func _warm() -> void:
+	var matter := Matter.current
+	var reach := radius + 0.7 * sqrt(_much("warm"))
+	matter.warm(at, reach + 0.6, EVERY * 1.5 if gentle else Matter.STRIKE_WARMS)
+	for thing in _things(reach):
+		if thing.frozen > 0.0:
+			thing.thaw()
+		if thing.cold > 0.6 or thing.damp > 0.6:
+			matter.puff(matter.at_top(thing), Color("e8eef2"), 0.1)
+		thing.cold = minf(thing.cold, 0.6)
+		thing.damp = minf(thing.damp, 0.01)
+	if gentle:
+		return
+	if Ice.current:
+		Ice.current.melt_near(at, reach)
+	matter.water.melt(at, reach)
+	if not ball.can("rain") and not ball.can("spring"):
+		var dried := matter.water.drink(at, reach, 4.0 * _much("warm") * share)
+		for n in mini(ceili(dried), 5):
+			matter.puff(at + Vector3(randf_range(-1, 1), 0.2, randf_range(-1, 1)) * reach * 0.6, Color("eef3f6"), 0.3)
+
+
+## Melted rock, which cools to stone.
+func _molten() -> void:
+	if not _makes_heap():
+		return
+	var ground := _below(5.0)
+	if ground.is_empty():
+		return
+	var lump := Mound.new()
+	lump.wide = clampf(radius * 3.0 * sqrt(sqrt(power)), 0.5, 4.5)
+	lump.tall = clampf(radius * 0.7, 0.12, 1.6)
+	lump.is_molten = true
+	_raise(lump, ground)
+
+
+func _burn() -> void:
+	var matter := Matter.current
+	var hot := _much("burn")
+	var kind := "black" if ball.can("black_fire") else "flare" if ball.can("flare") else ""
+	for thing in _things(radius + (0.06 if gentle else 0.3)):
+		if thing.afloat == null:
+			thing.flame_kind = kind
+		# The hotter it is, the less it minds frost and damp.
+		for n in clampi(roundi(hot), 1, 3):
+			if thing.lit or thing.burning >= 0.0 or thing.is_queued_for_deletion():
+				break
+			matter.heat(thing)
+	if only:
+		return
+	for wick in Furnishings.wicks(at, radius + 0.35):
+		matter.heated.emit(wick)
+	if stuff == "" or body is Thing or gentle and not first:
+		return
+	# As many fires as it is hot, side by side. Round melted rock they stand at its rim.
+	var lie := Shapes.upright_on(normal)
+	var out := radius * 3.0 * 0.6 + 0.15 if ball.can("molten") else 0.0
+	for n in clampi(roundi(hot), 1, MOST_FIRES):
+		var off := Vector2.from_angle(n * 2.4) * (out if out > 0.0 else sqrt(n) * maxf(0.42, radius * 0.6))
+		var there := at + lie * Vector3(off.x, 0, off.y)
+		var under := {position = at, normal = normal, collider = body}
+		if off != Vector2.ZERO:
+			under = matter.ray(there + normal * 0.4, there - normal * 0.6, Matter.GROUND | Matter.BIG)
+		if under and not under.collider is Mound:
+			matter.heat_spot(under.position, under.normal, stuff if off == Vector2.ZERO else matter.stuff_of(under.collider, under.position), null, clampf(0.8 + 0.2 * hot, 0.7, 1.7) * (0.6 if size < 0 else 1.0), kind)
+	if kind == "flare" and not gentle:
+		cast.world.add_child(Shapes.flash(at + normal * 0.5, Color("fff4d8"), 6.0, 12.0, 0.5))

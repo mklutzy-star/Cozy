@@ -96,6 +96,8 @@ func _new_skin(shader: String, share: float, spin: float) -> ShaderMaterial:
 	skin.set_shader_parameter("tall", tall)
 	skin.set_shader_parameter("wide", share * wide)
 	skin.set_shader_parameter("spin", spin)
+	# A big one has more pixels, not bigger ones.
+	skin.set_shader_parameter("cells", Vector2(maxf(52.0, roundf(TAU * wide * share / 0.09)), maxf(34.0, roundf(tall / 0.075))))
 	_skins.append(skin)
 	return skin
 

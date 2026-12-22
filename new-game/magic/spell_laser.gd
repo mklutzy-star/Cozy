@@ -12,6 +12,8 @@ const WIDE := 0.9
 const THICK := 0.25
 ## Its top is this far above the ground where it starts: a step that needs no climbing.
 const STEP := 0.07
+## Seconds of it that go into a wall of another spell before the two mix.
+const MIXES := 0.7
 const STOPS := Matter.GROUND | Matter.SMALL | Matter.BIG | Matter.BARRIER | Matter.SHELL
 
 var ball: SpellBall
@@ -27,6 +29,13 @@ var _body: AnimatableBody3D
 var _box := BoxShape3D.new()
 var _part := CollisionShape3D.new()
 var _is_gone := false
+## How far it could get now.
+var _far := 0.0
+var _since_touch := 0.0
+var _since_blown := 1.0
+## How long it has been on one ball of another spell's wall, and which.
+var _soaked := 0.0
+var _into: SpellBall
 
 
 func _init(of: SpellBall = null, which := 0) -> void:
@@ -62,6 +71,12 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if not Matter.current.paused and not _is_gone and ball.is_inside_tree():
 		_reach_out(delta)
+		if ball.ball.can("blow") and not _is_bar:
+			_blow(delta)
+		_since_touch += delta
+		if _since_touch > Touch.EVERY and hit and length > _far - 0.1:
+			_touch(_since_touch)
+			_since_touch = 0.0
 
 
 ## Which way it points now.
@@ -82,7 +97,8 @@ func _reach_out(delta: float) -> void:
 		from.y += STEP + (ball.radius * 0.75 if not ball.group.rises else -ball.group.cell.y * 0.5)
 	var upright := Vector3.UP if absf(ahead.y) < 0.98 else Vector3.RIGHT
 	global_transform = Transform3D(Basis.looking_at(ahead, upright), from)
-	length = minf(length + (GROWS if _is_bar else RUNS) * delta, _free(from, ahead))
+	_far = _free(from, ahead)
+	length = minf(length + (GROWS if _is_bar else RUNS) * delta, _far)
 	_look.length = length
 	if _is_bar and length > 0.05:
 		_box.size = Vector3(_wide, THICK, length)
@@ -103,9 +119,59 @@ func _free(from: Vector3, ahead: Vector3) -> float:
 	for n in through + 1:
 		hit = Matter.current.ray(start, from + lift + ahead * LONG, Matter.GROUND | Matter.BIG if _is_bar else STOPS, past)
 		if hit.is_empty():
-			return LONG
+			break
 		past.append(hit.collider.get_rid())
-	return (from + lift).distance_to(hit.position)
+	var end: Vector3 = hit.position if hit else from + lift + ahead * LONG
+	var level := Matter.current.water_top(end)
+	if level > end.y and from.y > level and not ball.ball.has("earth"):
+		# The sea stops all but stone.
+		end = from + lift + ahead * ((level - from.y - lift.y) / ahead.y)
+		hit = {position = end, normal = Vector3.UP, collider = null, open_water = true}
+	return (from + lift).distance_to(end)
+
+
+## Whatever it ends on feels it all the time.
+func _touch(since: float) -> void:
+	var touch := Touch.of(ball, hit)
+	if ball.ball.has("fire"):
+		Matter.current.warm(hit.position, 0.9, since * 1.5)
+	if hit.collider is SpellWall and hit.collider.cast != ball.cast:
+		_go_into(hit.collider.nearest(hit.position), since)
+		return
+	_into = null
+	touch.gentle = true
+	touch.way = way() * PageCast.THROWN
+	touch.radius = _wide * 0.5
+	touch.first = ball.cast.is_new_here(hit.position, 0.5)
+	# All that is in the ball comes out every two seconds.
+	touch.share = since / 2.0
+	touch.go()
+
+
+## Fire on a wall of ice melts a hole in it, and so on: what is in the two of them mixes.
+func _go_into(other: SpellBall, since: float) -> void:
+	_soaked = _soaked + since if _into == other else 0.0
+	_into = other
+	if other and _soaked > MIXES:
+		_into = null
+		other.mix(ball.ball, ball.power)
+
+
+func _blow(delta: float) -> void:
+	var from := ball.global_position
+	var to := from + way() * length
+	var speed := ball.ball.strength("blow", ball.size, ball.power) * 1.3
+	Matter.current.blow_along(from, to, 0.35 + _wide * 0.5, speed)
+	_since_blown += delta
+	if _since_blown > 0.7:
+		_since_blown = 0.0
+		Matter.current.blown.emit(to, 0.8, way() * speed)
+		for blaze: Blaze in Matter.current.blazes.duplicate():
+			if blaze.is_burning() and Geometry3D.get_closest_point_to_segment(blaze.global_position, from, to).distance_to(blaze.global_position) < 0.8:
+				if speed < Gust.HARD:
+					blaze.fan()
+				else:
+					blaze.gust(Vector3(way().x, 0, way().z).normalized())
 
 
 func leave() -> void:

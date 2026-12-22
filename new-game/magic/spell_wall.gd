@@ -113,6 +113,10 @@ func _physics_process(_delta: float) -> void:
 		_let_out()
 
 
+func is_moving() -> bool:
+	return _is_rising or _is_leaving
+
+
 ## How high its top is here, or -INF where there is none.
 func top_at(place: Vector3) -> float:
 	var here := global_transform.affine_inverse() * place

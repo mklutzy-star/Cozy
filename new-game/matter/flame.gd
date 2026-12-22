@@ -3,6 +3,11 @@ extends Node3D
 ## A flame of any size, with embers and smoke if it is big, and a warm light.
 
 const LIGHT := Color("ffb066")
+## From the hottest part to the rim. Black fire gives no light and no smoke.
+const KINDS := {
+	"black": [Color(0.13, 0.07, 0.26), Color(0.28, 0.14, 0.54), Color(0.46, 0.24, 0.80), Color(1.0, 0.52, 0.22)],
+	"flare": [Color(1.0, 1.0, 1.0), Color(1.0, 0.97, 0.80), Color(1.0, 0.87, 0.48), Color(1.0, 0.68, 0.26)],
+}
 ## Flames taller than this have more than one tongue, and throw embers.
 const BIG := 0.2
 
@@ -13,6 +18,8 @@ static var _sheet: QuadMesh
 
 ## Height in metres.
 var tall := 0.06
+## "black" or "flare", or the usual one.
+var kind := ""
 var shines := true
 ## Some are only for show, and don't warm what is round them.
 var warms := true
@@ -33,6 +40,11 @@ func _ready() -> void:
 	_add_tongue(Vector3.ZERO, 1.0)
 	if not shines:
 		return
+	if kind == "black":
+		if tall > BIG:
+			_add_tongue(Vector3(-0.22, 0, 0.06) * tall, 0.62)
+			_add_tongue(Vector3(0.24, 0, -0.05) * tall, 0.52)
+		return
 	if tall > BIG:
 		_add_tongue(Vector3(-0.22, 0, 0.06) * tall, 0.62)
 		_add_tongue(Vector3(0.24, 0, -0.05) * tall, 0.52)
@@ -42,6 +54,8 @@ func _ready() -> void:
 		smoke.explosiveness = 0.0
 		add_child(smoke)
 	var glow := Glow.new(LIGHT, 1.3, clampf(tall * 14.0, 3.5, 7.0))
+	if kind == "flare":
+		glow = Glow.new(Color("fff0c8"), 2.6, clampf(tall * 20.0, 5.0, 10.0))
 	glow.flickers = true
 	glow.position.y = tall
 	add_child(glow)
@@ -73,6 +87,10 @@ func _add_tongue(at: Vector3, share: float) -> void:
 	var skin := ShaderMaterial.new()
 	skin.shader = load("res://matter/flame.gdshader")
 	skin.set_shader_parameter("seed", randf() * 10.0 + share * 7.0)
+	if KINDS.has(kind):
+		for n in 4:
+			var tone: Color = KINDS[kind][n]
+			skin.set_shader_parameter(["core", "inner", "outer", "rim"][n], Vector3(tone.r, tone.g, tone.b))
 	skins.append(skin)
 	var fire := MeshInstance3D.new()
 	fire.mesh = _sheet

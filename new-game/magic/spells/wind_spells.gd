@@ -65,20 +65,11 @@ static func _sweep(casting: Casting) -> void:
 ## Lines of wind that wind inwards.
 static func _draw_curls(heap: Vector3, reach: float, caster: SpellCaster) -> void:
 	for n in 6:
-		var band := SpellEffects.ribbon(_curl(TAU * n / 6.0, reach * (0.6 if n % 2 else 0.45), 0.1 + 0.11 * n), SpellBook.SPELLS.wind.color)
+		var sides := Gust.curl(TAU * n / 6.0, reach * (0.6 if n % 2 else 0.45), 0.1 + 0.11 * n)
+		var band := Shapes.ribbon(sides[0], sides[1], SpellBook.SPELLS.wind.color)
 		caster.add_child(band)
 		band.global_position = heap
-		_draw_along(band, 1.3, n * 0.09, caster)
-
-
-## The line is drawn from one end to the other, and leaves the same way.
-static func _draw_along(band: MeshInstance3D, seconds: float, after: float, caster: SpellCaster) -> void:
-	var skin: ShaderMaterial = band.material_override
-	var draw := caster.create_tween()
-	draw.tween_method(func(t: float) -> void:
-		skin.set_shader_parameter("head", t)
-		skin.set_shader_parameter("tail", t - 0.4), 0.0, 1.4, seconds).set_delay(after)
-	draw.tween_callback(band.queue_free)
+		Shapes.draw_along(band, 1.3, n * 0.09)
 
 
 ## Dust runs in along the ground from all round, and spins up where it meets.
@@ -122,19 +113,6 @@ static func _raise_dust(from: Vector3, way: Vector3, reach: float, caster: Spell
 		await caster.get_tree().create_timer(0.05).timeout
 
 
-static func _curl(start: float, wide: float, high: float) -> Array[PackedVector3Array]:
-	var lefts := PackedVector3Array()
-	var rights := PackedVector3Array()
-	for n in 41:
-		var t := n / 40.0
-		var out := Vector3(cos(start + t * 5.0), 0, sin(start + t * 5.0)) * wide * (1.0 - t * 0.93)
-		var up := high + 0.25 * t * t + 0.05 * sin(t * 9.0)
-		var half := 0.045 * sin(PI * clampf(t * 0.95 + 0.03, 0.0, 1.0))
-		lefts.append(out + Vector3.UP * (up - half))
-		rights.append(out + Vector3.UP * (up + half))
-	return [lefts, rights]
-
-
 ## Hard wind in a straight line. Fires on the way go out, or run with it.
 static func _gust(way: Vector3, casting: Casting) -> void:
 	var caster := casting.caster
@@ -152,7 +130,7 @@ static func _gust(way: Vector3, casting: Casting) -> void:
 	caster.add_child(cone)
 	cone.pass_by(0.3)
 	_raise_dust(from, way, reach, caster)
-	_draw_streaks(from, way, reach, caster)
+	Gust.streaks(from, way, reach, caster)
 	for blaze: Blaze in Matter.current.blazes.duplicate():
 		var to := blaze.global_position - from
 		if blaze.is_burning() and to.length() < reach and Vector3(to.x, 0, to.z).angle_to(way) < 0.7:
@@ -164,25 +142,8 @@ static func _gust(way: Vector3, casting: Casting) -> void:
 			since[0] += delta
 			if since[0] > 0.7:
 				since[0] = 0.0
-				_draw_streaks(from, way, reach, caster))
+				Gust.streaks(from, way, reach, caster))
 		return
 	for ticks in ceili(manner.lasts(1.0) * 60.0):
 		await caster.get_tree().physics_frame
 		Matter.current.blow(from + way * reach * 0.5, reach * 0.55, from + way * reach * 1.6, hard, manner)
-
-
-static func _draw_streaks(from: Vector3, way: Vector3, reach: float, caster: SpellCaster) -> void:
-	for n in 5:
-		var side := way.cross(Vector3.UP) * (n - 2) * 0.35 + Vector3.UP * (0.3 + 0.28 * ((n * 2) % 5))
-		var lefts := PackedVector3Array()
-		var rights := PackedVector3Array()
-		for k in 21:
-			var t := k / 20.0
-			var at := side * (1.0 + t) + way * reach * t + Vector3.UP * 0.08 * sin(t * 9.0 + n)
-			var half := 0.045 * sin(PI * t)
-			lefts.append(at - Vector3.UP * half)
-			rights.append(at + Vector3.UP * half)
-		var band := SpellEffects.ribbon([lefts, rights], SpellBook.SPELLS.wind.color)
-		caster.add_child(band)
-		band.global_position = from
-		_draw_along(band, 0.7, n * 0.06, caster)

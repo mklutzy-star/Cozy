@@ -171,7 +171,7 @@ func put_back(item: Thing) -> void:
 
 ## What the page would do where the crosshair is.
 func aim_at(item: Thing, aim: Aim) -> Dictionary:
-	var casting := PageCast.new(item.facts.plan, player, self, market)
+	var casting := PageCast.new(item.facts.plan, player, self, market, hud)
 	var target := casting.look(aim)
 	target.casting = casting
 	target.color = PageMarks.mixed(casting.plan.ball)

@@ -1,19 +1,27 @@
 class_name Mound
 extends AnimatableBody3D
 ## Ground that has been asked to rise: a low hump with sides gentle enough to
-## walk up. It sinks back after a while.
+## walk up. It sinks back after a while. It can also be rock that has just melted.
 
 const WIDE := 1.25
 const STAYS := 60.0
 const MOST := 14
+## No steeper than this, or nobody can walk up it.
+const STEEP := 0.38
+## Seconds for melted rock to go dark, and for how many of those it still sets things alight.
+const COOLS := 10.0
+const BURNS := 6.0
 
 static var _all: Array[Mound] = []
 
 ## Matches the ground or floor it comes out of.
 var skin: Material
 var tall := 0.45
+var wide := WIDE
 ## A pillar has steep sides and a flat top to stand on.
 var pillar := false
+var is_molten := false
+## Without one it stays, until there are too many.
 var spell: LastingSpell
 ## Whoever may be standing where it comes up.
 var rider: Player
@@ -21,6 +29,9 @@ var rider: Player
 var top := 0.0
 
 var _rising := true
+var _age := 0.0
+var _since_hot := 0.0
+var _glow: Glow
 
 
 func _ready() -> void:
@@ -28,9 +39,12 @@ func _ready() -> void:
 	collision_mask = 0
 	sync_to_physics = false
 	var points := PackedVector3Array()
-	var rings: Array = [[-0.25, WIDE], [tall * 0.6, 0.82], [tall, 0.5]]
+	var rings: Array = []
 	if pillar:
 		rings = [[-0.3, 0.95], [tall * 0.5, 0.82], [tall, 0.78]]
+	else:
+		tall = minf(tall, wide * STEEP)
+		rings = [[-tall * 0.55, wide], [tall * 0.6, wide * 0.66], [tall, wide * 0.4]]
 	const SIDES := 9
 	for ring: Array in rings:
 		for n in SIDES:
@@ -52,6 +66,13 @@ func _ready() -> void:
 	tool.generate_normals()
 	var part := MeshInstance3D.new()
 	part.mesh = tool.commit()
+	if is_molten:
+		skin = ShaderMaterial.new()
+		(skin as ShaderMaterial).shader = load("res://magic/molten.gdshader")
+		(skin as ShaderMaterial).set_shader_parameter("seed", randf() * 40.0)
+		_glow = Glow.new(Color("ff8a3c"), 1.6, 3.0 + wide * 1.5)
+		_glow.position.y = tall + 0.4
+		add_child(_glow)
 	part.material_override = skin
 	add_child(part)
 	var hull := ConvexPolygonShape3D.new()
@@ -71,18 +92,40 @@ func _ready() -> void:
 		_rising = false
 		if rider:
 			remove_collision_exception_with(rider))
-	spell.join(self)
-	spell.ended.connect(sink)
+	if spell:
+		spell.join(self)
+		spell.ended.connect(sink)
 
 
 ## Lifts whoever stands on it. The physics alone would push them aside.
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	if is_molten and not Matter.current.paused:
+		_cool(delta)
 	if not _rising or not rider:
 		return
 	var off := rider.global_position - global_position
-	if Vector2(off.x, off.z).length() < (0.85 if pillar else 0.6) and off.y < tall + 0.05 and off.y > -0.5:
+	if Vector2(off.x, off.z).length() < (0.85 if pillar else wide * 0.48) and off.y < tall + 0.05 and off.y > -0.5:
 		rider.global_position.y = global_position.y + tall + 0.01
 		rider.velocity.y = 0.0
+
+
+func _cool(delta: float) -> void:
+	_age += delta
+	_since_hot += delta
+	var hot := clampf(1.0 - _age / COOLS, 0.0, 1.0)
+	(skin as ShaderMaterial).set_shader_parameter("hot", hot)
+	if _glow:
+		_glow.energy = 1.6 * hot
+	if hot <= 0.0:
+		is_molten = false
+		_glow.queue_free()
+		_glow = null
+	elif _since_hot > 0.4 and _age < BURNS:
+		_since_hot = 0.0
+		Matter.current.warm(global_position, wide + 0.5, 0.5)
+		for thing: Thing in Matter.current.things.duplicate():
+			if thing.is_inside_tree() and not thing.lit and thing.burning < 0.0 and thing.global_position.distance_to(global_position) < wide * 0.8 + thing.half_size() * 0.5:
+				Matter.current.heat(thing)
 
 
 ## Which bit of ground is painted here, as if the sides were folded out flat.
@@ -101,6 +144,8 @@ func sink() -> void:
 	_all.erase(self)
 	if is_instance_valid(spell):
 		spell.part(self)
+	# What grew on it has nothing to stand on any more.
+	Growth.clear(global_position + Vector3.UP * tall, wide * 0.8)
 	_move(position.y - tall - 0.3, 1.5).tween_callback(queue_free)
 
 

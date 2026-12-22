@@ -44,6 +44,8 @@ const DENSITY := {
 	"feather": 300.0, "paper": 800.0, "leaf": 500.0, "thread": 900.0, "wood": 600.0, "leather": 850.0, "tallow": 900.0,
 	"straw": 250.0, "wool": 400.0, "glass": 2500.0, "clay": 1900.0, "iron": 3000.0, "brass": 8500.0,
 }
+## Everything that has walls and floors, beside this in the game.
+const BUILDINGS: Array[String] = ["Town", "ChurchGrounds", "Castle", "DetectivesHouse", "Guildhall", "Inn", "WatchHouse"]
 
 ## Something hot has touched this spot.
 signal heated(at: Vector3)
@@ -64,8 +66,8 @@ var blazes: Array[Blaze] = []
 var water := Water.new()
 ## Everything that gives off heat: where it is, and how far off it is felt.
 var warm_spots: Array[Vector4] = []
-## Where a fire spell has just struck, and how many seconds that goes on warming.
-var _struck: Array[Vector4] = []
+## Where something hot has just been: [spot, how far round, seconds that it goes on].
+var _struck: Array[Array] = []
 var _since_fire := 0.0
 ## The few lamps that flames and spells share, and how long ago they were shared out.
 var _lamps := Glow.lamps()
@@ -81,7 +83,7 @@ func _ready() -> void:
 	add_child(water)
 	for lamp in _lamps:
 		add_child(lamp)
-	heated.connect(func(at: Vector3) -> void: _struck.append(Vector4(at.x, at.y, at.z, STRIKE_WARMS)))
+	heated.connect(func(at: Vector3) -> void: warm(at, STRIKE_REACH, STRIKE_WARMS))
 
 
 func _exit_tree() -> void:
@@ -173,12 +175,22 @@ func _find_warm_spots(delta: float) -> void:
 		if thing.hot > 4.0 and thing.is_seen():
 			var at := thing.middle()
 			warm_spots.append(Vector4(at.x, at.y, at.z, 0.4 + thing.half_size()))
+	for ball in SpellBall.all:
+		if ball.warms() > 0.0:
+			var at := ball.global_position
+			warm_spots.append(Vector4(at.x, at.y, at.z, ball.warms()))
 	for n in range(_struck.size() - 1, -1, -1):
-		_struck[n].w -= delta
-		if _struck[n].w <= 0.0:
+		var at: Vector3 = _struck[n][0]
+		_struck[n][2] -= delta
+		if _struck[n][2] <= 0.0:
 			_struck.remove_at(n)
 		else:
-			warm_spots.append(Vector4(_struck[n].x, _struck[n].y, _struck[n].z, STRIKE_REACH))
+			warm_spots.append(Vector4(at.x, at.y, at.z, _struck[n][1]))
+
+
+## It is warm here for this many seconds. That melts ice and frost, and lights nothing.
+func warm(at: Vector3, reach: float, seconds: float) -> void:
+	_struck.append([at, reach, seconds])
 
 
 ## Which way the nearest fire is from here. The longer, the warmer, up to 1.
@@ -266,7 +278,7 @@ func heat(thing: Thing, manner: Manner = null) -> void:
 		# The frost goes first, and the thing after that.
 		puff(top, Color("e8eef2"))
 		thing.cold = minf(thing.cold, thing.cold_for * 0.4)
-	elif thing.damp > 0.0:
+	elif thing.damp > 0.02:
 		puff(top, Color("e8eef2"))
 		thing.damp = 0.01
 	elif BURNS_FOR.has(thing.facts.stuff):
@@ -281,8 +293,9 @@ func heat(thing: Thing, manner: Manner = null) -> void:
 			thing.facts.erase("helps")
 
 
-## Puts heat on a spot. Loose things there feel it too.
-func heat_spot(at: Vector3, normal: Vector3, stuff: String, manner: Manner = null) -> Blaze:
+## Puts heat on a spot. Loose things there feel it too. `kind` is how its flames look, as
+## Flame has it.
+func heat_spot(at: Vector3, normal: Vector3, stuff: String, manner: Manner = null, size := 1.0, kind := "") -> Blaze:
 	for thing in things.duplicate():
 		if thing.is_inside_tree() and thing.middle().distance_to(at) < 0.35:
 			heat(thing, manner)
@@ -304,6 +317,8 @@ func heat_spot(at: Vector3, normal: Vector3, stuff: String, manner: Manner = nul
 	blaze.stuff = stuff
 	blaze.normal = normal
 	blaze.manner = manner
+	blaze.size = size
+	blaze.kind = kind
 	blaze.position = at
 	add_child(blaze)
 	return blaze
@@ -419,30 +434,51 @@ func freeze_near(at: Vector3, reach: float, manner: Manner = null) -> void:
 # --- Wind -------------------------------------------------------------------
 
 ## One moment of wind blowing towards `heap` over everything near `centre`.
-## Whether something moves depends on its weight and the face it shows.
 func blow(centre: Vector3, reach: float, heap: Vector3, speed: float, manner: Manner = null) -> void:
 	water.push_drops(centre, reach, (heap - centre).normalized() * speed * 0.03)
 	blown.emit(centre, reach, (heap - centre).normalized() * speed)
 	for thing in things:
+		if thing.is_inside_tree() and thing.global_position.distance_to(centre) <= reach and not _is_sheltered(centre, thing.global_position) and (manner == null or manner.touches(thing)):
+			var way := heap - thing.global_position
+			way.y = 0.0
+			_feel_wind(thing, way.normalized() * speed * clampf(way.length() / 0.9, 0.0, 1.0))
+
+
+## One moment of wind that goes outwards from a spot, and is weaker further off.
+func blow_out(centre: Vector3, reach: float, speed: float) -> void:
+	water.push_drops(centre, reach, Vector3.UP * speed * 0.02)
+	for thing in things:
 		if not thing.is_inside_tree():
 			continue
-		var at := thing.global_position
-		if at.distance_to(centre) > reach or _is_sheltered(centre, at) or manner and not manner.touches(thing):
-			continue
-		thing.damp = minf(thing.damp, 3.0)
-		if thing.lit and not thing.facts.has("sheltered") and not thing.is_kept():
-			puff(thing.flame_point() + Vector3.UP * 0.05, Color("c9ccd0"))
-			thing.put_out()
-		if thing.freeze:
-			continue
-		var way := heap - at
-		way.y = 0.0
-		var wind := way.normalized() * speed * clampf(way.length() / 0.9, 0.0, 1.0) + Vector3.UP * speed * 0.16
-		var pull := wind - thing.linear_velocity
-		var force := 0.5 * AIR_DENSITY * DRAG * float(thing.facts.area) * pull.length() * pull
-		if force.length() > 0.25 * thing.mass:
-			thing.sleeping = false
-			thing.apply_central_force(force)
+		var out := thing.global_position - centre
+		if out.length() <= reach and not _is_sheltered(centre, thing.global_position):
+			var weaker := 1.0 - 0.4 * out.length() / reach
+			out.y = 0.0
+			_feel_wind(thing, (out.normalized() if out.length() > 0.02 else Vector3.RIGHT) * speed * weaker)
+
+
+## One moment of wind along a line, this far to either side of it.
+func blow_along(from: Vector3, to: Vector3, wide: float, speed: float) -> void:
+	var way := from.direction_to(to)
+	water.push_drops((from + to) / 2.0, from.distance_to(to) / 2.0, way * speed * 0.03)
+	for thing in things:
+		if thing.is_inside_tree() and thing.middle().distance_to(Geometry3D.get_closest_point_to_segment(thing.middle(), from, to)) < wide + thing.half_size() * 0.5:
+			_feel_wind(thing, way * speed)
+
+
+## Whether something moves depends on its weight and the face it shows.
+func _feel_wind(thing: Thing, wind: Vector3) -> void:
+	thing.damp = minf(thing.damp, 3.0)
+	if thing.lit and not thing.facts.has("sheltered") and not thing.is_kept():
+		puff(thing.flame_point() + Vector3.UP * 0.05, Color("c9ccd0"))
+		thing.put_out()
+	if thing.freeze:
+		return
+	var pull := wind + Vector3.UP * wind.length() * 0.16 - thing.linear_velocity
+	var force := 0.5 * AIR_DENSITY * DRAG * float(thing.facts.area) * pull.length() * pull
+	if force.length() > 0.25 * thing.mass:
+		thing.sleeping = false
+		thing.apply_central_force(force)
 
 
 func _is_sheltered(from: Vector3, at: Vector3) -> bool:
@@ -510,6 +546,24 @@ func raised_ground() -> ShaderMaterial:
 	return _island.raised_ground()
 
 
+## Paint to match whatever is underfoot, indoors or out.
+func floor_skin(at: Vector3) -> Material:
+	var under := ray(at + Vector3.UP * 0.3, at + Vector3.DOWN * 0.5, GROUND)
+	if under and under.collider != ground_body():
+		var skin := Surface.matching(buildings(), PackedVector3Array([at]), Vector3.UP)
+		if skin:
+			return skin
+	return raised_ground()
+
+
+func buildings() -> Array[Node]:
+	var all: Array[Node] = []
+	for part: String in BUILDINGS:
+		if has_node("../" + part):
+			all.append(get_node("../" + part))
+	return all
+
+
 func at_top(thing: Thing) -> Vector3:
 	return thing.middle() + Vector3.UP * thing.half_size() * 0.5
 
@@ -518,7 +572,6 @@ func ray(from: Vector3, to: Vector3, mask: int, past: Array[RID] = []) -> Dictio
 	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, mask, past))
 
 
-## A few puffs of smoke or steam.
 ## What stood here has gone, so whatever rested on it falls.
 func stir(at: Vector3, reach: float) -> void:
 	for thing in things:
@@ -526,6 +579,7 @@ func stir(at: Vector3, reach: float) -> void:
 			thing.sleeping = false
 
 
+## A few puffs of smoke or steam.
 func puff(at: Vector3, color: Color, wide := 0.16) -> void:
 	add_child(Shapes.smoke(at, color, 6, wide, wide * 3.6, 1.1))
 

@@ -181,7 +181,8 @@ func wrap_up(drawn: Thing) -> void:
 	await _wait(0.22)
 	var hands := (model.right_hand.global_position + model.left_hand.global_position) / 2.0 + player.facing() * 0.1
 	add_child(Shapes.gathering(hands, words.color, 20, 0.5, 0.5))
-	var string := SpellEffects.ribbon(_wound_string(), words.color)
+	var sides := _wound_string()
+	var string := Shapes.ribbon(sides[0], sides[1], words.color)
 	add_child(string)
 	string.global_position = hands
 	var skin: ShaderMaterial = string.material_override

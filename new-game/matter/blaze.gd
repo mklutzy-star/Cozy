@@ -10,6 +10,8 @@ const MOST := 12
 var stuff := "stone"
 var normal := Vector3.UP
 var size := 1.0
+## How its flames look, as Flame has it.
+var kind := ""
 ## How many more times it can creep to dry ground beside it.
 var creeps := 2
 ## How the spell that lit it was cast.
@@ -35,6 +37,7 @@ func _ready() -> void:
 	spread.tween_method(func(grown: float) -> void: _burnt.set_shader_parameter("grown", grown), 0.25, 1.0, 2.5)
 	spread.tween_method(func(embers: float) -> void: _burnt.set_shader_parameter("embers", embers), 1.0, 0.45, 5.0)
 	_flame.tall = 0.4 if stuff == "wood" else 0.34
+	_flame.kind = kind
 	_flame.position = normal * 0.04
 	add_child(_flame)
 	_flame.flare(0.45, size)

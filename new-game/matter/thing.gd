@@ -37,6 +37,8 @@ var bloomed := false
 ## Seconds spent next to a flame, then seconds spent burning.
 var heat := 0.0
 var burning := -1.0
+## How its flame looks, as Flame has it.
+var flame_kind := ""
 var adrift := 0.0
 ## Seconds left of being wet, red-hot, or held fast by Mend.
 var damp := 0.0
@@ -370,6 +372,7 @@ func _show_flame(at: Vector3, tall: float) -> void:
 		_flame.queue_free()
 	_flame = Flame.new()
 	_flame.tall = tall
+	_flame.kind = flame_kind
 	_flame.position = at
 	look.add_child(_flame)
 

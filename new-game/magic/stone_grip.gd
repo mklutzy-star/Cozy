@@ -19,7 +19,7 @@ func _ready() -> void:
 	var below := Matter.current.ray(foot + Vector3.UP * 0.1, foot + Vector3.DOWN * 0.3, Matter.GROUND | Matter.BIG, [thing.get_rid()])
 	var skin: Material = ItemModels.material()
 	if below and not below.collider is Thing:
-		skin = SpellEffects.floor_skin(foot, get_parent())
+		skin = Matter.current.floor_skin(foot)
 	for n in COUNT:
 		var out := Vector3(cos(TAU * n / COUNT), 0, sin(TAU * n / COUNT))
 		var size := clampf(wide * randf_range(1.5, 2.2), 0.1, 0.8)
