@@ -14,13 +14,20 @@ const LOOK_SPEED := 0.0045
 const MIN_ZOOM := 1.8
 const MAX_ZOOM := 7.0
 
+## True while drawing or casting: the detective stands still.
+var busy := false
+
 var _look_touches: Dictionary[int, Vector2] = {}
 var _zoom := 3.6
+var _zoom_before := 3.6
+var _yaw_before := 0.0
+var _over_shoulder := false
 var _last_dry_spot := Vector3.ZERO
 
-@onready var _model: DetectiveModel = $Detective
+@onready var model: DetectiveModel = $Detective
 @onready var _yaw: Node3D = $CameraYaw
 @onready var _arm: SpringArm3D = $CameraYaw/Arm
+@onready var _camera: Camera3D = $CameraYaw/Arm/Camera
 
 
 func _ready() -> void:
@@ -30,6 +37,8 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	var stick := Input.get_vector("walk_left", "walk_right", "walk_forward", "walk_back")
+	if busy:
+		stick = Vector2.ZERO
 	var push := stick.length()
 	var speed := RUN_SPEED if push > 0.85 else WALK_SPEED * clampf(push / 0.6, 0.0, 1.0)
 	if Input.is_action_pressed("walk_slowly"):
@@ -40,12 +49,50 @@ func _physics_process(delta: float) -> void:
 	flat = _keep_out_of_the_sea(flat)
 	velocity = Vector3(flat.x, velocity.y - GRAVITY * delta, flat.z)
 	move_and_slide()
+	_push_things(flat)
 	_climb_out_of_deep_water()
 
 	var travelled := Vector2(get_real_velocity().x, get_real_velocity().z).length()
 	if flat.length() > 0.2:
-		_model.rotation.y = lerp_angle(_model.rotation.y, atan2(-flat.x, -flat.z), minf(TURN_SPEED * delta, 1.0))
-	_model.animate(travelled, delta)
+		model.rotation.y = lerp_angle(model.rotation.y, atan2(-flat.x, -flat.z), minf(TURN_SPEED * delta, 1.0))
+	model.animate(travelled, delta)
+
+
+## Which way the detective faces, on the level.
+func facing() -> Vector3:
+	return -model.global_basis.z.normalized()
+
+
+## Swings the camera over the right shoulder for drawing, and back again.
+func look_over_shoulder(on: bool) -> void:
+	if on == _over_shoulder:
+		return
+	_over_shoulder = on
+	var turn := create_tween().set_parallel().set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+	if on:
+		_zoom_before = _zoom
+		_yaw_before = _yaw.rotation.y
+		var to := _yaw.rotation.y + angle_difference(_yaw.rotation.y, model.rotation.y - 0.5)
+		turn.tween_property(_yaw, "rotation:y", to, 0.4)
+		turn.tween_property(_arm, "rotation:x", -0.42, 0.4)
+	else:
+		turn.tween_property(_yaw, "rotation:y", _yaw_before, 0.4)
+	turn.tween_property(_camera, "h_offset", 0.75 if on else 0.0, 0.4)
+	_zoom = 2.3 if on else _zoom_before
+
+
+## Shoves chairs and pails. A heavy one takes more of a push to get going.
+func _push_things(move: Vector3) -> void:
+	for n in get_slide_collision_count():
+		var bump := get_slide_collision(n)
+		var thing := bump.get_collider() as RigidBody3D
+		if thing == null or move.length() < 0.3:
+			continue
+		var away := -bump.get_normal()
+		away.y = 0.0
+		var short := move.dot(away) * 0.7 - thing.linear_velocity.dot(away)
+		if short > 0.0:
+			thing.apply_impulse(away * minf(short * thing.mass, 4.0), bump.get_position() - thing.global_position)
 
 
 func _process(delta: float) -> void:
@@ -84,6 +131,9 @@ func _has_footing(spot: Vector3) -> bool:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if busy:
+		_look_touches.clear()
+		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			_look_touches[event.index] = event.position

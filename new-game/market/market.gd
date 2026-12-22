@@ -1,0 +1,170 @@
+class_name Market
+extends Node3D
+## The writing table by the market cross, and everything on it.
+
+const TABLE := Vector2(290, -16.5)
+const TABLE_TOP := 0.762
+const POSTS: Array[Vector2] = [Vector2(292.6, -13.5), Vector2(294.6, -13.5)]
+const POST_HEIGHT := 1.2
+## Things laid on the table: [item, x, z, turn], from the table's middle.
+const LAID_OUT := [
+	["plant", -0.58, -0.05, Vector3.ZERO], ["ink", -0.4, -0.05, Vector3.ZERO], ["quill", -0.27, 0.12, Vector3(0, 0.4, 1.5708)],
+	["paper", -0.12, 0.12, Vector3.ZERO], ["shard_1", -0.18, -0.16, Vector3(0, 0.3, 0)], ["shard_2", -0.02, -0.12, Vector3(0, 2.2, 0)],
+	["shard_3", 0.28, -0.16, Vector3(0, 2.6, 0)], ["shard_4", 0.12, 0.12, Vector3(0, 1.2, 0)],
+	["slip", 0.3, 0.16, Vector3.ZERO], ["locket", 0.4, 0.24, Vector3(1.5708, 0, 0)], ["thread", 0.44, 0.06, Vector3.ZERO],
+	["candle", 0.42, -0.2, Vector3.ZERO], ["lantern", 0.6, -0.05, Vector3.ZERO],
+]
+## Without these there is no magic, so the table never stays empty of them.
+const RESTOCKED := ["quill", "ink", "paper", "thread"]
+
+@export var island: Island
+
+var thread_tied := false
+var _thread_line: MeshInstance3D
+var _gaps: Array[Dictionary] = []
+var _since_check := 0.0
+
+
+func _ready() -> void:
+	var table := StaticBody3D.new()
+	table.name = "Table"
+	table.collision_layer = Matter.BIG
+	table.position = _on_ground(TABLE)
+	table.add_child(_model("table"))
+	_block(table, Vector3(1.4, 0.04, 0.75), Vector3(0, 0.74, 0))
+	for x: float in [-0.62, 0.62]:
+		for z: float in [-0.295, 0.295]:
+			_block(table, Vector3(0.06, 0.72, 0.06), Vector3(x, 0.36, z))
+	add_child(table)
+	for spot in POSTS:
+		_add_post(spot)
+	for item: Array in LAID_OUT:
+		_lay_out(item)
+	_place("chair", _on_ground(Vector2(290, -15.75)), Vector3.ZERO)
+	_place("pail", _on_ground(Vector2(291.1, -15.9)), Vector3(0, 0.4, 0))
+	# The besom leans on the table until somebody takes it.
+	var besom := _place("besom", _on_ground(Vector2(289.42, -15.72)), Vector3(-0.42, 0, 0))
+	besom.freeze = true
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for n in 20:
+		var spot := Vector2(288.5, -13.5) + Vector2.from_angle(rng.randf() * TAU) * 3.0 * sqrt(rng.randf())
+		_place("leaf", _on_ground(spot) + Vector3.UP * 0.03, Vector3(0, rng.randf() * TAU, 0))
+
+
+func _physics_process(delta: float) -> void:
+	_since_check += delta
+	if _since_check > 4.0 and not Matter.current.paused:
+		_since_check = 0.0
+		for item: Array in LAID_OUT:
+			if item[0] in RESTOCKED and Matter.current.total(item[0]) == 0 and not (item[0] == "thread" and thread_tied):
+				_lay_out(item)
+
+
+func _lay_out(item: Array) -> void:
+	_place(item[0], _on_ground(TABLE) + Vector3(item[1], TABLE_TOP + (0.02 if item[0] in ["quill", "locket"] else 0.004), item[2]), item[3])
+
+
+func _place(id: String, at: Vector3, turn: Vector3) -> Thing:
+	var thing := Items.make(id)
+	thing.position = at
+	thing.rotation = turn
+	thing.home = _on_ground(TABLE) + Vector3(0, TABLE_TOP + 0.05, 0)
+	add_child(thing)
+	return thing
+
+
+func _on_ground(spot: Vector2) -> Vector3:
+	return Vector3(spot.x, island.height_at(spot.x, spot.y), spot.y)
+
+
+func _model(id: String) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
+	part.mesh = ItemModels.mesh(id)
+	part.material_override = ItemModels.material()
+	return part
+
+
+func _block(body: StaticBody3D, size: Vector3, at: Vector3) -> void:
+	var box := BoxShape3D.new()
+	box.size = size
+	var shape := CollisionShape3D.new()
+	shape.shape = box
+	shape.position = at
+	body.add_child(shape)
+
+
+func _add_post(spot: Vector2) -> void:
+	var post := StaticBody3D.new()
+	post.collision_layer = Matter.BIG
+	post.position = _on_ground(spot)
+	var part := MeshInstance3D.new()
+	part.mesh = ItemModels.post(POST_HEIGHT)
+	part.material_override = ItemModels.material()
+	post.add_child(part)
+	_block(post, Vector3(0.1, POST_HEIGHT, 0.1), Vector3(0, POST_HEIGHT / 2.0, 0))
+	add_child(post)
+
+
+# --- The red thread -------------------------------------------------------------
+
+func near_posts(feet: Vector3) -> bool:
+	var middle := _on_ground((POSTS[0] + POSTS[1]) / 2.0)
+	return feet.distance_to(middle) < 2.2
+
+
+func tie_thread() -> void:
+	thread_tied = true
+	var kit := MeshKit.new()
+	var a := _on_ground(POSTS[0]) + Vector3.UP * (POST_HEIGHT - 0.08)
+	var b := _on_ground(POSTS[1]) + Vector3.UP * (POST_HEIGHT - 0.08)
+	var points := []
+	var widths := []
+	for n in 9:
+		var t := n / 8.0
+		# It sags a little, as a real thread would.
+		points.append(a.lerp(b, t) + Vector3.DOWN * 0.07 * sin(t * PI))
+		widths.append(0.006)
+	kit.tube(points, widths, 5, Color("c03540"))
+	for end: Vector3 in [a, b]:
+		kit.loft([[end + Vector3.DOWN * 0.02, 0.078, 0.078], [end + Vector3.UP * 0.02, 0.078, 0.078]], 8, Color("a6323a"))
+	_thread_line = MeshInstance3D.new()
+	_thread_line.mesh = kit.commit(null, Shapes.flat(Color("c03540"), 1.0, true))
+	add_child(_thread_line)
+
+
+func untie_thread() -> void:
+	thread_tied = false
+	_thread_line.queue_free()
+
+
+# --- Gaps that Threshold can shut -------------------------------------------------
+
+## The nearest gap in front: {at, turn, wide, tall}, or empty.
+func nearest_gap(feet: Vector3, ahead: Vector3) -> Dictionary:
+	if _gaps.is_empty():
+		_find_archways()
+	var gaps := _gaps.duplicate()
+	if thread_tied:
+		var a := _on_ground(POSTS[0])
+		var b := _on_ground(POSTS[1])
+		gaps.append({at = (a + b) / 2.0, turn = Basis.IDENTITY, wide = POSTS[0].distance_to(POSTS[1]) - 0.1, tall = POST_HEIGHT - 0.1})
+	var best := {}
+	var least := 4.5
+	for gap: Dictionary in gaps:
+		var way: Vector3 = gap.at - feet
+		way.y = 0.0
+		if way.length() < least and (way.length() < 0.5 or way.angle_to(ahead) < SpellBook.ASIDE):
+			least = way.length()
+			best = gap
+	return best
+
+
+func _find_archways() -> void:
+	var plan: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://town/town-plan.json"))
+	for arch: Dictionary in plan.archways:
+		var turn := TownPlan.turn(arch)
+		for end: float in [-0.5, 0.5]:
+			var at := Vector3(arch.x, 0, arch.z) + turn * Vector3(0, 0, end * (arch.depth - 0.4))
+			at.y = island.height_at(at.x, at.z)
+			_gaps.append({at = at, turn = turn, wide = arch.width - 0.6, tall = 3.0})

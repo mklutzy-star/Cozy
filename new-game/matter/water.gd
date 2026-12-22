@@ -1,0 +1,482 @@
+class_name Water
+extends Node3D
+## The game's own water engine. Water is ground water, falling drops, or litres
+## held in a vessel, and only moves between them: none is made or lost, except
+## what slowly soaks away.
+##
+## Ground water uses the "virtual pipes" method: every square of ground trades
+## water with its four neighbours, faster the more their surfaces differ. Only
+## wet squares and their neighbours exist, so dry ground costs nothing.
+
+const SIDE := 0.15
+const AREA := SIDE * SIDE
+const GRAVITY := 9.8
+## Water this shallow clings to the stones and soaks away instead of flowing.
+const FILM := 0.001
+const SOAK := 1.2e-5
+const FLOW_KEPT := 0.976
+const DROP_LITRES := 0.02
+const MOST_DROPS := 300
+## A step down of more than this turns the water into falling drops.
+const FALL := 0.3
+const MOST_SQUARES := 1600
+
+const UNKNOWN := -9
+const FALLS := -2
+const WALL := -1
+const WAYS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+const EAST := 0
+const WEST := 1
+const SOUTH := 2
+const NORTH := 3
+
+## Litres soaked into the ground or run into the sea, to check the sums.
+var soaked := 0.0
+
+# One entry a square. `_flow_e` and `_flow_s` are in cubic metres a second.
+var _where: Array[Vector3i] = []
+var _index: Dictionary[Vector3i, int] = {}
+var _free: Array[int] = []
+var _depth := PackedFloat32Array()
+var _ground := PackedFloat32Array()
+var _flow_e := PackedFloat32Array()
+var _flow_s := PackedFloat32Array()
+var _links: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
+var _spill: Dictionary[int, float] = {}
+
+var _drop_at := PackedVector3Array()
+var _drop_speed := PackedVector3Array()
+var _drop_litres := PackedFloat32Array()
+
+var _surface := MeshInstance3D.new()
+var _surface_mesh := ArrayMesh.new()
+var _surface_skin := ShaderMaterial.new()
+var _drops := MultiMeshInstance3D.new()
+var _since_draw := 0.0
+var _since_tidy := 0.0
+
+
+func _ready() -> void:
+	_surface_skin.shader = load("res://matter/ground_water.gdshader")
+	_surface.mesh = _surface_mesh
+	_surface.material_override = _surface_skin
+	_surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_surface)
+	var bead := SphereMesh.new()
+	bead.radius = 0.016
+	bead.height = 0.034
+	bead.radial_segments = 5
+	bead.rings = 2
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_colors = true
+	many.mesh = bead
+	many.instance_count = MOST_DROPS
+	many.visible_instance_count = 0
+	_drops.multimesh = many
+	var skin := Shapes.flat(Color.WHITE)
+	skin.vertex_color_use_as_albedo = true
+	skin.vertex_color_is_srgb = true
+	_drops.material_override = skin
+	_drops.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_drops.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_drops.custom_aabb = AABB(Vector3.ONE * -2000.0, Vector3.ONE * 4000.0)
+	add_child(_drops)
+
+
+func _physics_process(delta: float) -> void:
+	if Matter.current.paused:
+		return
+	_move_drops(delta)
+	if _index.is_empty():
+		return
+	_flow(delta)
+	_since_draw += delta
+	if _since_draw > 0.05:
+		_since_draw = 0.0
+		_draw_surface()
+	_since_tidy += delta
+	if _since_tidy > 1.0:
+		_since_tidy = 0.0
+		_tidy()
+
+
+# --- Asking and adding ---------------------------------------------------------
+
+func litres_on_ground() -> float:
+	var sum := 0.0
+	for n in _depth.size():
+		sum += _depth[n]
+	return sum * AREA * 1000.0
+
+
+func litres_in_air() -> float:
+	var sum := 0.0
+	for litres in _drop_litres:
+		sum += litres
+	return sum
+
+
+## Depth in metres at a point on the ground.
+func depth_at(at: Vector3) -> float:
+	var n := _square_at(at)
+	return _depth[n] if n >= 0 else 0.0
+
+
+## Which way the water runs here, in metres a second.
+func current_at(at: Vector3) -> Vector3:
+	var n := _square_at(at)
+	if n < 0 or _depth[n] < FILM:
+		return Vector3.ZERO
+	return (Vector3(_flow_e[n], 0, _flow_s[n]) / (SIDE * _depth[n])).limit_length(2.0)
+
+
+func add_drop(at: Vector3, speed: Vector3, litres: float) -> void:
+	if _drop_at.size() >= MOST_DROPS:
+		if litres > 0.0:
+			_land(at, litres)
+		return
+	_drop_at.append(at)
+	_drop_speed.append(speed)
+	_drop_litres.append(litres)
+
+
+## Sends water from one point to another in an arc, as drops.
+func pour(from: Vector3, to: Vector3, litres: float) -> void:
+	var time := sqrt(maxf(from.y - to.y, 0.02) * 2.0 / GRAVITY)
+	var speed := Vector3(to.x - from.x, 0, to.z - from.z) / time
+	var pieces := maxi(roundi(litres / DROP_LITRES), 1)
+	for n in pieces:
+		var wobble := Vector3(randf_range(-1, 1), randf_range(-0.6, 0.2), randf_range(-1, 1)) * 0.05
+		add_drop(from + wobble * 0.2, speed + wobble, litres / pieces)
+
+
+## Wind pushes drops about.
+func push_drops(centre: Vector3, reach: float, wind: Vector3) -> void:
+	for n in _drop_at.size():
+		if _drop_at[n].distance_to(centre) < reach:
+			_drop_speed[n] += wind
+
+
+## Looks again at what is a wall, after a barrier appears or goes.
+func recheck() -> void:
+	for way in 4:
+		_links[way].fill(UNKNOWN)
+	_flow_e.fill(0.0)
+	_flow_s.fill(0.0)
+
+
+func _add_to_ground(at: Vector3, litres: float, deck: bool) -> void:
+	if at.y < 0.0:
+		soaked += litres
+		return
+	var where := Vector3i(floori(at.x / SIDE), 1 if deck else 0, floori(at.z / SIDE))
+	var n: int = _index.get(where, -1)
+	if n < 0:
+		if _index.size() >= MOST_SQUARES:
+			soaked += litres
+			return
+		n = _new_square(where, at.y)
+	_depth[n] += litres / 1000.0 / AREA
+
+
+# --- Drops -----------------------------------------------------------------------
+
+func _move_drops(delta: float) -> void:
+	var space := get_world_3d().direct_space_state
+	var many := _drops.multimesh
+	var n := 0
+	while n < _drop_at.size():
+		var from := _drop_at[n]
+		_drop_speed[n] += Vector3.DOWN * GRAVITY * delta
+		var to := from + _drop_speed[n] * delta
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Matter.GROUND | Matter.SMALL | Matter.BIG | Matter.BARRIER))
+		if hit.is_empty() and to.y > -1.0:
+			_drop_at[n] = to
+			n += 1
+			continue
+		var litres := _drop_litres[n]
+		var speed := _drop_speed[n]
+		_remove_drop(n)
+		if hit and hit.normal.y < 0.3 and to.y > -1.0:
+			# It struck a wall, so it runs down it.
+			add_drop(hit.position + hit.normal * 0.02, Vector3(0, speed.y * 0.3, 0), litres)
+			if _drop_at.size() >= MOST_DROPS:
+				n += 1
+		elif litres > 0.0:
+			if hit:
+				_land_on(hit.collider, hit.position, litres)
+			else:
+				soaked += litres
+	many.visible_instance_count = mini(_drop_at.size(), MOST_DROPS)
+	for k in many.visible_instance_count:
+		var stretch := clampf(_drop_speed[k].length() * 0.35, 0.8, 2.2) if _drop_litres[k] > 0.0 else 0.6
+		many.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3(1, stretch, 1)), _drop_at[k]))
+		many.set_instance_color(k, Color("8fd8f0") if _drop_litres[k] > 0.0 and k % 4 else Color("e4f6ff"))
+
+
+func _remove_drop(n: int) -> void:
+	var last := _drop_at.size() - 1
+	_drop_at[n] = _drop_at[last]
+	_drop_speed[n] = _drop_speed[last]
+	_drop_litres[n] = _drop_litres[last]
+	_drop_at.resize(last)
+	_drop_speed.resize(last)
+	_drop_litres.resize(last)
+
+
+func _land(at: Vector3, litres: float) -> void:
+	var hit := Matter.current.ray(at, at + Vector3.DOWN * 20.0, Matter.GROUND | Matter.BIG)
+	if hit:
+		_add_to_ground(hit.position, litres, not (hit.collider.collision_layer & Matter.GROUND))
+	else:
+		soaked += litres
+
+
+func _land_on(body: Object, at: Vector3, litres: float) -> void:
+	if body is Thing:
+		var left := Matter.current.catch_water(body, litres)
+		if left > 0.0:
+			# It runs off the thing, onto whatever is below.
+			var under := Matter.current.ray(at + Vector3.UP * 0.01, at + Vector3.DOWN * 3.0, Matter.GROUND)
+			for thing_free: Dictionary in [_below(body, at), under]:
+				if thing_free:
+					_add_to_ground(thing_free.position, left, not (thing_free.collider.collision_layer & Matter.GROUND))
+					return
+			soaked += left
+		return
+	_add_to_ground(at, litres, not (body.collision_layer & Matter.GROUND))
+	if depth_at(at) > 0.004 and randf() < 0.6:
+		var out := Vector2.from_angle(randf() * TAU) * randf_range(0.3, 0.8)
+		add_drop(at + Vector3.UP * (depth_at(at) + 0.01), Vector3(out.x, randf_range(1.0, 1.7), out.y), 0.0)
+
+
+func _below(body: Thing, at: Vector3) -> Dictionary:
+	var ask := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.01, at + Vector3.DOWN * 3.0, Matter.GROUND | Matter.BIG, [body.get_rid()])
+	return get_world_3d().direct_space_state.intersect_ray(ask)
+
+
+# --- Ground water ------------------------------------------------------------------
+
+func _flow(delta: float) -> void:
+	var east := _links[EAST]
+	var west := _links[WEST]
+	var south := _links[SOUTH]
+	var north := _links[NORTH]
+	var count := _depth.size()
+	# 1. Water that can move finds out who its neighbours are.
+	for n in count:
+		if _depth[n] > FILM and (east[n] == UNKNOWN or west[n] == UNKNOWN or south[n] == UNKNOWN or north[n] == UNKNOWN):
+			_meet_neighbours(n)
+	east = _links[EAST]
+	west = _links[WEST]
+	south = _links[SOUTH]
+	north = _links[NORTH]
+	count = _depth.size()
+	# 2. Each pipe speeds up with the difference between its two surfaces.
+	var push := delta * 4.0 * GRAVITY
+	for n in count:
+		var here := _depth[n]
+		var level := here + _ground[n]
+		var other := east[n]
+		if other >= 0:
+			_flow_e[n] = _pipe(_flow_e[n], here, _depth[other], level - _depth[other] - _ground[other], push)
+		other = south[n]
+		if other >= 0:
+			_flow_s[n] = _pipe(_flow_s[n], here, _depth[other], level - _depth[other] - _ground[other], push)
+	# 3. Nobody gives away more than they have.
+	for n in count:
+		var here := _depth[n]
+		if here <= 0.0:
+			continue
+		var w := west[n]
+		var u := north[n]
+		var out := maxf(_flow_e[n], 0.0) + maxf(_flow_s[n], 0.0)
+		if w >= 0:
+			out += maxf(-_flow_e[w], 0.0)
+		if u >= 0:
+			out += maxf(-_flow_s[u], 0.0)
+		var most := here * AREA / delta
+		if out > most:
+			var share := most / out
+			if _flow_e[n] > 0.0:
+				_flow_e[n] *= share
+			if _flow_s[n] > 0.0:
+				_flow_s[n] *= share
+			if w >= 0 and _flow_e[w] < 0.0:
+				_flow_e[w] *= share
+			if u >= 0 and _flow_s[u] < 0.0:
+				_flow_s[u] *= share
+	# 4. Water arrives and leaves.
+	for n in count:
+		var gain := -_flow_e[n] - _flow_s[n]
+		if west[n] >= 0:
+			gain += _flow_e[west[n]]
+		if north[n] >= 0:
+			gain += _flow_s[north[n]]
+		var depth := maxf(_depth[n] + gain * delta / AREA, 0.0)
+		if depth > 0.0:
+			var gone := minf(depth, SOAK * delta)
+			soaked += gone * AREA * 1000.0
+			depth -= gone
+		_depth[n] = depth
+		if depth > FILM and (east[n] == FALLS or west[n] == FALLS or south[n] == FALLS or north[n] == FALLS):
+			_fall(n, delta)
+
+
+func _pipe(flow: float, here: float, there: float, drop: float, push: float) -> float:
+	var giver := here if drop > 0.0 else there
+	flow = flow * FLOW_KEPT + push * minf(giver, 0.05) * drop
+	if (flow > 0.0 and here < FILM) or (flow < 0.0 and there < FILM):
+		return 0.0
+	return flow
+
+
+## Water runs over an edge and leaves as drops.
+func _fall(n: int, delta: float) -> void:
+	var lost := minf(_depth[n] - FILM, _depth[n] * sqrt(2.0 * GRAVITY * _depth[n]) * delta / SIDE)
+	_depth[n] -= lost
+	var spill: float = _spill.get(n, 0.0) + lost * AREA * 1000.0
+	if spill >= DROP_LITRES * 0.5:
+		for way in 4:
+			if _links[way][n] == FALLS:
+				var out := Vector3(WAYS[way].x, 0, WAYS[way].y)
+				add_drop(_middle(n) + out * SIDE * 0.6 + Vector3.UP * 0.01, out * 0.35, spill)
+				break
+		spill = 0.0
+	_spill[n] = spill
+
+
+func _meet_neighbours(n: int) -> void:
+	for way in 4:
+		if _links[way][n] == UNKNOWN:
+			var other := _look_at(n, WAYS[way])
+			_links[way][n] = other
+			if other >= 0:
+				_links[way ^ 1][other] = n
+
+
+## What lies one square over: a square, a wall or a drop.
+func _look_at(n: int, way: Vector2i) -> int:
+	var here := _where[n]
+	var middle := _middle(n)
+	var over := middle + Vector3(way.x, 0, way.y) * SIDE
+	if Matter.current.ray(middle + Vector3.UP * 0.06, over + Vector3.UP * 0.06, Matter.BARRIER):
+		return WALL
+	var ask := PhysicsRayQueryParameters3D.create(over + Vector3.UP * 0.35, over + Vector3.DOWN * 6.0, Matter.GROUND | Matter.BIG)
+	ask.hit_from_inside = true
+	var hit := get_world_3d().direct_space_state.intersect_ray(ask)
+	if hit.is_empty():
+		return FALLS
+	if hit.normal == Vector3.ZERO:
+		return WALL
+	if middle.y - hit.position.y > FALL or hit.position.y < 0.0:
+		return FALLS
+	var deck := 0 if hit.collider.collision_layer & Matter.GROUND else 1
+	if hit.collider is Thing:
+		return WALL
+	var where := Vector3i(here.x + way.x, deck, here.z + way.y)
+	if _index.has(where):
+		return _index[where]
+	return _new_square(where, hit.position.y) if _index.size() < MOST_SQUARES else WALL
+
+
+func _new_square(where: Vector3i, ground: float) -> int:
+	var n: int
+	if _free.is_empty():
+		n = _depth.size()
+		_where.append(where)
+		_depth.append(0.0)
+		_ground.append(ground)
+		_flow_e.append(0.0)
+		_flow_s.append(0.0)
+		for way in 4:
+			_links[way].append(UNKNOWN)
+	else:
+		n = _free.pop_back()
+		_where[n] = where
+		_ground[n] = ground
+	_index[where] = n
+	return n
+
+
+## Forgets squares that have dried out.
+func _tidy() -> void:
+	for where: Vector3i in _index.keys():
+		var n := _index[where]
+		if _depth[n] > 0.0:
+			continue
+		var needed := false
+		for way in 4:
+			var other := _links[way][n]
+			needed = needed or (other >= 0 and _depth[other] > FILM)
+		if needed:
+			continue
+		for way in 4:
+			var other := _links[way][n]
+			if other >= 0:
+				_links[way ^ 1][other] = UNKNOWN
+			_links[way][n] = UNKNOWN
+		if _links[WEST][n] >= 0:
+			_flow_e[_links[WEST][n]] = 0.0
+		_flow_e[n] = 0.0
+		_flow_s[n] = 0.0
+		_index.erase(where)
+		_free.append(n)
+	if _index.is_empty():
+		_surface_mesh.clear_surfaces()
+
+
+func _square_at(at: Vector3) -> int:
+	var x := floori(at.x / SIDE)
+	var z := floori(at.z / SIDE)
+	for deck in 2:
+		var n: int = _index.get(Vector3i(x, deck, z), -1)
+		if n >= 0 and absf(_ground[n] - at.y) < 0.2:
+			return n
+	return -1
+
+
+func _middle(n: int) -> Vector3:
+	return Vector3((_where[n].x + 0.5) * SIDE, _ground[n], (_where[n].z + 0.5) * SIDE)
+
+
+# --- Drawing ----------------------------------------------------------------------
+
+## One quad a square. Corners share the average of the squares that meet there,
+## which rounds the edge of a pool. The shader turns depth into flat colours.
+func _draw_surface() -> void:
+	var points := PackedVector3Array()
+	var depths := PackedVector2Array()
+	var order := PackedInt32Array()
+	for where: Vector3i in _index:
+		var n := _index[where]
+		var wet := _depth[n] > 0.00003
+		for way in 4:
+			var other := _links[way][n]
+			wet = wet or (other >= 0 and _depth[other] > FILM * 0.5)
+		if not wet:
+			continue
+		var first := points.size()
+		for corner: Vector2i in [Vector2i(-1, -1), Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, 1)]:
+			var depth := _depth[n]
+			var high := _ground[n]
+			var met := 1
+			for step: Vector2i in [Vector2i(corner.x, 0), Vector2i(0, corner.y), corner]:
+				var other: int = _index.get(Vector3i(where.x + step.x, where.y, where.z + step.y), -1)
+				if other >= 0:
+					depth += _depth[other]
+					high += _ground[other]
+					met += 1
+			points.append(Vector3((where.x + 0.5 + corner.x * 0.5) * SIDE, (high + depth) / met + 0.008, (where.z + 0.5 + corner.y * 0.5) * SIDE))
+			depths.append(Vector2(depth / 4.0, 0))
+		order.append_array([first, first + 1, first + 2, first, first + 2, first + 3])
+	_surface_mesh.clear_surfaces()
+	if points.is_empty():
+		return
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_TEX_UV] = depths
+	arrays[Mesh.ARRAY_INDEX] = order
+	_surface_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)

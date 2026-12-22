@@ -1,0 +1,239 @@
+class_name Thing
+extends RigidBody3D
+## Anything loose in the world. Jolt moves it; Matter burns it, wets it and
+## blows it about. Picked up, it leaves the world but keeps its state.
+
+var id := ""
+var facts: Dictionary
+## What you see. The detective's hand borrows this while the thing is held.
+var look := Node3D.new()
+var mesh := MeshInstance3D.new()
+var skin: ShaderMaterial
+var home := Vector3.ZERO
+
+var count := 1
+var dips := 0
+var litres := 0.0
+var leaking := false
+var lit := false
+var wet_for := 0.0
+var soil_water := 0.0
+## Water on its way out, until there is enough for a drop.
+var dribble := 0.0
+## True while this is the paper of a spell that is still going.
+var spell_on := false
+## Words that replace the usual description.
+var note := ""
+var bloomed := false
+## Seconds spent next to a flame, then seconds spent burning.
+var heat := 0.0
+var burning := -1.0
+var adrift := 0.0
+
+var _flame: Flame
+var _water: MeshInstance3D
+var _soil: MeshInstance3D
+
+
+func set_up(item: String, its_facts: Dictionary) -> void:
+	id = item
+	facts = its_facts.duplicate()
+	name = item.to_pascal_case()
+	count = facts.get("count", 1)
+	dips = facts.get("dips", 0)
+	collision_layer = Matter.BIG if facts.has("big") else Matter.SMALL
+	collision_mask = Matter.GROUND | Matter.SMALL | Matter.BIG | Matter.BARRIER
+	continuous_cd = not facts.has("big")
+	physics_material_override = PhysicsMaterial.new()
+	physics_material_override.friction = 0.6
+	physics_material_override.bounce = 0.05
+	linear_damp = 2.5 if id == "leaf" else 0.1
+	angular_damp = 1.5
+	skin = ItemModels.material()
+	mesh.mesh = ItemModels.mesh(facts.get("model", id))
+	mesh.material_override = skin
+	look.add_child(mesh)
+	add_child(look)
+	if facts.has("soil"):
+		_soil = _disc(0.058, Color("5a4634"))
+		_soil.position.y = 0.103
+		skin.set_shader_parameter("sprout_from", 0.126)
+	_add_shapes()
+	weigh()
+
+
+func _enter_tree() -> void:
+	Matter.current.add(self)
+
+
+## The weight of the thing with everything in it. Water is 1 kg a litre.
+func weigh() -> void:
+	mass = maxf(facts.kg * count + litres, 0.001)
+
+
+func about() -> String:
+	if note:
+		return note
+	if id == "paper":
+		return "%d sheet%s. %s" % [count, "" if count == 1 else "s", facts.about]
+	if id == "ink":
+		return "%d dip%s left. %s" % [dips, "" if dips == 1 else "s", facts.about]
+	if id == "plant" and bloomed:
+		return "It is in flower."
+	if facts.has("litres"):
+		return "%.1f of %.1f litres.%s" % [litres, facts.litres, " It leaks." if leaking else ""]
+	return facts.get("about", "")
+
+
+func badge() -> String:
+	if id == "paper":
+		return str(count)
+	if id == "ink":
+		return str(dips)
+	if litres > 0.05:
+		return "%.1f L" % litres
+	return "lit" if lit else ""
+
+
+func is_seen() -> bool:
+	return look.is_inside_tree()
+
+
+func add_water(amount: float) -> float:
+	var taken := minf(amount, float(facts.litres) - litres)
+	set_water(litres + taken)
+	return taken
+
+
+func set_water(amount: float) -> void:
+	litres = maxf(amount, 0.0)
+	weigh()
+	var shape: Array = facts.water
+	if _water == null:
+		_water = _disc(1.0, Color("7fc3e8"))
+	var full := litres / float(facts.litres)
+	_water.visible = litres > 0.02
+	_water.position.y = lerpf(shape[0], shape[2], full)
+	var wide := lerpf(shape[1], shape[3], full)
+	_water.scale = Vector3(wide, 1, wide)
+
+
+func soak() -> void:
+	wet_for = Matter.SOIL_STAYS_WET
+	_paint(_soil, Color("33261d"))
+
+
+func dry_out() -> void:
+	_paint(_soil, Color("5a4634"))
+
+
+func light_up() -> void:
+	lit = true
+	_show_flame(facts.wick, 0.055)
+	skin.set_shader_parameter("glow", 0.9 if facts.has("sheltered") else 0.0)
+
+
+func put_out() -> void:
+	lit = false
+	burning = -1.0
+	heat = 0.0
+	skin.set_shader_parameter("glow", 0.0)
+	if _flame:
+		_flame.queue_free()
+		_flame = null
+
+
+func catch_fire() -> void:
+	burning = 0.0
+	_show_flame(Vector3(0, 0.01, 0), 0.12)
+
+
+func flame_point() -> Vector3:
+	return look.global_transform * (facts.wick if lit else Vector3(0, 0.05, 0))
+
+
+## The spell on this paper stops, and the sheet falls.
+func end_spell() -> void:
+	spell_on = false
+	freeze = false
+	sleeping = false
+
+
+func bloom() -> void:
+	bloomed = true
+	mesh.mesh = ItemModels.mesh("pot_bloom")
+
+
+## Draws a bright line round the thing, or takes it away.
+func outline(on: bool) -> void:
+	mesh.material_overlay = Shapes.outline() if on else null
+
+
+## Hands over the look, to be carried.
+func lend_look(hand: Node3D) -> void:
+	look.get_parent().remove_child(look)
+	hand.add_child(look)
+	look.basis = Basis.from_euler(facts.get("hold", Vector3.ZERO))
+	look.position = look.basis * -(facts.get("grip", Vector3.ZERO) as Vector3)
+	look.reset_physics_interpolation()
+
+
+func return_look() -> void:
+	if look.get_parent() != self:
+		look.get_parent().remove_child(look)
+		add_child(look)
+		look.transform = Transform3D.IDENTITY
+
+
+func _show_flame(at: Vector3, tall: float) -> void:
+	if _flame:
+		_flame.queue_free()
+	_flame = Flame.new()
+	_flame.tall = tall
+	_flame.position = at
+	look.add_child(_flame)
+
+
+func _disc(radius: float, color: Color) -> MeshInstance3D:
+	var disc := MeshInstance3D.new()
+	disc.mesh = Shapes.disc()
+	disc.scale = Vector3(radius, 1, radius)
+	disc.material_override = Shapes.flat(color, 1.0, true)
+	look.add_child(disc)
+	return disc
+
+
+func _paint(disc: MeshInstance3D, color: Color) -> void:
+	if disc:
+		(disc.material_override as StandardMaterial3D).albedo_color = color
+
+
+func _add_shapes() -> void:
+	if facts.has("hull"):
+		_shape(mesh.mesh.create_convex_shape(true, false), Vector3.ZERO)
+	elif facts.has("drum"):
+		var drum := CylinderShape3D.new()
+		drum.radius = facts.drum.x
+		drum.height = facts.drum.y
+		_shape(drum, Vector3(0, facts.drum.y / 2.0, 0))
+	elif facts.has("seat"):
+		_box(Vector3(0.42, 0.468, 0.42), Vector3(0, 0.234, 0))
+		_box(Vector3(0.42, 0.48, 0.04), Vector3(0, 0.71, 0.18))
+	else:
+		var size: Vector3 = facts.box
+		_box(size, Vector3(0, facts.get("low", 0.0) + size.y / 2.0, 0))
+
+
+func _box(size: Vector3, at: Vector3) -> void:
+	var box := BoxShape3D.new()
+	box.size = size
+	_shape(box, at)
+
+
+func _shape(shape: Shape3D, at: Vector3) -> void:
+	# Jolt rounds corners by the margin, which has to stay inside thin things.
+	shape.margin = 0.002
+	var collision := CollisionShape3D.new()
+	collision.shape = shape
+	collision.position = at
+	add_child(collision)

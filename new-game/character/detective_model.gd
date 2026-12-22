@@ -4,6 +4,28 @@ extends Node3D
 
 const RUN_SPEED := 6.5
 
+## How the arms are held: [right arm forward, right arm out, right elbow,
+## left arm forward, left arm out, left elbow], in radians.
+const STANCES := {
+	"carry": [0.25, 0.12, 1.1],
+	"hang": [0.1, 0.42, 0.12],
+	"pour": [0.95, 0.1, 0.45],
+	"write": [0.75, -0.3, 1.15, 0.7, 0.25, 1.05],
+	"cast": [0.5, 0.35, 0.9, 1.45, 0.12, 0.08],
+}
+
+## "" walks freely. Anything else holds the arms as listed above.
+var stance := ""
+## Where carried things go. They hang from the palms.
+var right_hand := Node3D.new()
+var left_hand := Node3D.new()
+## Tips what the right hand holds forward, to pour.
+var tilt := 0.0
+## Moves the writing hand over the sheet, from -1 to 1 each way.
+var pen := Vector2.ZERO
+
+var _held_arms: Array = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+var _hold := [0.0, 0.0]
 var _phase := 0.0
 var _pace := 0.0
 var _idle_time := 0.0
@@ -16,6 +38,13 @@ var _idle_time := 0.0
 @onready var _forearms: Array[Node3D] = [$Body/LeftArm/Forearm, $Body/RightArm/Forearm]
 @onready var _coat: ShaderMaterial = ($Body/Coat as MeshInstance3D).mesh.surface_get_material(0)
 @onready var _hip_height := _body.position.y
+
+
+func _ready() -> void:
+	for side in 2:
+		var hand: Node3D = [left_hand, right_hand][side]
+		hand.position = Vector3(0, -0.27, -0.012)
+		_forearms[side].add_child(hand)
 
 
 func animate(speed: float, delta: float) -> void:
@@ -43,3 +72,22 @@ func animate(speed: float, delta: float) -> void:
 	_head.rotation.y = sin(_idle_time * 0.5) * 0.12 * (1.0 - moving)
 	_coat.set_shader_parameter("stride", sin(_phase) * -swing * 0.75)
 	_coat.set_shader_parameter("flap", _pace * 0.28)
+	_hold_arms(delta)
+
+
+func _hold_arms(delta: float) -> void:
+	var pose: Array = STANCES.get(stance, [])
+	for side in 2:
+		var first := 3 if side == 0 else 0
+		var used := pose.size() > first
+		_hold[side] = move_toward(_hold[side], 1.0 if used else 0.0, delta * 5.0)
+		for n in 3:
+			if used:
+				_held_arms[first + n] = lerpf(_held_arms[first + n], pose[first + n], minf(delta * 9.0, 1.0) if _hold[side] > 0.3 else 1.0)
+		var weight := smoothstep(0.0, 1.0, _hold[side])
+		var writing := pen if stance == "write" and side == 1 else Vector2.ZERO
+		_arms[side].rotation.x = lerpf(_arms[side].rotation.x, _held_arms[first] - writing.y * 0.12, weight)
+		_arms[side].rotation.z = lerpf(_arms[side].rotation.z, _held_arms[first + 1] * (1.0 if side == 1 else -1.0) + writing.x * 0.14, weight)
+		_forearms[side].rotation.x = lerpf(_forearms[side].rotation.x, _held_arms[first + 2], weight)
+	# Whatever the arm does, a carried thing hangs upright.
+	right_hand.global_basis = global_basis.orthonormalized() * Basis(Vector3.RIGHT, -tilt)

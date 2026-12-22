@@ -4,6 +4,13 @@
 [ext_resource type="Shader" path="res://island/sky.gdshader" id="2_sky"]
 [ext_resource type="PackedScene" path="res://character/player.tscn" id="3_player"]
 [ext_resource type="PackedScene" path="res://town/town.scn" id="4_town"]
+[ext_resource type="Script" path="res://matter/matter.gd" id="5_matter"]
+[ext_resource type="Script" path="res://market/market.gd" id="6_market"]
+[ext_resource type="Script" path="res://items/inventory.gd" id="7_inventory"]
+[ext_resource type="Script" path="res://ui/hud.gd" id="8_hud"]
+[ext_resource type="Script" path="res://character/hands.gd" id="9_hands"]
+[ext_resource type="Script" path="res://magic/spell_caster.gd" id="10_caster"]
+[ext_resource type="Script" path="res://ui/item_icons.gd" id="11_icons"]
 
 [sub_resource type="FastNoiseLite" id="cloud_noise"]
 noise_type = 1
@@ -49,8 +56,21 @@ directional_shadow_max_distance = 70.0
 
 [node name="Town" parent="." instance=ExtResource("4_town")]
 
+[node name="Matter" type="Node3D" parent="."]
+script = ExtResource("5_matter")
+
+[node name="Inventory" type="Node" parent="."]
+script = ExtResource("7_inventory")
+
+[node name="ItemIcons" type="Node" parent="."]
+script = ExtResource("11_icons")
+
+[node name="Market" type="Node3D" parent="." node_paths=PackedStringArray("island")]
+script = ExtResource("6_market")
+island = NodePath("../Island")
+
 [node name="Player" parent="." instance=ExtResource("3_player")]
-position = Vector3(300, 2.6, 92)
+position = Vector3(290, 9.05, -12)
 
 [node name="Controls" type="CanvasLayer" parent="."]
 
@@ -67,3 +87,20 @@ action_left = &"walk_left"
 action_right = &"walk_right"
 action_up = &"walk_forward"
 action_down = &"walk_back"
+
+[node name="Hud" type="CanvasLayer" parent="." node_paths=PackedStringArray("walk_stick")]
+script = ExtResource("8_hud")
+walk_stick = NodePath("../Controls/WalkStick")
+
+[node name="SpellCaster" type="Node3D" parent="." node_paths=PackedStringArray("player", "hud", "market")]
+script = ExtResource("10_caster")
+player = NodePath("../Player")
+hud = NodePath("../Hud")
+market = NodePath("../Market")
+
+[node name="Hands" type="Node" parent="." node_paths=PackedStringArray("player", "hud", "market", "caster")]
+script = ExtResource("9_hands")
+player = NodePath("../Player")
+hud = NodePath("../Hud")
+market = NodePath("../Market")
+caster = NodePath("../SpellCaster")

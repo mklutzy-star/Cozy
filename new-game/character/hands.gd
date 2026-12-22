@@ -1,0 +1,201 @@
+class_name Hands
+extends Node
+## Picking up, holding, pouring and putting down.
+
+@export var player: Player
+@export var hud: Hud
+@export var market: Market
+@export var caster: SpellCaster
+
+const ARM := 1.6
+## How far ahead of the feet things are put down and poured.
+const AHEAD := 0.7
+
+var _shown: Thing
+var _near: Thing
+var _pouring := false
+var _stream: MeshInstance3D
+
+
+func _ready() -> void:
+	Inventory.current.changed.connect(_show_held)
+	hud.act_pressed.connect(_on_act)
+	hud.act_released.connect(func() -> void: _pouring = false)
+	hud.take_pressed.connect(_on_take)
+	hud.put_down.connect(_put_down)
+	_stream = MeshInstance3D.new()
+	_stream.material_override = Shapes.flat(Color("9fdcf2"))
+	_stream.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(_stream)
+
+
+func _physics_process(delta: float) -> void:
+	var held := Inventory.current.held()
+	_look_for_things(held)
+	hud.act.text = _act_name(held)
+	hud.act.visible = hud.act.text != ""
+	_pour(held, delta)
+	if not player.busy:
+		player.model.stance = _stance(held)
+
+
+func _stance(held: Thing) -> String:
+	if held == null:
+		return ""
+	return "pour" if _pouring else held.facts.get("stance", "carry")
+
+
+func _act_name(held: Thing) -> String:
+	if player.busy:
+		return ""
+	if held == null:
+		return "Untie" if market.thread_tied and market.near_posts(player.global_position) else ""
+	if held.id == "quill":
+		return "Draw"
+	if held.id == "thread" and market.near_posts(player.global_position) and not market.thread_tied:
+		return "Tie"
+	if held.facts.has("litres") and (held.litres > 0.02 or _pouring):
+		return "Pour"
+	return "Put down"
+
+
+func _on_act() -> void:
+	match hud.act.text:
+		"Draw":
+			caster.begin()
+		"Tie":
+			var thread := Inventory.current.held()
+			Inventory.current.lose(thread)
+			market.tie_thread()
+			hud.say("The thread is tied", "Now there's a gap that Threshold can shut.")
+		"Untie":
+			market.untie_thread()
+			var thread := Items.make("thread")
+			thread.position = player.global_position + Vector3.UP
+			thread.home = thread.position
+			market.add_child(thread)
+			Inventory.current.take(thread)
+		"Pour":
+			_pouring = true
+		"Put down":
+			_put_down(Inventory.current.selected)
+
+
+# --- Picking up ------------------------------------------------------------------
+
+func _look_for_things(held: Thing) -> void:
+	var found: Thing = null
+	if not player.busy:
+		found = SpellBook.nearest(player.global_position, player.facing(), ARM,
+			func(t: Thing) -> bool: return not t.facts.has("fixed") and t.burning < 0.0)
+	if found != _near:
+		if is_instance_valid(_near):
+			_near.outline(false)
+		_near = found
+		if _near:
+			_near.outline(true)
+	hud.take.visible = _near != null
+	if _near:
+		hud.take.text = "Take"
+
+
+func _on_take() -> void:
+	if _near == null:
+		return
+	var thing := _near
+	_near = null
+	var title: String = thing.facts.name
+	var words := thing.about()
+	if thing.spell_on:
+		thing.end_spell()
+		hud.say("The spell ends", "You pulled its paper away.")
+	elif Inventory.current.take(thing):
+		hud.say(title, words)
+	else:
+		hud.say("Your bag is full")
+
+
+# --- Holding -----------------------------------------------------------------------
+
+func _show_held() -> void:
+	var held := Inventory.current.held()
+	if held == _shown and (held == null or held.look.get_parent() == player.model.right_hand):
+		return
+	if is_instance_valid(_shown):
+		_shown.return_look()
+	_shown = held
+	_pouring = false
+	if held:
+		held.lend_look(player.model.right_hand)
+
+
+func _put_down(slot: int) -> void:
+	if player.busy:
+		return
+	var feet := player.global_position
+	var spot := feet + player.facing() * AHEAD
+	var chest := feet + Vector3.UP * 1.1
+	var wall := Matter.current.ray(chest, Vector3(spot.x, chest.y, spot.z), Matter.GROUND | Matter.BARRIER)
+	if wall:
+		spot = feet + player.facing() * maxf(chest.distance_to(wall.position) - 0.25, 0.0)
+	var from := Vector3(spot.x, feet.y + 1.3, spot.z)
+	var hit := Matter.current.ray(from, from + Vector3.DOWN * 3.0, Matter.GROUND | Matter.SMALL | Matter.BIG)
+	var thing := Inventory.current.let_go(slot)
+	_show_held()
+	thing.return_look()
+	var turn := player.model.global_rotation.y
+	thing.transform = Transform3D(Basis(Vector3.UP, turn), (hit.position if hit else from) + Vector3.UP * 0.02)
+	if thing.id == "quill" or thing.id == "besom" or thing.id == "locket":
+		# These don't stand up by themselves.
+		thing.transform.basis *= Basis(Vector3.BACK, PI / 2.0)
+		thing.position.y += 0.05
+	thing.linear_velocity = Vector3.ZERO
+	thing.angular_velocity = Vector3.ZERO
+	market.add_child(thing)
+	thing.reset_physics_interpolation()
+
+
+# --- Pouring -----------------------------------------------------------------------
+
+func _pour(held: Thing, delta: float) -> void:
+	var able := _pouring and held != null and held.facts.has("litres") and held.litres > 0.0 and not player.busy
+	player.model.tilt = move_toward(player.model.tilt, 1.75 if able else 0.0, delta * 5.0)
+	_stream.visible = able and player.model.tilt > 1.3
+	if not _stream.visible:
+		return
+	var rate := clampf(held.facts.litres / 5.0, 0.8, 2.0)
+	var amount := minf(rate * delta, held.litres)
+	held.set_water(held.litres - amount)
+	hud.refresh()
+	var lip := held.look.global_transform * Vector3(0, held.facts.drum.y, 0)
+	var goal := player.global_position + player.facing() * AHEAD
+	# Aims for whatever in front could use the water.
+	var thirsty := SpellBook.nearest(player.global_position, player.facing(), 1.4, func(t: Thing) -> bool:
+		return (t.facts.has("litres") and t.litres < t.facts.litres) or (t.facts.has("soil") and t.soil_water < t.facts.soil) or t.lit or t.burning >= 0.0)
+	if thirsty:
+		goal = thirsty.global_position + Vector3.UP * 0.12
+	held.dribble += amount
+	if held.dribble >= Water.DROP_LITRES or held.litres <= 0.0:
+		Matter.current.water.pour(lip, goal, held.dribble)
+		held.dribble = 0.0
+	_stream.mesh = _arc(lip, goal)
+	if held.litres <= 0.0:
+		_pouring = false
+
+
+## A stream of water falling in a curve, always facing the camera.
+func _arc(from: Vector3, to: Vector3) -> ArrayMesh:
+	var lefts := PackedVector3Array()
+	var rights := PackedVector3Array()
+	var eye := get_viewport().get_camera_3d().global_position
+	for n in 9:
+		var t := n / 8.0
+		var point := from.lerp(to, t)
+		point.y = lerpf(from.y, to.y, t * t)
+		var side := (to - from).cross(eye - point).normalized() * lerpf(0.022, 0.012, t)
+		lefts.append(point - side)
+		rights.append(point + side)
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	Shapes.strip(lefts, rights, tool)
+	return tool.commit()
