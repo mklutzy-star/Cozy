@@ -186,6 +186,15 @@ func show_outlines(target: Dictionary) -> void:
 		_outlines.clear()
 
 
+## A ball that stays in the hand and shines or pours where they point, until Cast is
+## tapped again.
+func in_hand() -> SpellBall:
+	for ball in SpellBall.all:
+		if ball.group.how == "hand" and ball.is_there():
+			return ball
+	return null
+
+
 ## The drawing lifts off the page as a seal of light, hangs before the detective, and
 ## gathers into the spell. The page keeps its place in the book.
 func cast(item: Thing, target: Dictionary) -> void:
@@ -194,7 +203,7 @@ func cast(item: Thing, target: Dictionary) -> void:
 	var ink: MeshInstance3D = item.look.get_node("Ink")
 	var skin: ShaderMaterial = ink.material_override
 	var model := player.model
-	var gesture: Array = GESTURES["throw" if orders.goes() else "raise" if orders.up > 1 else "put" if orders.stays else "spread" if orders.balls() > 1 else "drop"]
+	var gesture: Array = GESTURES["throw" if orders.goes() else "raise" if orders.up > 1 else "put" if orders.stays or orders.lasers else "spread" if orders.balls() > 1 or orders.orbits else "drop"]
 	var words := {color = target.color, pale = GOLD}
 	player.busy = true
 	player.casting = true
@@ -251,7 +260,7 @@ func _send(seal: Seal, groups: Array[PageCast.Group]) -> void:
 		seal.lie_down(at, Vector3.UP, reach, Vector3(-face.z.x, 0, -face.z.z))
 		seal.leave(0.85, 0.5)
 		return
-	var to := player.model.right_hand.global_position + player.facing() * 0.15 if group.how in ["float", "drop"] else group.middle()
+	var to := player.model.right_hand.global_position + player.facing() * 0.15 if group.how in ["float", "drop", "hand", "circle"] else group.middle()
 	await seal.go(Transform3D(face.scaled(Vector3.ONE * 0.12), to), clampf(seal.global_position.distance_to(to) / 24.0, 0.14, 0.3), Tween.EASE_IN, Tween.TRANS_CUBIC, 0.5).finished
 	seal.queue_free()
 

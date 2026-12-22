@@ -275,7 +275,7 @@ func _first_words() -> String:
 		if first.homing:
 			does.append("goes looking for %s" % _sought())
 		elif first.lasers and not first.stays:
-			does.append("stays in your hand")
+			does.append("stays at your feet" if ball.is_solid() else "stays in your hand")
 		elif first.stays:
 			does.append("forms where you aim and stays there")
 		elif first.up > 1:
@@ -290,7 +290,7 @@ func _first_words() -> String:
 		does.append("goes on to %d more" % (first.homing - 1))
 	var how := _shape(first)
 	if first.lasers:
-		how.append("with a beam %s" % _where(first.lasers))
+		how.append(("with a solid bar %s" if ball.is_solid() else "with a beam %s") % _where(first.lasers))
 	if first.size > 0:
 		how.append("big enough to walk into" if first.size == 1 else "huge")
 	elif first.size < 0:
@@ -334,7 +334,7 @@ func _later_words() -> String:
 	if later.homing:
 		does.append("goes looking for %s" % _sought(true))
 	if later.lasers:
-		does.append("sends a beam %s" % _where(later.lasers))
+		does.append(("grows a solid bar %s" if ball.is_solid() else "sends a beam %s") % _where(later.lasers))
 	if later.linger:
 		does.append("lasts longer")
 	if later.stays:

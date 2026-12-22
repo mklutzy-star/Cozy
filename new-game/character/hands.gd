@@ -45,6 +45,7 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	var held := Inventory.current.held()
+	player.pointing = pages.in_hand() != null
 	_point(held)
 	hud.act.text = _act_name(held)
 	hud.act.visible = hud.act.text != ""
@@ -57,7 +58,7 @@ func _physics_process(delta: float) -> void:
 func _stance(held: Thing) -> String:
 	if held == null or player.stalk:
 		return ""
-	if player.aiming:
+	if player.aiming or player.pointing:
 		return "point" if held.facts.has("page") else "cast"
 	return "pour" if _pouring else held.facts.get("stance", "carry")
 
@@ -74,7 +75,7 @@ func _act_name(held: Thing) -> String:
 	if held.facts.has("inside"):
 		return "Throw"
 	if held.facts.has("page"):
-		return "Cast"
+		return "Stop" if player.pointing else "Cast"
 	if held.facts.has("spell"):
 		return "Wrap" if held.facts.wraps else "Cast"
 	if held.id == "quill" or held.id == "book":
@@ -95,6 +96,8 @@ func _on_act() -> void:
 		"Cast", "Throw":
 			player.aiming = true
 			hud.cancel.visible = true
+		"Stop":
+			pages.in_hand().cast.stop()
 		"Draw":
 			pages.begin()
 		"Send":

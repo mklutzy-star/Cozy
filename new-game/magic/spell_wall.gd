@@ -21,10 +21,9 @@ var _is_leaving := false
 var _inside: Player
 
 
-func _init(of: PageCast = null, its_group: PageCast.Group = null, its_balls: Array[SpellBall] = []) -> void:
+func _init(of: PageCast = null, its_group: PageCast.Group = null) -> void:
 	cast = of
 	group = its_group
-	balls = its_balls
 	collision_layer = Matter.GROUND
 	collision_mask = 0
 	sync_to_physics = false
@@ -35,32 +34,29 @@ static func around(ball: SpellBall) -> SpellWall:
 	var alone := PageCast.Group.new()
 	alone.orders = ball.group.orders
 	alone.radius = ball.radius
-	alone.turn = ball.global_basis.orthonormalized()
 	alone.cell = Vector3.ONE * ball.radius * 1.9
-	alone.spots.append(ball.global_position)
-	alone.rows.append(0)
 	var body := SpellWall.new(ball.cast, alone)
 	ball.cast.world.add_child(body)
-	body.global_transform = ball.global_transform
+	body.global_transform = Transform3D(ball.global_basis.orthonormalized(), ball.global_position)
 	body.reset_physics_interpolation()
 	ball.reparent(body)
-	body.balls.append(ball)
-	body._add_shapes(ball)
+	body._take(ball)
 	body._mind_the_detective()
 	return body
 
 
 func _ready() -> void:
-	if balls.is_empty():
+	if group.balls.is_empty():
 		return
 	transform = Transform3D(group.turn, group.middle())
-	for n in balls.size():
-		balls[n].wall = self
-		add_child(balls[n])
-		balls[n].position = transform.affine_inverse() * group.spots[n]
-		_add_shapes(balls[n])
+	for n in group.balls.size():
+		var ball := group.balls[n]
+		ball.wall = self
+		add_child(ball)
+		ball.position = transform.affine_inverse() * group.spots[n]
+		_take(ball)
 	_mind_the_detective()
-	if group.on_ground:
+	if group.rises:
 		_high = ((group.rows.max() as int) + 1) * group.cell.y + 0.15
 		for ball in balls:
 			# It comes up whole.
@@ -72,37 +68,41 @@ func _ready() -> void:
 	reset_physics_interpolation()
 
 
-func _add_shapes(ball: SpellBall) -> void:
+func _take(ball: SpellBall) -> void:
+	balls.append(ball)
 	var those: Array[CollisionShape3D] = []
-	var box := BoxShape3D.new()
-	box.size = Vector3(group.cell.x, group.cell.y, group.radius * 1.7)
-	var at := ball.position
-	if group.radius > ROUND:
-		# Its top is as round as it looks, and only its middle is filled in.
-		var ball_shape := SphereShape3D.new()
-		ball_shape.radius = group.radius
-		those.append(_shape(ball_shape, at))
-		var top := group.radius * 0.6
-		var foot := -group.cell.y / 2.0
-		box.size = Vector3(group.cell.x, top - foot, group.radius * 1.2)
-		at.y += (top + foot) / 2.0
-	those.append(_shape(box, at))
+	for shape: Shape3D in [BoxShape3D.new(), SphereShape3D.new()]:
+		var part := CollisionShape3D.new()
+		part.shape = shape
+		add_child(part)
+		those.append(part)
 	_shapes[ball] = those
+	resize(ball)
 
 
-func _shape(shape: Shape3D, at: Vector3) -> CollisionShape3D:
-	var part := CollisionShape3D.new()
-	part.shape = shape
-	part.position = at
-	add_child(part)
-	return part
+## Makes room for a ball of the size that it is now.
+func resize(ball: SpellBall) -> void:
+	if not _shapes.has(ball):
+		return
+	var by := ball.radius / group.radius
+	var box: CollisionShape3D = _shapes[ball][0]
+	var ball_shape: CollisionShape3D = _shapes[ball][1]
+	var is_round := ball.radius > ROUND
+	ball_shape.position = ball.position
+	(ball_shape.shape as SphereShape3D).radius = ball.radius
+	ball_shape.disabled = not is_round
+	# The top of a big one is as round as it looks, and only its middle is filled in.
+	var foot := -group.cell.y * by / 2.0
+	var top := ball.radius * 0.6 if is_round else -foot
+	(box.shape as BoxShape3D).size = Vector3(group.cell.x * by, top - foot, ball.radius * (1.2 if is_round else 1.7))
+	box.position = ball.position + Vector3.UP * (top + foot) / 2.0
 
 
 func _physics_process(_delta: float) -> void:
 	if _inside == null:
 		return
 	var top := top_at(_inside.global_position)
-	if top > -INF and group.on_ground:
+	if top > -INF and group.rises:
 		# The physics alone would push them aside.
 		if _inside.global_position.y < top + 0.05:
 			_inside.global_position.y = top + 0.01
@@ -120,14 +120,23 @@ func top_at(place: Vector3) -> float:
 	for ball in _shapes:
 		var off := Vector2(here.x - ball.position.x, here.z - ball.position.z)
 		var high := -INF
-		if group.radius > ROUND:
-			var out := off.length() / (group.radius + 0.1)
+		if ball.radius > ROUND:
+			var out := off.length() / (ball.radius + 0.1)
 			if out < 0.95:
-				high = group.radius * sqrt(1.0 - out * out)
-		elif absf(off.x) < group.cell.x / 2.0 + 0.12 and absf(off.y) < group.radius * 0.85 + 0.12:
+				high = ball.radius * sqrt(1.0 - out * out)
+		elif absf(off.x) < group.cell.x / 2.0 + 0.12 and absf(off.y) < ball.radius * 0.85 + 0.12:
 			high = group.cell.y / 2.0
 		top = maxf(top, global_position.y + ball.position.y + high)
 	return top
+
+
+## The ball that something at this place has hit.
+func nearest(place: Vector3) -> SpellBall:
+	var best: SpellBall = null
+	for ball in balls:
+		if best == null or ball.global_position.distance_to(place) < best.global_position.distance_to(place):
+			best = ball
+	return best
 
 
 func _mind_the_detective() -> void:
@@ -164,7 +173,7 @@ func leave() -> void:
 	if _is_leaving:
 		return
 	_is_leaving = true
-	if group.on_ground:
+	if group.rises:
 		_move(position.y - _high - 0.2, clampf(_high / RISES * 1.4, 0.7, 3.0)).tween_callback(queue_free)
 	else:
 		for ball in balls.duplicate():

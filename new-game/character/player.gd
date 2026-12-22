@@ -29,6 +29,8 @@ const AIM_ZOOM := 2.2
 var busy := false
 ## True while aiming a spell: they face where the camera looks, and walk.
 var aiming := false
+## True while a beam goes out from their hand: they face where the camera looks too.
+var pointing := false
 ## True while casting, which keeps the camera close.
 var casting := false
 ## The bubble of air round them, if there is one.
@@ -80,7 +82,7 @@ func _physics_process(delta: float) -> void:
 			return
 	var push := stick.length()
 	var speed := RUN_SPEED if push > 0.85 else WALK_SPEED * clampf(push / 0.6, 0.0, 1.0)
-	if aiming or Input.is_action_pressed("walk_slowly"):
+	if aiming or pointing or Input.is_action_pressed("walk_slowly"):
 		speed = minf(speed, WALK_SPEED)
 	if bubble:
 		speed *= bubble.pace()
@@ -102,7 +104,7 @@ func _physics_process(delta: float) -> void:
 			take_hold(found)
 
 	var travelled := Vector2(get_real_velocity().x, get_real_velocity().z).length()
-	if aiming:
+	if aiming or pointing:
 		model.rotation.y = lerp_angle(model.rotation.y, _yaw.rotation.y, minf(TURN_SPEED * delta, 1.0))
 	elif flat.length() > 0.2 and (not riding or push > 0.1):
 		model.rotation.y = lerp_angle(model.rotation.y, atan2(-flat.x, -flat.z), minf(TURN_SPEED * delta, 1.0))

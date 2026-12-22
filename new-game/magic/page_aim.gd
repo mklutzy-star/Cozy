@@ -48,10 +48,16 @@ func show_for(groups: Array[PageCast.Group], falls: float, color: Color) -> void
 		if group.after > 0.0:
 			continue
 		var off := Vector3.ZERO
-		if group.how != "stand" and group.how != "float":
-			var way := _way(group, falls)
+		if group.how == "circle":
+			_add_circles(group, dots)
+			if group.zaps > 0.0 or group.speed > 0.0:
+				dots.append_array(_way(group, group.middle(), falls))
+		elif group.how == "go" or group.how == "drop":
+			var way := _way(group, group.middle(), falls)
 			off = way[-1] - way[0]
 			dots.append_array(way)
+		for beam in group.beams:
+			_add_line(group.middle(), beam, dots)
 		for spot in group.spots:
 			balls.append(spot + off)
 			sizes.append(group.radius)
@@ -68,15 +74,45 @@ func clear() -> void:
 	_dots.multimesh.visible_instance_count = 0
 
 
+## The circles that a group goes round on.
+static func _add_circles(group: PageCast.Group, dots: Array[Vector3]) -> void:
+	var middle := (group.circles.global_position if group.circles else group.centre) + Vector3.UP * PageCast.WAIST
+	var done: Array[float] = []
+	for spot in group.spots:
+		var out := Vector2(spot.x - middle.x, spot.z - middle.z).length()
+		if done.any(func(other: float) -> bool: return absf(other - out) < 0.1):
+			continue
+		done.append(out)
+		for n in 28:
+			dots.append(middle + Vector3(cos(TAU * n / 28.0), 0, sin(TAU * n / 28.0)) * out)
+
+
+static func _add_line(from: Vector3, way: Vector3, dots: Array[Vector3]) -> void:
+	var hit := Matter.current.ray(from + Vector3.UP * 0.3, from + Vector3.UP * 0.3 + way * SpellBeam.LONG, PageCast.SOLID)
+	var far := from.distance_to(hit.position) if hit else SpellBeam.LONG
+	for n in floori(far / 0.4):
+		dots.append(from + way * n * 0.4)
+
+
 ## Where the middle of a group goes until it meets something.
-static func _way(group: PageCast.Group, falls: float) -> Array[Vector3]:
-	var at := group.middle()
-	var speed := group.velocity
-	var way: Array[Vector3] = [at]
+static func _way(group: PageCast.Group, from: Vector3, falls: float) -> Array[Vector3]:
+	var way: Array[Vector3] = [from]
+	var at := from
+	if group.zaps > 0.0:
+		var jump := (group.goal - at).limit_length(group.zaps)
+		var stop := Matter.current.ray(at, at + jump, PageCast.SOLID)
+		for n in 12:
+			way.append(at + (stop.position - at if stop else jump) * n / 12.0)
+		at = way[-1]
+		if stop or group.speed <= 0.0:
+			return way
+	var speed := Vector3.ZERO
+	if group.speed > 0.0:
+		speed = PageCast.aimed(at, group.beyond if group.zaps > 0.0 else group.goal, group.speed, 0.0 if group.is_arrow else falls)
 	var flown := 0.0
-	var step := STEP if group.how != "arrow" else STEP * 0.5
+	var step := STEP * (0.5 if group.is_arrow else 1.0)
 	for n in 90:
-		if group.how != "arrow":
+		if not group.is_arrow:
 			speed.y -= PageCast.WEIGHT * falls * step
 		var next := at + speed * step
 		var hit := Matter.current.ray(at, next + speed.normalized() * group.radius, PageCast.SOLID)

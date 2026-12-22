@@ -108,6 +108,11 @@ func left() -> float:
 	return maxf(lasts - _time, 0.0)
 
 
+## It goes on for this long from now, if it didn't already.
+func at_least(seconds: float) -> void:
+	lasts = maxf(lasts, _time + seconds)
+
+
 ## Gives some of its time back.
 func renew(seconds: float) -> void:
 	_time = maxf(_time - seconds, 0.0)

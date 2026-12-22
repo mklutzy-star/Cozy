@@ -11,15 +11,24 @@ const FROM := 0.6
 const AHEAD := 1.2
 ## How far off something can be put in its place.
 const REACH := 8.0
-## Metres a second for a push, for each further one the same way, and for an arrow.
+## Metres a second for a push, for each further one the same way, for one that has swung
+## round first, and for an arrow.
 const THROWN := 12.0
 const HARDER := 5.0
+const SWUNG := 5.0
 const ARROW := 30.0
 ## Seconds between two arrows the same way.
 const APART := 0.12
+## Metres that a zap goes, and each further one the same way.
+const ZAP := 14.0
+const FURTHER := 8.0
 const WEIGHT := 9.8
 ## A ball that falls less than this floats.
 const FLOATS := 0.12
+## What it circles is this far below the circle.
+const WAIST := 1.0
+## Seconds before what is outside the ring happens to something that never lands.
+const MOMENT := 1.0
 const SOLID := Matter.GROUND | Matter.BIG
 
 var plan: PagePlan
@@ -37,7 +46,7 @@ var _kept: Array[SpellBall] = []
 class Group:
 	var orders: PagePlan.Orders
 	var radius := Ball.RADIUS
-	## "stand", "float", "drop", "throw" or "arrow".
+	## How it begins: "stand", "float", "drop", "hand", "circle" or "go".
 	var how := "drop"
 	## Which way it faces: ahead is -z.
 	var turn := Basis.IDENTITY
@@ -50,13 +59,29 @@ class Group:
 	var cell := Vector3.ZERO
 	## It stands on something, and not in the air.
 	var on_ground := false
-	var velocity := Vector3.ZERO
+	## It comes up out of the ground.
+	var rises := false
+	## Where it is sent, and where it goes from there after a zap.
+	var goal := Vector3.ZERO
+	var beyond := Vector3.ZERO
+	## Metres that it can jump there. 0 if it doesn't zap.
+	var zaps := 0.0
+	## How fast it flies there. 0 if it isn't thrown.
+	var speed := 0.0
+	var is_arrow := false
 	## Seconds before it sets out.
 	var after := 0.0
-	## It stops after this many metres.
+	## It stops in the air after this many metres.
 	var stops_at := INF
-	## True for what happens once the first ones have landed.
+	## What it circles, or the place where nothing is, and the seconds for each one's turn.
+	var circles: Node3D
+	var centre := Vector3.ZERO
+	var turns: Array[float] = []
+	## The way each of its beams points, in the world. In the hand they follow the aim.
+	var beams: Array[Vector3] = []
+	## True for what happens outside the ring of the page, once the first ones have landed.
 	var landed := false
+	var balls: Array[SpellBall] = []
 
 	func middle() -> Vector3:
 		var sum := Vector3.ZERO
@@ -78,57 +103,128 @@ func _init(of: PagePlan, by: Player, home: Node3D, its_market: Market) -> void:
 func look(aim: Aim) -> Dictionary:
 	var orders := plan.first
 	var turn := Basis(Vector3.UP, atan2(-aim.way.x, -aim.way.z))
+	var hand := aim.feet + Vector3.UP * HAND
 	var found := {things = [] as Array[Thing], at = aim.point, groups = [] as Array[Group], label = ""}
 	if orders.goes():
-		var far := 25.0 if orders.bolts else 14.0
+		var far := 25.0 if orders.bolts or orders.zaps else 14.0
 		var struck := aim.pick(far, func(thing: Thing) -> bool: return not thing.id in SpellBook.TOO_SMALL)
 		if struck:
 			found.things.append(struck)
 			found.at = struck.middle()
-		if not struck and aim.hit.is_empty():
+		elif aim.hit.is_empty():
 			# Into the air: with Stasis it stops where it can still be seen.
-			found.at = aim.feet + Vector3.UP * HAND + aim.way * (REACH * 1.5)
-		found.groups = _sent(orders, plan.first.size, aim.feet + Vector3.UP * HAND, turn, found.at)
+			found.at = hand + aim.way * (REACH * 1.5)
+		found.groups = _sent(orders, plan.first.size, hand, turn, found.at, FROM)
+		if orders.orbits:
+			_swing_first(found.groups, orders, plan.first.size, player, Vector3.ZERO, turn)
 		var it := "it" if found.groups.size() == 1 else "them"
 		var there := "at the %s" % (struck.facts.name as String).to_lower() if struck else "here"
-		found.label = "%s %s %s" % ["Shoot" if orders.bolts else "Throw", it, there]
+		found.label = "%s %s %s" % ["Shoot" if orders.bolts else "Send" if orders.zaps else "Throw", it, there]
+	elif orders.orbits:
+		if orders.stays:
+			var group := _placed(orders, plan.first.size, aim, turn, found)
+			found.at = group.middle() if group.on_ground else group.middle() - Vector3.UP * WAIST
+			found.label = "Let it circle here"
+			found.groups = _circling(orders, plan.first.size, null, found.at, turn)
+		else:
+			found.at = aim.feet + turn * Vector3.FORWARD
+			found.label = "Let it circle you"
+			found.groups = _circling(orders, plan.first.size, player, Vector3.ZERO, turn)
 	elif orders.stays or orders.up > 1:
 		found.groups.append(_placed(orders, plan.first.size, aim, turn, found))
 		found.at = found.groups[0].middle()
+	elif orders.lasers and not plan.ball.is_solid():
+		var group := _group(plan.places(orders, plan.first.size), orders, hand + turn * Vector3.FORWARD * FROM, turn)
+		group.how = "hand"
+		found.groups.append(group)
+		found.label = "Shine it here" if plan.ball.has("light") else "Point it here"
+	elif orders.lasers:
+		found.groups.append(_bridgehead(orders, plan.first.size, aim, turn))
+		found.label = "Bridge it to here"
 	else:
 		var group := _let_go(orders, plan.first.size, aim.feet, turn)
 		found.groups.append(group)
 		found.at = group.middle()
 		found.label = "Drop it here" if group.how == "drop" else "Let it float here"
+	for group: Group in found.groups:
+		_point_beams(group, hand, found.at if orders.goes() else aim.point)
 	return found
 
 
-## Whatever has to go: one group for each way, and one for each arrow.
-func _sent(orders: PagePlan.Orders, size: int, from: Vector3, turn: Basis, goal: Vector3) -> Array[Group]:
+## Whatever has to go: one group for each way it goes, and one for each arrow. `off` is
+## how far from `from` they begin.
+func _sent(orders: PagePlan.Orders, size: int, from: Vector3, turn: Basis, goal: Vector3, off: float) -> Array[Group]:
 	var all: Array[Group] = []
-	var shots := orders.shots()
-	var set_out := plan.places(orders, size, PagePlan.groups(orders))
+	var set_out := plan.places(_not_round(orders), size, PagePlan.groups(orders))
 	var fit: Vector3i = set_out.fit
 	var radius: float = set_out.radius
 	var tall := (fit.y - 1) * radius * 1.9
-	for way in shots:
-		var is_arrow := orders.bolts.has(way)
-		var hard: int = orders.pushes.get(way, 0) - (0 if is_arrow else 1)
-		var speed := (ARROW if is_arrow else THROWN) + HARDER * hard
+	var zaps := orders.zaps.keys()
+	var shots: Array[Vector2i] = []
+	for way in orders.shots():
+		for n in orders.shots()[way]:
+			shots.append(Vector2i(way, n))
+	for n in maxi(zaps.size(), shots.size()):
+		var way: int = zaps[n % zaps.size()] if zaps else shots[n].x
 		var out := turn * Basis(Vector3.UP, -PagePlan.angle(way))
 		var there := from + Basis(Vector3.UP, -PagePlan.angle(way)) * (goal - from)
-		var start := _clear(from, from + out * Vector3.FORWARD * (FROM + maxf(radius - Ball.RADIUS, 0.0)), radius)
-		# A wall of them starts just above the ground.
-		start.y = maxf(start.y - tall / 2.0, _ground(start, from.y - HAND) + radius * 1.1)
-		for n in shots[way]:
-			var group := _group(set_out, orders, start, out)
-			group.how = "arrow" if is_arrow else "throw"
-			group.after = n * APART
-			group.velocity = _throw(group.middle(), there, speed, 0.0 if is_arrow else plan.ball.falls())
-			if orders.stays and (is_arrow or plan.ball.falls() < FLOATS):
-				group.stops_at = maxf(group.middle().distance_to(there), 1.0)
-			all.append(group)
+		var start := _clear(from, from + out * Vector3.FORWARD * (off + maxf(radius - Ball.RADIUS, 0.0)), radius)
+		if tall > 0.0 or radius > HAND:
+			# A wall of them starts just above the ground.
+			start.y = maxf(start.y - tall / 2.0, _ground(start, from.y - HAND) + radius * 1.1)
+		var group := _group(set_out, orders, start, out)
+		group.how = "go"
+		group.goal = there
+		if zaps:
+			group.zaps = ZAP + FURTHER * (orders.zaps[way] - 1)
+		if shots:
+			var shot := shots[n % shots.size()]
+			group.is_arrow = orders.bolts.has(shot.x)
+			group.speed = (ARROW if group.is_arrow else THROWN) + HARDER * (orders.pushes.get(shot.x, 0) - (0 if group.is_arrow else 1))
+			group.after = shot.y * APART
+			group.beyond = there if shot.x == way else from + turn * Basis(Vector3.UP, -PagePlan.angle(shot.x)) * Vector3.FORWARD * REACH
+			if orders.stays and (group.is_arrow or plan.ball.falls() < FLOATS):
+				group.stops_at = maxf(group.middle().distance_to(group.beyond), 1.0)
+		all.append(group)
 	return all
+
+
+## The same orders without Orbit, for the shape that a group has.
+static func _not_round(orders: PagePlan.Orders) -> PagePlan.Orders:
+	if orders.orbits.is_empty():
+		return orders
+	var those := PagePlan.Orders.new()
+	those.size = orders.size
+	those.up = orders.up
+	return those
+
+
+## With Orbit they swing round once before they go. Every one that goes gets a set of all
+## that is on the circles.
+func _swing_first(groups: Array[Group], orders: PagePlan.Orders, size: int, what: Node3D, place: Vector3, turn: Basis) -> void:
+	var round_it := _circling(orders, size, what, place, turn, groups.size())[0]
+	for group in groups:
+		group.how = "circle"
+		group.radius = round_it.radius
+		group.spots = round_it.spots.duplicate()
+		group.rows = round_it.rows
+		group.turns = round_it.turns
+		group.circles = round_it.circles
+		group.centre = round_it.centre
+		group.turn = turn
+		if group.speed > 0.0:
+			group.speed += SWUNG
+
+
+func _circling(orders: PagePlan.Orders, size: int, what: Node3D, place: Vector3, turn: Basis, sets := 1) -> Array[Group]:
+	var set_out := plan.places(orders, size, sets * orders.circles())
+	var middle := (what.global_position if what else place) + Vector3.UP * WAIST
+	var group := _group(set_out, orders, middle, turn)
+	group.how = "circle"
+	group.turns = set_out.turns
+	group.circles = what
+	group.centre = place
+	return [group]
 
 
 ## What only leaves the hand. It drops in front of the detective, or floats there.
@@ -144,24 +240,34 @@ func _let_go(orders: PagePlan.Orders, size: int, feet: Vector3, turn: Basis) -> 
 	return group
 
 
+## Where a bridge begins: a ball at the detective's feet, half in the ground.
+func _bridgehead(orders: PagePlan.Orders, size: int, aim: Aim, turn: Basis) -> Group:
+	var set_out := plan.places(orders, size)
+	var at := aim.feet + turn * Vector3.FORWARD * (0.55 + (set_out.radius as float) * 0.5)
+	at.y = _ground(at, aim.feet.y) - (set_out.radius as float) * 0.75
+	var group := _group(set_out, orders, at, turn)
+	group.how = "stand"
+	group.cell = Vector3.ONE * group.radius * 1.9
+	return group
+
+
 ## What stands where it is put, or rises out of the ground.
 func _placed(orders: PagePlan.Orders, size: int, aim: Aim, turn: Basis, found: Dictionary) -> Group:
-	var set_out := plan.places(orders, size)
+	var set_out := plan.places(_not_round(orders), size)
 	var radius: float = set_out.radius
 	var is_wall := orders.up > 1 and orders.across > 1
-	var ahead := turn * Vector3.FORWARD
 	var under := Vector2(aim.point.x - aim.feet.x, aim.point.z - aim.feet.z).length() < 0.8 and aim.way.y < -0.6
+	var chest := aim.feet + Vector3.UP * HAND
 	var at := aim.feet
 	var normal := Vector3.UP
 	found.label = "Build it here" if orders.up > 1 else "Put it here"
 	if under:
 		found.label = "Raise it under you" if orders.up > 1 else "Put it under you"
 	elif not orders.stays:
-		at = _clear(aim.feet + Vector3.UP * HAND, aim.feet + Vector3.UP * HAND + ahead * maxf(AHEAD, radius + 0.55), radius)
+		at = _clear(chest, chest + turn * Vector3.FORWARD * maxf(AHEAD, radius + 0.55), radius)
 		normal = Vector3.ZERO
 		found.label = "Raise it here"
 	else:
-		var chest := aim.feet + Vector3.UP * HAND
 		at = chest + (aim.point - chest).limit_length(REACH)
 		normal = aim.hit.normal if aim.hit and at.distance_to(aim.point) < 0.05 else Vector3.ZERO
 		if is_wall:
@@ -172,22 +278,28 @@ func _placed(orders: PagePlan.Orders, size: int, aim: Aim, turn: Basis, found: D
 				at = gap.at
 				normal = Vector3.UP
 				turn = gap.turn
+	return _stood(orders, set_out, at, normal, turn, under)
+
+
+## A group that stands at a place on something, or in the air when `normal` is zero.
+func _stood(orders: PagePlan.Orders, set_out: Dictionary, at: Vector3, normal: Vector3, turn: Basis, under := false) -> Group:
 	var group := Group.new()
 	group.how = "stand"
 	group.orders = orders
-	group.radius = radius
+	group.radius = set_out.radius
 	group.turn = turn
 	if orders.up > 1 and normal.y < 0.5:
 		# It has to come out of the ground, wherever that is below here.
-		at += normal * radius
+		at += normal * group.radius
 		var ground := Matter.current.ray(at, at + Vector3.DOWN * 30.0, SOLID)
-		at = ground.position if ground else Vector3(at.x, aim.feet.y, at.z)
+		at = ground.position if ground else Vector3(at.x, player.global_position.y, at.z)
 		normal = Vector3.UP
 	group.on_ground = normal.y >= 0.5
+	group.rises = group.on_ground
 	if group.on_ground and not under:
-		at = _off_the_feet(at, aim.feet, radius)
+		at = _off_the_feet(at, player.global_position, group.radius)
 	elif not group.on_ground:
-		at += normal * radius * 0.9
+		at += normal * group.radius * 0.9
 	_fill(group, set_out.fit, at, 1.8 if under else 0.0)
 	return group
 
@@ -242,8 +354,18 @@ func _group(set_out: Dictionary, orders: PagePlan.Orders, at: Vector3, turn: Bas
 	return group
 
 
+## Where the beams of a group point: at what is aimed at, or level from what stands.
+func _point_beams(group: Group, from: Vector3, at: Vector3) -> void:
+	group.beams.clear()
+	var ahead := group.turn * Vector3.FORWARD
+	if group.how in ["hand", "stand", "go"] and not group.orders.stays and not group.landed:
+		ahead = group.middle().direction_to(at) if group.how == "hand" else (at - from + Vector3.UP * (HAND if group.how == "stand" else 0.0)).normalized()
+	for way in group.orders.lasers:
+		group.beams.append(Basis(Vector3.UP, -PagePlan.angle(way)) * ahead)
+
+
 ## How to throw something at this speed so that it comes down there.
-static func _throw(from: Vector3, to: Vector3, speed: float, falls: float) -> Vector3:
+static func aimed(from: Vector3, to: Vector3, speed: float, falls: float) -> Vector3:
 	var way := to - from
 	var weight := WEIGHT * falls
 	var level := Vector3(way.x, 0, way.z)
@@ -290,9 +412,8 @@ func begin(target: Dictionary, hand: Vector3) -> void:
 
 
 func make(group: Group, hand := Vector3.INF) -> void:
-	var balls: Array[SpellBall] = []
 	for n in group.spots.size():
-		var ball := SpellBall.new(self, group)
+		var ball := SpellBall.new(self, group, n)
 		ball.place = group.spots[n]
 		ball.start = group.spots[n]
 		ball.wait = group.after
@@ -302,19 +423,26 @@ func make(group: Group, hand := Vector3.INF) -> void:
 				ball.wait += group.rows[n] * 0.06
 			"float", "drop":
 				ball.start = hand.lerp(group.spots[n], 0.12) if hand != Vector3.INF else group.spots[n]
-		balls.append(ball)
+		group.balls.append(ball)
 	if group.how == "stand" and plan.ball.is_solid():
-		world.add_child(SpellWall.new(self, group, balls))
+		world.add_child(SpellWall.new(self, group))
 	else:
-		for ball in balls:
+		for ball in group.balls:
 			world.add_child(ball)
-	if group.how in ["stand", "float"]:
-		for ball in balls:
+	if group.how in ["stand", "float", "hand", "circle"]:
+		for ball in group.balls:
 			keep(ball)
+	var leader := group.balls[floori(group.balls.size() / 2.0)]
+	if group.orders.pull:
+		leader.add_child(SpellPull.new(leader))
+	for way in group.beams.size():
+		leader.add_child(SpellBeam.new(leader, way))
 
 
 ## This one stays for as long as the spell does.
 func keep(ball: SpellBall) -> void:
+	if _kept.has(ball):
+		return
 	if not is_instance_valid(clock):
 		var orders := ball.group.orders
 		clock = LastingSpell.new()
@@ -326,20 +454,172 @@ func keep(ball: SpellBall) -> void:
 	_kept.append(ball)
 
 
+## Somebody has had enough of it.
+func stop() -> void:
+	if is_instance_valid(clock):
+		clock.stop()
+
+
 ## Its time is up, or somebody ended it.
 func _over() -> void:
 	for ball: Variant in _kept:
 		if not is_instance_valid(ball) or ball.is_queued_for_deletion():
 			continue
 		if is_instance_valid(ball.wall):
+			ball.leave_beams()
 			ball.wall.leave()
 		else:
 			ball.end(0.5)
 	_kept.clear()
 
 
-## A ball has come down on something, or run into it.
+# --- Once it has landed ---------------------------------------------------------------------
+
+## A ball has come down on something, or run into it: {position, normal, collider}. What
+## is outside the ring of the page happens now.
 func land(ball: SpellBall, hit: Dictionary) -> void:
+	if ball.group.landed or plan.later.is_empty():
+		if ball.group.orders.stays or ball.group.is_arrow:
+			ball.stay(hit)
+		else:
+			burst(ball, hit)
+	else:
+		_go_on(ball, hit)
+
+
+## It breaks, and gives what is in it.
+func burst(ball: SpellBall, hit: Dictionary) -> void:
 	world.add_child(SpellLook.burst(ball.ball, ball.radius, hit.position, hit.normal))
 	Matter.current.stir(hit.position, ball.radius + 0.5)
 	ball.end()
+
+
+func _go_on(ball: SpellBall, hit: Dictionary) -> void:
+	var orders := plan.later
+	var size := plan.size_after()
+	var way := Vector3(ball.velocity.x, 0, ball.velocity.z)
+	if way.length() < 0.5:
+		way = ball.group.turn * Vector3.FORWARD
+	if absf(hit.normal.y) < 0.5 and way.dot(hit.normal) < 0.0:
+		way = way.bounce(hit.normal)
+	var turn := Basis(Vector3.UP, atan2(-way.x, -way.z))
+	var here: Vector3 = hit.position + hit.normal * ball.radius
+	var made: Array[Group] = []
+	if orders.goes():
+		# It hops on, and what weighs nothing glides.
+		var hop := 0.45 if plan.ball.falls() >= FLOATS else 0.08
+		made = _sent(orders, size, here, turn, here + (turn * Vector3.FORWARD + Vector3.UP * hop) * REACH, ball.radius + 0.1)
+		if orders.orbits:
+			_swing_first(made, orders, size, hit.collider as Thing, hit.position, turn)
+	elif orders.orbits:
+		made = _circling(orders, size, hit.collider as Thing, hit.position, turn)
+	else:
+		made.append(_stood(orders, plan.places(orders, size), hit.position, hit.normal, turn))
+	var most := maxi(floori(float(PagePlan.MOST_BALLS) / maxi(ball.group.balls.size() * PagePlan.groups(plan.first) * made.size(), 1)), 1)
+	for group in made:
+		group.landed = true
+		group.rises = group.rises and orders.up > 1
+		_thin_out(group, most)
+		_point_beams(group, here, here)
+		if group.how == "stand" and _breaks(orders):
+			for spot in group.spots:
+				world.add_child(SpellLook.burst(ball.ball, group.radius, spot, hit.normal))
+		else:
+			make(group, here)
+	ball.end()
+
+
+## True when nothing outside the ring gives it a reason to stay where it landed.
+static func _breaks(orders: PagePlan.Orders) -> bool:
+	return not orders.stays and orders.size <= 0 and orders.up == 1 and orders.linger == 0 and orders.pull == 0 and orders.homing == 0 and orders.lasers.is_empty()
+
+
+## Many that land and each become many would be too many. Those in the middle stay.
+static func _thin_out(group: Group, most: int) -> void:
+	if group.spots.size() <= most:
+		return
+	var middle := group.middle()
+	var order := range(group.spots.size())
+	order.sort_custom(func(a: int, b: int) -> bool: return group.spots[a].distance_to(middle) < group.spots[b].distance_to(middle))
+	var spots: Array[Vector3] = []
+	var rows: Array[int] = []
+	var turns: Array[float] = []
+	for n: int in order.slice(0, most):
+		spots.append(group.spots[n])
+		rows.append(group.rows[n])
+		if group.turns:
+			turns.append(group.turns[n])
+	group.spots = spots
+	group.rows = rows
+	group.turns = turns
+
+
+## A moment after it was made, for what never lands: what is outside the ring.
+func go_on_from(group: Group) -> void:
+	var those: Array[SpellBall] = []
+	for ball: Variant in group.balls:
+		if is_instance_valid(ball) and ball.is_there():
+			those.append(ball)
+	if those.is_empty():
+		return
+	var orders := plan.later
+	if orders.goes() or orders.orbits:
+		for ball in those:
+			_go_on(ball, {position = ball.global_position, normal = Vector3.ZERO, collider = null})
+	elif orders.balls() == 1 and (orders.size == 0 or those.size() == 1 or group.how == "circle"):
+		_change(group, those)
+	else:
+		# They are one thing, so they grow as one.
+		var low := those[0].global_position
+		for ball in those:
+			low = low if low.y < ball.global_position.y else ball.global_position
+			if ball.wall:
+				# It makes room for the new one.
+				ball.wall.collision_layer = 0
+		var foot := group.middle()
+		foot.y = low.y - (group.cell.y / 2.0 if group.on_ground else 0.0)
+		var both := _both(group.orders, orders)
+		var bigger := _stood(both, plan.places(both, plan.size_after()), foot, Vector3.UP if group.on_ground else Vector3.ZERO, group.turn)
+		bigger.landed = true
+		bigger.rises = bigger.rises and orders.up > 1
+		_point_beams(bigger, foot, foot)
+		for ball in those:
+			ball.end()
+		make(bigger, foot)
+
+
+## It goes on as it is, only bigger, longer or with more to it.
+func _change(group: Group, those: Array[SpellBall]) -> void:
+	var orders := plan.later
+	group.landed = true
+	for ball in those:
+		ball.power = plan.power(true)
+		if orders.size != 0:
+			ball.grow_to(ball.ball.radius(plan.size_after()))
+	if is_instance_valid(clock) and (orders.linger or orders.stays):
+		clock.lasts = plan.ball.lives(orders.stays or group.orders.stays, orders.linger + group.orders.linger)
+	if orders.pull:
+		those[0].add_child(SpellPull.new(those[0], orders.pull))
+	if orders.lasers:
+		group.orders = _both(group.orders, orders)
+		_point_beams(group, those[0].global_position, those[0].global_position)
+		for way in group.beams.size():
+			those[0].add_child(SpellBeam.new(those[0], way))
+
+
+## Two sets of orders as one, for something that stays where it is.
+static func _both(a: PagePlan.Orders, b: PagePlan.Orders) -> PagePlan.Orders:
+	var both := PagePlan.Orders.new()
+	both.size = a.size + b.size
+	both.strong = a.strong + b.strong
+	both.linger = a.linger + b.linger
+	both.pull = a.pull + b.pull
+	both.area = b.area
+	both.homing = b.homing
+	both.across = a.across + b.across - 1
+	both.along = a.along + b.along - 1
+	both.up = a.up + b.up - 1
+	both.stays = a.stays or b.stays
+	both.lasers = a.lasers.duplicate()
+	both.lasers.merge(b.lasers)
+	return both
