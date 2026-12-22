@@ -76,7 +76,7 @@ static func _mend(pieces: Array[Thing], words: Dictionary, caster: SpellCaster) 
 				var to := Transform3D(Basis.IDENTITY, spot)
 				piece.global_transform = from.interpolate_with(to, ease_in).translated(Vector3.UP * 0.35 * sin(t * PI)), 0.0, 1.0, 0.9).set_delay(n * 0.12)
 	for piece in pieces:
-		piece.look.add_child(Shapes.trail([words.pale, words.color, Color(words.color, 0.0)], 0.07, 0.35))
+		piece.look.add_child(Shapes.trail([Color("fff6da"), words.pale, words.color, words.color.darkened(0.35)], 0.08, 0.35))
 	await fly.finished
 	for piece in pieces:
 		if is_instance_valid(piece) and piece.is_inside_tree():

@@ -244,19 +244,36 @@ static func clods(at: Vector3, color: Color, amount: int, size: float, speed: fl
 	return bits
 
 
-## A tail that follows whatever it is added to, narrowing to nothing. The first
-## colour is the newest end.
-static func trail(colors: Array[Color], wide: float, seconds: float) -> Trail3D:
-	var tail := Trail3D.new()
-	tail.width = wide
-	tail.lifetime = seconds
-	tail.min_section_length = 0.05
-	tail.width_curve = _curve([Vector2(0, 1), Vector2(1, 0)])
+## A line that stays in the air behind whatever it is added to. The first colour
+## is the newest end.
+static func line(colors: Array[Color], wide: float, seconds: float) -> Trail3D:
+	var behind := Trail3D.new()
+	behind.width = wide
+	behind.lifetime = seconds
+	behind.min_section_length = 0.04
 	var at: Array[float] = []
 	for n in colors.size():
 		at.append(n / float(colors.size() - 1))
-	tail.color_gradient = _ramp(colors, at)
-	tail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	behind.color_gradient = _ramp(colors, at)
+	behind.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return behind
+
+
+## A tail for something that flies: tongues of four flat colours, the newest
+## first, that tear and wear away.
+static func trail(colors: Array[Color], wide: float, seconds: float) -> Trail3D:
+	var tail := line([Color.WHITE, Color(Color.WHITE, 0.0)], wide, seconds)
+	var skin := ShaderMaterial.new()
+	skin.shader = load("res://matter/trail.gdshader")
+	var tones := PackedVector3Array()
+	for color in colors:
+		tones.append(Vector3(color.r, color.g, color.b))
+	skin.set_shader_parameter("tones", tones)
+	# Its big pixels are as large as a flame's.
+	skin.set_shader_parameter("grain", Vector2(64.0, maxf(roundf(wide * 64.0), 3.0)))
+	tail.material_mode = LineBase3D.MATERIAL_MODE_CUSTOM
+	tail.material = skin
+	tail.pin_uv = true
 	return tail
 
 

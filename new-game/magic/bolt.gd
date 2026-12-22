@@ -37,13 +37,13 @@ func _ready() -> void:
 		flame.tall = 0.3 + 0.06 * power
 		flame.position.y = -0.12
 		add_child(flame)
-		add_child(Shapes.trail([Color("fff0b8"), Color("ffb03a"), Color("ee5a1c"), Color("8a2414", 0.0)], wide * 3.2, 0.24))
+		add_child(Shapes.trail([Color("fff0b8"), Color("ffb03a"), Color("ee5a1c"), Color("8a2414")], wide * 3.2, 0.24))
 	else:
 		var skin := ShaderMaterial.new()
 		skin.shader = load("res://matter/blob.gdshader")
 		skin.set_shader_parameter("wobble", 0.2)
 		body.material_override = skin
-		add_child(Shapes.trail([Color("d8f2ff"), Color("8fd8f0"), Color("4a86c0", 0.0)], wide * 2.0, 0.2))
+		add_child(Shapes.trail([Color("f0fbff"), Color("b6e6f7"), Color("6cbfe4"), Color("3f7fc0")], wide * 2.2, 0.2))
 	reset_physics_interpolation()
 
 

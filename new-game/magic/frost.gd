@@ -27,6 +27,7 @@ func _ready() -> void:
 	sheet.mesh = Shapes.drape(global_position, normal, reach, 10)
 	_skin.shader = load("res://matter/frost.gdshader")
 	_skin.set_shader_parameter("seed", randf() * 20.0)
+	_skin.set_shader_parameter("grown", 0.0)
 	sheet.material_override = _skin
 	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sheet)

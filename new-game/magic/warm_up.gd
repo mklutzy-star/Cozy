@@ -33,8 +33,11 @@ func _ready() -> void:
 			if thing.resource_path.get_file().get_basename() in AS_MANY:
 				_add_dot(MultiMeshInstance3D.new(), skin)
 			await get_tree().process_frame
-	for bits: GeometryInstance3D in [Shapes.sparks(Vector3.ZERO, Color.WHITE, 1, 0.0, 0.1, 0.0001), Shapes.clods(Vector3.ZERO, Color.WHITE, 1, 0.0001, 0.0), Shapes.trail([Color.WHITE, Color(Color.WHITE, 0.0)], 0.0001, 0.1)]:
+	for bits: GeometryInstance3D in [Shapes.sparks(Vector3.ZERO, Color.WHITE, 1, 0.0, 0.1, 0.0001), Shapes.clods(Vector3.ZERO, Color.WHITE, 1, 0.0001, 0.0), Shapes.line([Color.WHITE, Color.WHITE], 0.0001, 0.5)]:
 		add_child(bits)
+		await get_tree().process_frame
+		# There is no line behind something that hasn't moved.
+		bits.position.x += 0.5
 		await get_tree().process_frame
 	await get_tree().create_timer(0.5).timeout
 	for child in get_children():

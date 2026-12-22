@@ -22,7 +22,7 @@ var place := 0
 
 var _flame := Flame.new()
 var _light := OmniLight3D.new()
-var _trail := Shapes.trail([Color("ffce62"), Color("f5822a"), Color("b8331a", 0.0)], 0.12, 0.42)
+var _trail := Shapes.trail([Color("ffe08a"), Color("ffb03a"), Color("f0661e"), Color("a8301a")], 0.1, 0.28)
 var _speed := Vector3.UP * 3.4
 var _time := 0.0
 var _still := 0.0

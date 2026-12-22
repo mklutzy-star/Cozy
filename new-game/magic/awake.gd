@@ -103,8 +103,7 @@ func _ready() -> void:
 	_stick_sheet()
 	thing.skin.set_shader_parameter("awake", 1.0)
 	if thing.id == "thread":
-		_line = Shapes.trail([Color("c8323a"), Color("c8323a"), Color("a02730")], 0.022, LINE_STAYS)
-		_line.width_curve = null
+		_line = Shapes.line([Color("c8323a"), Color("c8323a"), Color("a02730")], 0.022, LINE_STAYS)
 		_line.position = _from + Vector3.UP * 0.02
 		_line.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		get_parent().add_child(_line)
@@ -626,8 +625,7 @@ func _write(delta: float) -> void:
 			_from = start
 			_along = 0.0
 			var ink: Color = SpellBook.SPELLS[thing.get_meta("mark")].color
-			_trail = Shapes.trail([Color("ffffff"), ink, ink, ink], 0.045, 6.0)
-			_trail.width_curve = null
+			_trail = Shapes.line([Color("ffffff"), ink, ink, ink], 0.045, 6.0)
 			_trail.min_section_length = 0.012
 			_trail.position = start
 			_trail.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF

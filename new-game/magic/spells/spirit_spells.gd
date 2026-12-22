@@ -180,6 +180,7 @@ static func _footprints(moment: int, steps: PastSteps) -> MultiMeshInstance3D:
 ## A thing's pale copy goes back to where it was last picked up, and returns.
 static func _remember(thing: Thing, caster: SpellCaster, sheet: Thing) -> void:
 	var skin := _new_skin()
+	skin.set_shader_parameter("alpha", 0.0)
 	var ghost := MeshInstance3D.new()
 	ghost.mesh = thing.mesh.mesh
 	ghost.material_override = skin
@@ -192,7 +193,7 @@ static func _remember(thing: Thing, caster: SpellCaster, sheet: Thing) -> void:
 		then.origin = thing.came_from
 	ghost.transform = then
 	caster.add_child(ghost)
-	ghost.add_child(Shapes.trail([Color("ffffff"), Color("a9c6f5"), Color(Color("7fa3e0"), 0.0)], 0.12, 0.7))
+	ghost.add_child(Shapes.trail([Color("ffffff"), Color("d5e4ff"), Color("a9c6f5"), Color("7fa3e0")], 0.13, 0.7))
 	var motes := _motes(then.origin, 0.1)
 	motes.emission_sphere_radius = 0.25
 	caster.add_child(motes)

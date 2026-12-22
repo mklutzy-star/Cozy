@@ -167,6 +167,7 @@ func _ready() -> void:
 	Matter.current.doused.connect(_on_doused)
 	Matter.current.blown.connect(_on_blown)
 	spell.ended.connect(_sink)
+	_show_growth()
 
 
 func _exit_tree() -> void:
@@ -222,6 +223,10 @@ func _physics_process(delta: float) -> void:
 		if litres > 0.05:
 			drink(litres)
 	_burn_on(delta)
+	_show_growth()
+
+
+func _show_growth() -> void:
 	for skin in _skins:
 		skin.set_shader_parameter("up", up)
 		skin.set_shader_parameter("full", full)

@@ -1,6 +1,6 @@
 # New Game (placeholder name)
 
-An open-world detective game for Android tablets, made in Godot 4.8. So far there is one island, a walled harbour town made mostly of plain blocks, a finished church and its houses, the capital's castle, the detective's own house, a detective to explore them with, and seven spells to draw.
+An open-world detective game for Android tablets, made in Godot 4.8. So far there is one island, a walled harbour town made mostly of plain blocks, a finished church and its houses, the capital's castle, the detective's own house, a detective to explore them with, and two spells to draw for each of seven elements.
 
 To play, import `project.godot` from this folder in the Godot 4.8 Android editor, then press Play.
 
@@ -11,9 +11,10 @@ To play, import `project.godot` from this folder in the Godot 4.8 Android editor
 | Zoom | Pinch on the right side | Mouse wheel |
 | Hold an item | Tap its slot at the bottom | Click |
 | Pick up, draw, pour, put down | Round buttons on the right | Click |
+| Climb a beanstalk | Walk into it. Let go and Down are round buttons | W, then the buttons |
 | Put any item down | Drag it out of its slot | Drag |
 
-To cast a spell, take the quill, ink and paper from the market table, hold the quill, and press Draw. Draw a mark in the middle of the paper, then a ring around it. Before the ring you can add signs between the mark and the ring to change the spell. Tap a sign card to see where it goes. The drawn spell goes on your hotbar. Hold it, point the crosshair, press and hold Cast to aim, and let go to cast. Slide to Cancel to keep it.
+To cast a spell, take the quill, ink and paper from the market table, hold the quill, and press Draw. Tap an element to see its spells, and tap a spell to see its drawing on the paper. Draw the mark in the middle, then the small sign if it has one, then the ring around them. The drawn spell goes on your hotbar. Hold it, point the crosshair, press and hold Cast to aim, and let go to cast. Slide to Cancel to keep it.
 
 To open or close a door or window, stand close, point the crosshair at it and tap Open or Close.
 

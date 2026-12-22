@@ -56,6 +56,7 @@ func gather(from: Vector3, seconds: float) -> void:
 func pour_into(thing: Thing, seconds: float) -> void:
 	var before := thing.litres
 	var all := litres
+	_reach_between(global_position, global_position, 0.03)
 	_stream.visible = true
 	var run := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	run.tween_method(func(t: float) -> void:
@@ -99,7 +100,7 @@ func _climb(from: Vector3, start: float, color: Color, seconds: float, after: fl
 	drop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	drop.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	get_parent().add_child(drop)
-	drop.add_child(Shapes.trail([color, color, Color(color, 0.0)], 0.09, 0.3))
+	drop.add_child(Shapes.trail([Color("f4fcff"), color, Color("6cbfe4"), Color("3f7fc0")], 0.09, 0.3))
 	var goal := global_position
 	var rise := drop.create_tween()
 	rise.tween_interval(after + 0.01)
