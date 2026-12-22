@@ -100,6 +100,16 @@ func _draw(thing: Thing, delta: float) -> void:
 	var here := ball.global_position
 	var off := here - thing.global_position
 	thing.sleeping = false
+	if ball.ball.can("door"):
+		# In at the first one, and out of the next without coming back.
+		var door := SpellDoor.made_by(ball)
+		if door and door.to and door.number == 0:
+			var into := here - thing.middle()
+			var flies := thing.mass <= LIFTS
+			if not flies:
+				into.y = 0.0
+			thing.apply_central_force(((into.normalized() * 4.0 - thing.linear_velocity).limit_length(4.0) * 5.0 + Vector3.UP * (PageCast.WEIGHT if flies else 0.0)) * thing.mass)
+		return
 	if thing.mass > LIFTS:
 		off.y = 0.0
 		if off.length() > ball.radius + thing.half_size() + 0.15 and thing.linear_velocity.dot(off.normalized()) < 1.6:

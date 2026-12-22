@@ -40,6 +40,8 @@ var casting := false
 var bubble: Bubble
 ## Set at each moment by whatever is carrying them: its speed over the ground.
 var carried := Vector3.INF
+## True while they are on their way through a door in space.
+var passing := false
 ## The beanstalk they are climbing, if they are.
 var stalk: Beanstalk
 ## Where they sit, lie or kneel, from Furnishings.spot, or empty.
@@ -230,6 +232,18 @@ func swim() -> void:
 	_swims = true
 
 
+## Puts them down somewhere else, turned by this much. The camera turns with them. It
+## begins close behind them, so that it isn't on the wrong side of a wall.
+func arrive(at: Vector3, turn: float) -> void:
+	global_position = at
+	velocity = Vector3(velocity.x, 0, velocity.z).rotated(Vector3.UP, turn)
+	model.rotation.y += turn
+	_yaw.rotation.y += turn
+	_yaw_before += turn
+	_arm.start_close()
+	reset_physics_interpolation()
+
+
 ## Which way the detective faces, on the level.
 func facing() -> Vector3:
 	return -model.global_basis.z.normalized()
@@ -292,7 +306,7 @@ func _mind_deep_water() -> void:
 	if is_on_floor() and global_position.y > maxf(Matter.current.water_top(global_position), 0.0) - ANKLE_DEEP and not Ice.holds(global_position):
 		if global_position.distance_to(_last_dry_spot) > 0.3 and _stands_for_good():
 			_last_dry_spot = global_position
-	elif global_position.y < _deepest(global_position) - 0.4 and not _sinking:
+	elif global_position.y < deepest(global_position) - 0.4 and not _sinking:
 		_sinking = true
 		busy = true
 		sank.emit()
@@ -326,7 +340,7 @@ func _keep_out_of_the_sea(move: Vector3) -> Vector3:
 
 
 ## The lowest they can stand at a spot, in the sea or in the tarn.
-func _deepest(spot: Vector3) -> float:
+func deepest(spot: Vector3) -> float:
 	if bubble or SpellField.has_air(spot + Vector3.UP):
 		return Bubble.DEEPEST
 	return maxf(Matter.current.water_top(spot), 0.0) - WADING_DEPTH
@@ -334,7 +348,7 @@ func _deepest(spot: Vector3) -> float:
 
 func _has_footing(spot: Vector3) -> bool:
 	var from := spot + Vector3.UP * 1.2
-	var to := Vector3(spot.x, _deepest(spot), spot.z)
+	var to := Vector3(spot.x, deepest(spot), spot.z)
 	if global_position.y < to.y + 0.1:
 		to.y = global_position.y # already deep: only shallower steps are safe
 	var ray := PhysicsRayQueryParameters3D.create(from, to, 1, [get_rid()])

@@ -300,6 +300,13 @@ func _move_drops(delta: float) -> void:
 			continue
 		_drop_speed[n] += Vector3.DOWN * GRAVITY * delta
 		var to := from + _drop_speed[n] * delta
+		var door := SpellDoor.on_the_way(from, to)
+		if door:
+			var out := door.through(from, _drop_speed[n])
+			_drop_at[n] = out.at
+			_drop_speed[n] = out.going
+			n += 1
+			continue
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Matter.GROUND | Matter.SMALL | Matter.BIG | Matter.BARRIER | Matter.SHELL))
 		if hit.is_empty() and to.y > -1.0:
 			_drop_at[n] = to

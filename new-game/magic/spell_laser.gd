@@ -19,6 +19,17 @@ const MIXES := 0.7
 const SWINGS := 1.6
 const LOOKS_AT := 6
 const STOPS := Matter.GROUND | Matter.SMALL | Matter.BIG | Matter.BARRIER | Matter.SHELL
+## It can go through this many doors in space.
+const DOORS := 4
+
+
+## One straight piece of it. Each door that it goes through starts another.
+class Leg:
+	var from: Vector3
+	var way: Vector3
+	var far: float
+	var look: SpellBeam
+
 
 var ball: SpellBall
 ## What it ends on: {position, normal, collider}, or empty in the air.
@@ -26,7 +37,7 @@ var hit := {}
 var length := 0.0
 
 var _which := 0
-var _look: SpellBeam
+var _legs: Array[Leg] = []
 var _is_bar := false
 var _wide := 0.0
 var _body: AnimatableBody3D
@@ -71,8 +82,7 @@ func _ready() -> void:
 		add_child(_body)
 	else:
 		_wide = minf(ball.radius * 1.3 * sqrt(many), 3.0)
-	_look = SpellLook.beam(ball.ball, _wide)
-	add_child(_look)
+	_add_leg()
 	_reach_out(0.0)
 	reset_physics_interpolation()
 
@@ -93,6 +103,16 @@ func _physics_process(delta: float) -> void:
 ## Which way it points now.
 func way() -> Vector3:
 	return _swung if _swung else _rests()
+
+
+func _add_leg() -> Leg:
+	var leg := Leg.new()
+	leg.look = SpellLook.beam(ball.ball, _wide)
+	leg.look.top_level = true
+	leg.look.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(leg.look)
+	_legs.append(leg)
+	return leg
 
 
 ## Homing swings it to the nearest thing that its elements want and that it can reach.
@@ -138,17 +158,52 @@ func _reach_out(delta: float) -> void:
 	if _is_bar and ball.group.how == "stand":
 		# Level with the ground, so that it can be walked onto.
 		from.y += STEP + (ball.radius * 0.75 if not ball.group.rises else -ball.group.cell.y * 0.5)
-	var upright := Vector3.UP if absf(ahead.y) < 0.98 else Vector3.RIGHT
-	global_transform = Transform3D(Basis.looking_at(ahead, upright), from)
-	_far = _free(from, ahead)
+	global_transform = _along(from, ahead)
+	_far = _find_way(from, ahead)
 	length = minf(length + (GROWS if _is_bar else RUNS) * delta, _far)
-	_look.length = length
+	var left := length
+	for leg in _legs:
+		leg.look.visible = left > 0.0
+		leg.look.global_transform = _along(leg.from, leg.way)
+		leg.look.length = minf(left, leg.far)
+		left -= leg.far
 	if _is_bar and length > 0.05:
 		_box.size = Vector3(_wide, THICK, length)
 		_part.position = Vector3(0, -THICK / 2.0, -length / 2.0)
 
 
-## How far it gets. Each further Laser the same way takes it through one more thing.
+static func _along(from: Vector3, ahead: Vector3) -> Transform3D:
+	return Transform3D(Basis.looking_at(ahead, Vector3.UP if absf(ahead.y) < 0.98 else Vector3.RIGHT), from)
+
+
+## How far it gets in all, also through doors in space. A bar grows as far as the first one.
+func _find_way(from: Vector3, ahead: Vector3) -> float:
+	var sum := 0.0
+	var n := 0
+	while true:
+		var leg := _legs[n] if n < _legs.size() else _add_leg()
+		n += 1
+		leg.from = from
+		leg.way = ahead
+		leg.far = minf(_free(from, ahead), LONG - sum)
+		var door := SpellDoor.on_the_way(from, from + ahead * leg.far)
+		if door:
+			leg.far = maxf((door.global_position - from).dot(ahead), 0.05)
+			hit = {}
+		sum += leg.far
+		if door == null or _is_bar or n > DOORS or sum > LONG - 0.1:
+			break
+		var out := door.through(from + ahead * leg.far, ahead)
+		# It starts in the middle of the other one, where nobody sees it begin.
+		from = door.to.global_position
+		ahead = out.going
+	for spare: Leg in _legs.slice(n):
+		spare.look.queue_free()
+	_legs.resize(n)
+	return sum
+
+
+## How far it gets in one go. Each further Laser the same way takes it through one more thing.
 func _free(from: Vector3, ahead: Vector3) -> float:
 	var past: Array[RID] = []
 	if is_instance_valid(ball.wall):
@@ -183,7 +238,7 @@ func _touch(since: float) -> void:
 		return
 	_into = null
 	touch.gentle = true
-	touch.way = way() * PageCast.THROWN
+	touch.way = _legs[-1].way * PageCast.THROWN
 	touch.radius = _wide * 0.5
 	touch.first = ball.cast.is_new_here(hit.position, 0.5)
 	# All that is in the ball comes out every two seconds.
@@ -201,20 +256,26 @@ func _go_into(other: SpellBall, since: float) -> void:
 
 
 func _blow(delta: float) -> void:
-	var from := ball.global_position
-	var to := from + way() * length
 	var speed := ball.ball.strength("blow", ball.size, ball.power) * 1.3
-	Matter.current.blow_along(from, to, 0.35 + _wide * 0.5, speed)
 	_since_blown += delta
-	if _since_blown > 0.7:
+	var again := _since_blown > 0.7
+	if again:
 		_since_blown = 0.0
-		Matter.current.blown.emit(to, 0.8, way() * speed)
+	var left := length
+	for leg in _legs:
+		var from := leg.from
+		var to := from + leg.way * clampf(left, 0.0, leg.far)
+		left -= leg.far
+		Matter.current.blow_along(from, to, 0.35 + _wide * 0.5, speed)
+		if not again:
+			continue
+		Matter.current.blown.emit(to, 0.8, leg.way * speed)
 		for blaze: Blaze in Matter.current.blazes.duplicate():
 			if blaze.is_burning() and Geometry3D.get_closest_point_to_segment(blaze.global_position, from, to).distance_to(blaze.global_position) < 0.8:
 				if speed < Gust.HARD:
 					blaze.fan()
 				else:
-					blaze.gust(Vector3(way().x, 0, way().z).normalized())
+					blaze.gust(Vector3(leg.way.x, 0, leg.way.z).normalized())
 
 
 func leave() -> void:
@@ -224,5 +285,6 @@ func leave() -> void:
 	reparent(ball.cast.world)
 	if _body:
 		_body.queue_free()
-	_look.leave(0.35)
+	for leg in _legs:
+		leg.look.leave(0.35)
 	get_tree().create_timer(0.6).timeout.connect(queue_free)

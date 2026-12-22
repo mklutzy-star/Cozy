@@ -342,6 +342,7 @@ func strength(id: String, size := 0, power := 1.0) -> float:
 ## Two balls that touch become one.
 func join(other: Ball) -> Ball:
 	var both := Ball.new()
+	both.apart = apart
 	both.parts = parts.duplicate()
 	for element in other.parts:
 		both.parts[element] = both.parts.get(element, 0) + other.parts[element]

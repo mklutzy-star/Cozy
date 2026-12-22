@@ -27,6 +27,9 @@ const WEIGHT := 9.8
 const FLOATS := 0.12
 ## What it circles is this far below the circle.
 const WAIST := 1.0
+## A door that meets nothing opens this many metres past where it was sent, so that it gets
+## through a keyhole and into the room.
+const PAST := 3.0
 ## Seconds before what is outside the ring happens to something that never lands.
 const MOMENT := 1.0
 const SOLID := Matter.GROUND | Matter.BIG
@@ -40,6 +43,8 @@ var market: Market
 var clock: LastingSpell
 ## The words on the screen.
 var hud: Hud
+## With space in it and several ways to go: the holes that lead to each other.
+var doors: Array[SpellDoor] = []
 ## What stands or floats.
 var _kept: Array[SpellBall] = []
 ## Runs while something lies where it was, such as frost.
@@ -65,6 +70,8 @@ class Group:
 	var cell := Vector3.ZERO
 	## It stands on something, and not in the air.
 	var on_ground := false
+	## Out of what it stands on or against, or zero.
+	var normal := Vector3.ZERO
 	## It comes up out of the ground.
 	var rises := false
 	## Where it is sent, and where it goes from there after a zap.
@@ -92,6 +99,10 @@ class Group:
 	var scent: Scent
 	## True for what happens outside the ring of the page, once the first ones have landed.
 	var landed := false
+	## Which of the ways round the page this one goes, and which of the balls that all do the
+	## same it comes from.
+	var number := 0
+	var lane := 0
 	var balls: Array[SpellBall] = []
 
 	## The bodies of the fields that its balls have.
@@ -172,8 +183,9 @@ func look(aim: Aim) -> Dictionary:
 		found.groups.append(group)
 		found.at = group.middle()
 		found.label = "Let it look for %s" % plan.sought() if orders.homing else "Drop it here" if group.how == "drop" else "Float on it" if group.how == "stand" else "Put it round you" if group.how == "round" else "Let it float here"
-	for group: Group in found.groups:
-		_point_beams(group, hand, found.at if orders.goes() else aim.point)
+	for n: int in found.groups.size():
+		found.groups[n].number = n
+		_point_beams(found.groups[n], hand, found.at if orders.goes() else aim.point)
 	return found
 
 
@@ -230,8 +242,11 @@ func _sent(orders: PagePlan.Orders, size: int, from: Vector3, turn: Basis, goal:
 			group.speed = (ARROW if group.is_arrow else THROWN) + HARDER * (orders.pushes.get(shot.x, 0) - (0 if group.is_arrow else 1))
 			group.after = shot.y * APART
 			group.beyond = there if shot.x == way else from + turn * Basis(Vector3.UP, -PagePlan.angle(shot.x)) * Vector3.FORWARD * REACH
+			var far := group.middle().distance_to(group.beyond)
 			if orders.stays and (group.is_arrow or plan.ball.falls() < FLOATS):
-				group.stops_at = maxf(group.middle().distance_to(group.beyond), 1.0)
+				group.stops_at = maxf(far, 1.0)
+			elif plan.ball.can("door") and (group.is_arrow or plan.ball.falls() < FLOATS):
+				group.stops_at = far + PAST
 		all.append(group)
 	return all
 
@@ -354,11 +369,18 @@ func _stood(orders: PagePlan.Orders, set_out: Dictionary, at: Vector3, normal: V
 		at.y = maxf(at.y, Matter.current.water_top(at))
 		normal = Vector3.UP
 	group.on_ground = normal.y >= 0.5
+	group.normal = normal
 	group.rises = group.on_ground and plan.ball.is_rock()
 	if group.on_ground and not under and not plan.ball.can("field"):
 		at = _off_the_feet(at, player.global_position, group.radius)
 	elif not group.on_ground:
 		at += normal * group.radius * 0.9
+		if plan.ball.can("door") and group.radius >= SpellDoor.ROOM:
+			# It comes down to where somebody can walk into it.
+			var ground := Matter.current.ray(at, at + Vector3.DOWN * (SpellDoor.DROP + group.radius), SOLID)
+			if ground:
+				at.y = ground.position.y
+				group.on_ground = true
 	_fill(group, set_out.fit, at, 1.8 if under else 0.0)
 	return group
 
@@ -394,7 +416,7 @@ func _fill(group: Group, fit: Vector3i, at: Vector3, headroom: float) -> void:
 			var foot := at + group.turn * Vector3((x - (many.x - 1) / 2.0) * cell.x, 0, -z * apart)
 			if group.on_ground:
 				foot.y = _ground(foot, at.y)
-			var low := SpellField.middle_above(group.radius) if plan.ball.can("field") else cell.y * 0.5
+			var low := SpellField.middle_above(group.radius) if plan.ball.has("space") and many.y == 1 else cell.y * 0.5
 			for y in many.y:
 				group.spots.append(foot + Vector3.UP * (low + cell.y * y if group.on_ground else apart * y))
 				group.rows.append(y)
@@ -532,8 +554,18 @@ func keep(ball: SpellBall) -> void:
 		clock.lasts = plan.ball.lives(orders.stays, orders.linger)
 		clock.ended.connect(_over)
 		world.add_child(clock)
+	elif plan.ball.can("door"):
+		# Its time starts again once there is somewhere to go.
+		clock.at_least(plan.ball.lives(ball.group.orders.stays, ball.group.orders.linger))
 	clock.join(ball)
 	_kept.append(ball)
+	if ball.ball.can("door"):
+		var those: Array[SpellBall] = [ball]
+		if ball.group.how == "stand":
+			# Those of a wall make one hole together.
+			those = ball.group.balls.duplicate()
+		if ball == those[0]:
+			world.add_child(SpellDoor.new(those))
 
 
 ## The clock of what it leaves lying about. It runs for at least this long.
@@ -588,7 +620,8 @@ func land(ball: SpellBall, hit: Dictionary) -> void:
 		if ball.group.is_arrow:
 			_let_go_inside(ball, hit)
 			ball.stay(hit)
-		elif ball.group.orders.stays:
+		elif ball.group.orders.stays or ball.ball.can("door"):
+			# A door opens where it lands.
 			ball.stay(hit)
 		else:
 			burst(ball, hit)
@@ -668,12 +701,15 @@ func _go_on(ball: SpellBall, hit: Dictionary) -> void:
 	else:
 		made.append(_stood(orders, plan.places(orders, size), hit.position, hit.normal, turn))
 	var most := maxi(floori(float(PagePlan.MOST_BALLS) / maxi(ball.group.balls.size() * PagePlan.groups(plan.first) * made.size(), 1)), 1)
-	for group in made:
+	for k in made.size():
+		var group := made[k]
 		group.landed = true
+		group.number = ball.group.number * made.size() + k
+		group.lane = ball.lane()
 		group.rises = group.rises and orders.up > 1
 		_thin_out(group, most)
 		_point_beams(group, here, here)
-		if group.how == "stand" and _breaks(orders):
+		if group.how == "stand" and _breaks(orders) and not plan.ball.can("door"):
 			for n in group.spots.size():
 				var spot := group.spots[n]
 				world.add_child(SpellLook.burst(ball.ball, group.radius, spot, hit.normal))
@@ -695,7 +731,8 @@ func _go_on(ball: SpellBall, hit: Dictionary) -> void:
 ## The ring of Area, from the ground under a ball, or under the middle of its circle.
 func ring(ball: SpellBall) -> void:
 	var ground := _under(ball.centre() if ball.group.how == "circle" and not ball.is_moving() else ball.global_position)
-	if ground.is_empty():
+	if ground.is_empty() or ball.ball.can("door") and ball.group.number > 0:
+		# Only the first door calls things in. They stay where the others let them out.
 		return
 	var touch := Touch.of(ball, ground)
 	var reach := _edge(ball.group) + PagePlan.reach(ball.group.orders)

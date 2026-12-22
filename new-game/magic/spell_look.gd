@@ -335,6 +335,14 @@ func _winds() -> void:
 		_show_many(_crowd("clouds", _cloud_places), _skin("cloud", func() -> Dictionary: return {"rain": 1.0, "top": Vector3(0.80, 0.85, 0.92), "middle": Vector3(0.64, 0.70, 0.80), "low": Vector3(0.50, 0.56, 0.67)} if ball.has("fire") else {"snow": 1.0}), _turning)
 
 
+## It is somewhere else all at once, so its tail doesn't reach from there to here.
+func cut_tail() -> void:
+	if _tail:
+		_tail.queue_free()
+		_tail = null
+	_set_tail()
+
+
 ## The line it leaves in the air. When it stops, what is behind it wears away by itself.
 func _set_tail() -> void:
 	var moves := going.length() > 0.5

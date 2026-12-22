@@ -1,28 +1,11 @@
 // Shared by the spell effects. They are drawn in chunky pixels and a few flat
 // colours, moving in small steps, to sit beside small unsmoothed textures.
 
-float hash(vec2 at) {
-	return fract(sin(dot(at, vec2(12.9898, 78.233))) * 43758.5453);
-}
-
-// Smooth noise from 0 to 1.
-float noise(vec2 at) {
-	vec2 cell = floor(at);
-	vec2 in_cell = fract(at);
-	in_cell = in_cell * in_cell * (3.0 - 2.0 * in_cell);
-	float low = mix(hash(cell), hash(cell + vec2(1.0, 0.0)), in_cell.x);
-	float high = mix(hash(cell + vec2(0.0, 1.0)), hash(cell + vec2(1.0, 1.0)), in_cell.x);
-	return mix(low, high, in_cell.y);
-}
+#include "res://magic/noise.gdshaderinc"
 
 // The middle of the big pixel this point is in.
 vec2 chunky(vec2 at, vec2 across) {
 	return (floor(at * across) + 0.5) / across;
-}
-
-// Time in steps, like an old game's animation.
-float stepped(float seconds, float a_second) {
-	return floor(seconds * a_second) / a_second;
 }
 
 // See-through by leaving pixels out in a pattern, as old consoles did. It needs

@@ -157,6 +157,10 @@ func _reach_for(thing: Thing) -> void:
 	var one := touch.at_thing(thing, out * SPEED)
 	one.share = FILL if thing.facts.has("litres") else SPLASH
 	one.go()
+	if touch.ball.can("door"):
+		var door := SpellDoor.nearest(touch.cast, middle)
+		if door:
+			door.call_in(thing)
 	if touch.ball.can("grow") and thing.facts.has("soil") and not thing.bloomed:
 		one.wake(thing)
 	if _shakes() and not thing.freeze:

@@ -4,7 +4,7 @@ extends Node3D
 ## another. It feels its way ahead with a ball a little smaller than itself, so that it
 ## can't go through anything.
 
-enum Does {FORM, CIRCLE, ZAP, FLY, SEEK, GUARD, FLOAT, STAND, FOLLOW}
+enum Does {FORM, CIRCLE, ZAP, FLY, SEEK, GUARD, FLOAT, STAND, FOLLOW, SINK}
 
 const STOPS := Matter.GROUND | Matter.SMALL | Matter.BIG | Matter.BARRIER | Matter.SHELL
 const FEELS := 0.8
@@ -50,6 +50,8 @@ const TRAILS := 6
 const TRAIL := 0.12
 ## How much of its speed is left to stone that falls into the sea.
 const SINKS := 0.35
+## Metres a second that a door of earth goes through a wall.
+const BORES := 5.0
 ## Side by side they look this much bigger, so that a wall of them has no gaps.
 const FILLS := 1.18
 
@@ -106,6 +108,12 @@ var _touches := 0
 var _since_blown := 1.0
 var _pierced := 0
 var _is_under := false
+## A zap that goes into a door: which one, how much further it can go, and where to.
+var _into: SpellDoor
+var _left := 0.0
+var _on_from := Vector3.ZERO
+## Where a door of earth comes out of a wall: {position, normal, collider}.
+var _far_side := {}
 ## Seconds since its last ring of Area, and where that left something on the ground.
 var _since_ring := INF
 var rang_at := Vector3.INF
@@ -191,6 +199,8 @@ func _physics_process(delta: float) -> void:
 			_guard(delta)
 		Does.FLOAT:
 			_float(delta)
+		Does.SINK:
+			_sink()
 		Does.FOLLOW:
 			if group.how == "round":
 				global_position = cast.player.global_position + Vector3.UP * Bubble.MIDDLE
@@ -215,6 +225,20 @@ func _physics_process(delta: float) -> void:
 
 func is_there() -> bool:
 	return (_does in [Does.CIRCLE, Does.GUARD, Does.FLOAT, Does.STAND, Does.FOLLOW] or _does == Does.SEEK and group.speed <= 0.0) and not _is_gone
+
+
+## Which one of its group it is, and which of all the balls that go the same way.
+func nth() -> int:
+	return _which
+
+
+func lane() -> int:
+	return group.lane * group.spots.size() + _which
+
+
+## Out of what it lies on or sticks to, or zero in the air.
+func sits_on() -> Vector3:
+	return _on.normal if _on else group.normal
 
 
 ## How many times it has gone round so far.
@@ -388,6 +412,9 @@ func _go() -> void:
 		if group.speed <= 0.0:
 			cast.keep(self)
 		_do(Does.SEEK)
+	elif group.speed > 0.0 and _on_from:
+		velocity = _on_from * group.speed
+		_do(Does.FLY)
 	elif group.speed > 0.0:
 		var goal := (group.beyond if _jags else group.goal) + (Vector3.ZERO if group.circles or group.turns else _off)
 		velocity = PageCast.aimed(global_position, goal, group.speed, 0.0 if group.is_arrow else ball.falls())
@@ -419,7 +446,7 @@ func centre() -> Vector3:
 func _circle(delta: float) -> void:
 	var goes_off := group.zaps > 0.0 or group.speed > 0.0
 	_round += delta / (group.turns[_which] * (0.5 if goes_off else 1.0))
-	if _which == 0 and ball.can("field") and group.circles == cast.player:
+	if _which == 0 and (ball.can("field") or ball.can("door")) and group.circles == cast.player:
 		_face_the_blow(delta)
 	var middle := centre()
 	var out := group.turn * Vector3(_off.x, 0, _off.z).normalized().rotated(Vector3.UP, -TAU * _round - group.swung)
@@ -436,7 +463,8 @@ func _circle(delta: float) -> void:
 		_go()
 
 
-## Shields whirl round to where something that is flung at the detective will come past.
+## Shields and doors whirl round to where something that is flung at the detective will come
+## past.
 func _face_the_blow(delta: float) -> void:
 	var blow := Scent.first_blow(cast.player, _out)
 	if blow == Vector3.INF:
@@ -462,11 +490,18 @@ func _face_the_blow(delta: float) -> void:
 
 # --- There in a flash -----------------------------------------------------------------------
 
-## A jagged way there, to the first thing that stops it. With Homing it goes round corners.
+## A jagged way there, to the first thing that stops it. With Homing it goes round corners,
+## and out of a door it goes straight on.
 func _plan_zap() -> void:
 	var points: Array[Vector3] = [global_position]
-	var left := group.zaps
-	for to: Vector3 in nose.path().slice(1) if nose and nose.wants else [group.goal + (Vector3.ZERO if group.turns else _off)]:
+	var left := _left if _on_from else group.zaps
+	var all_the_way := left
+	var goals: Array = [group.goal + (Vector3.ZERO if group.turns else _off)]
+	if _on_from:
+		goals = [global_position + _on_from * left]
+	elif nose and nose.wants:
+		goals = nose.path().slice(1)
+	for to: Vector3 in goals:
 		var step := (to - points[-1]).limit_length(left)
 		left -= step.length()
 		points.append(points[-1] + step)
@@ -476,7 +511,13 @@ func _plan_zap() -> void:
 		var hit := in_the_way(points[1] - points[0])
 		if hit:
 			points[1] = points[0] + (points[1] - points[0]) * hit.free
-	var far := group.zaps - left if points.size() > 2 else points[0].distance_to(points[1])
+		_into = SpellDoor.on_the_way(points[0], points[1], radius)
+		if _into and _into.cast == cast:
+			_into = null
+		if _into:
+			points[1] = Geometry3D.get_closest_point_to_segment(_into.global_position, points[0], points[1])
+			_left = all_the_way - points[0].distance_to(points[1])
+	var far := all_the_way - left if points.size() > 2 else points[0].distance_to(points[1])
 	var swing := JAG * clampf(far / 6.0, 0.25, 1.0) * (1.0 if points.size() == 2 else 0.5)
 	var many := maxi(JAGS, ceili(far / 1.2))
 	var past := 0.0
@@ -519,6 +560,19 @@ func _zap() -> void:
 		return
 	reset_physics_interpolation()
 	velocity = _jags[0 if nose == null else many - 1].direction_to(_jags[many]) * PageCast.THROWN
+	if is_instance_valid(_into) and _into.to:
+		var out := _into.to.make_room(_into.through(global_position, velocity, radius), radius, passes())
+		if out:
+			_into.skin.ring(global_position)
+			_into.to.passed(out.at)
+			global_position = out.at
+			velocity = out.going
+			_on_from = velocity.normalized()
+			_into = null
+			_jags.clear()
+			_plan_zap()
+			_since = 0.0
+			return
 	var hit := in_the_way(velocity.normalized() * (radius + 0.15))
 	if hit:
 		_meet(hit)
@@ -546,6 +600,8 @@ func _fly(delta: float) -> void:
 		velocity.y -= PageCast.WEIGHT * ball.falls() * delta
 	look.going = velocity
 	var step := velocity * delta
+	if _goes_through(step):
+		return
 	var hit := in_the_way(step)
 	if hit:
 		global_position += step * (hit.free as float)
@@ -560,9 +616,29 @@ func _fly(delta: float) -> void:
 	_tire()
 
 
+## Into the door of another spell, and on from the other end.
+func _goes_through(step: Vector3) -> bool:
+	var door := SpellDoor.on_the_way(global_position, global_position + step, radius)
+	if door == null or door.cast == cast:
+		return false
+	var out := door.to.make_room(door.through(global_position, velocity, radius), radius, passes())
+	if out.is_empty():
+		return false
+	door.skin.ring(global_position)
+	door.to.passed(out.at)
+	global_position = out.at
+	velocity = out.going
+	reset_physics_interpolation()
+	look.cut_tail()
+	return true
+
+
 ## It stops where it should, and doesn't fly for ever.
 func _tire() -> void:
-	if _flown >= group.stops_at:
+	if _flown >= group.stops_at and ball.can("door") and not group.landed and not cast.plan.later.is_empty():
+		# It opens here, in the air.
+		cast.land(self, {position = global_position, normal = Vector3.ZERO, collider = null})
+	elif _flown >= group.stops_at:
 		stay()
 	elif _flown > RANGE or global_position.y < -12.0:
 		end(0.3)
@@ -760,7 +836,31 @@ func in_the_way(step: Vector3) -> Dictionary:
 	return {position = touch.point, normal = touch.normal, collider = instance_from_id(touch.collider_id), free = free[0]}
 
 
+## With earth in it, a door goes through a wall and opens on the other side of it.
+func _sink() -> void:
+	var t := minf(_since * BORES / maxf(start.distance_to(_far_side.position), 0.01), 1.0)
+	global_position = start.lerp(_far_side.position, t)
+	if t >= 1.0:
+		velocity = _far_side.normal * 3.0
+		_shed_stone(_far_side)
+		cast.land(self, _far_side)
+
+
+func _shed_stone(from: Dictionary) -> void:
+	var tones: Array = SpellLook.TONES.earth
+	cast.world.add_child(Shapes.clods(from.position + from.normal * 0.1, tones[1], 12, 0.09, 2.4))
+	cast.world.add_child(Shapes.smoke(from.position + from.normal * 0.15, tones[0], 7, 0.35 + radius, 0.5, 0.9))
+
+
 func _meet(hit: Dictionary) -> void:
+	if ball.can("passage") and _far_side.is_empty():
+		_far_side = SpellDoor.far_side(hit)
+		if _far_side:
+			start = global_position
+			look.going = Vector3.ZERO
+			_shed_stone(hit)
+			_do(Does.SINK)
+			return
 	if hit.collider is Ward and _bounced < BOUNCES:
 		_bounced += 1
 		hit.collider.touched(hit.position, 1.0)
@@ -868,10 +968,13 @@ func _set_radius(value: float) -> void:
 # --- Two that meet ----------------------------------------------------------------------------
 
 ## Something thrown runs into another one that is only air, light or water. What is
-## solid has a body, and stops it like anything else.
+## solid has a body, and stops it like anything else, and an open door lets it through.
 func _meet_another() -> bool:
 	for other in all:
-		if other.cast != cast and not other._is_gone and other._does != Does.FORM and other.global_position.distance_to(global_position) < (radius + other.radius) * 0.85:
+		if other.cast == cast or other._is_gone or other._does == Does.FORM or other.global_position.distance_to(global_position) > (radius + other.radius) * 0.85:
+			continue
+		var door := SpellDoor.made_by(other)
+		if door == null or door.to == null or not door.fits(radius):
 			other.take_in(self)
 			return true
 	return false

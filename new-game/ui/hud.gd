@@ -38,6 +38,8 @@ var _fingers: Dictionary[int, TouchZone] = {}
 var _dials: Array[SpellDial] = []
 ## Covers the screen for a moment, under the words.
 var _cover := ColorRect.new()
+## The stars that they go through in a door in space.
+var _stars := ColorRect.new()
 
 
 static func font() -> Font:
@@ -60,6 +62,13 @@ func _ready() -> void:
 	_cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_cover.color = Color(SEA, 0.0)
 	_root.add_child(_cover)
+	_stars.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_stars.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stars.material = ShaderMaterial.new()
+	(_stars.material as ShaderMaterial).shader = load("res://ui/star_wipe.gdshader")
+	_root.add_child(_stars)
+	# Drawn once at the start, so that the first door doesn't stutter.
+	get_tree().create_timer(0.4).timeout.connect(_stars.hide)
 	_root.draw.connect(_draw_panel)
 	_bag_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bag_panel.visible = false
@@ -131,6 +140,22 @@ func _bring_ashore() -> void:
 		say("You climb out of the water"))
 	fade.tween_interval(0.25)
 	fade.tween_property(_cover, "color:a", 0.0, 0.7)
+
+
+## Stars fill the screen from here. Behind them `then` is done, and they clear again.
+func star_wipe(from: Vector2, then: Callable) -> void:
+	var skin: ShaderMaterial = _stars.material
+	skin.set_shader_parameter("size", _stars.size)
+	skin.set_shader_parameter("middle", from.clamp(Vector2.ZERO, _stars.size))
+	skin.set_shader_parameter("full", 0.0)
+	skin.set_shader_parameter("clear", 0.0)
+	_stars.show()
+	var wipe := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	wipe.tween_property(skin, "shader_parameter/full", 1.0, 0.2).from(0.0)
+	wipe.tween_callback(then)
+	wipe.tween_interval(0.06)
+	wipe.tween_property(skin, "shader_parameter/clear", 1.0, 0.36).from(0.0)
+	wipe.tween_callback(_stars.hide)
 
 
 ## Shows a line at the top for a few seconds, or writes it in the open book.

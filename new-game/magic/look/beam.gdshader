@@ -13,13 +13,19 @@ uniform float torn = 0.0;
 uniform float lines = 0.0;
 // How many streaks there are round it.
 uniform float round_it = 7.0;
+// 1 for one that is bent into a ring. That is one metre to UV.x.
+uniform float is_ring = 0.0;
 
 varying float along;
 
 void vertex() {
 	along = UV.x * length(MODEL_MATRIX[1].xyz);
 	float wave = sin(along * 5.0 - TIME * speed * 2.2) * 0.07 + sin(along * 2.3 - TIME * speed * 1.4) * 0.05;
-	VERTEX.xz *= 1.0 + wave * (1.0 - lines);
+	if (is_ring > 0.0) {
+		VERTEX += NORMAL * wave * 0.4;
+	} else {
+		VERTEX.xz *= 1.0 + wave * (1.0 - lines);
+	}
 }
 
 void fragment() {
