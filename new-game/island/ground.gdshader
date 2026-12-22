@@ -3,7 +3,10 @@ render_mode diffuse_lambert, specular_disabled;
 
 uniform sampler2D mask : filter_linear_mipmap, repeat_disable;
 uniform sampler2D detail : filter_linear_mipmap, repeat_enable;
-uniform float island_size = 512.0;
+uniform sampler2D paving : filter_linear_mipmap, repeat_disable;
+uniform vec2 land_origin = vec2(-256.0);
+uniform vec2 land_size = vec2(1024.0, 512.0);
+uniform vec3 cobble : source_color = vec3(0.50, 0.46, 0.39);
 
 uniform vec3 grass_low : source_color = vec3(0.23, 0.28, 0.16);
 uniform vec3 grass_dry : source_color = vec3(0.36, 0.35, 0.23);
@@ -22,7 +25,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 m = texture(mask, world.xz / island_size + 0.5);
+	vec4 m = texture(mask, (world.xz - land_origin) / land_size);
 	vec4 near = texture(detail, world.xz * 0.31);
 	vec4 far = texture(detail, world.xz * 0.021);
 
@@ -40,6 +43,10 @@ void fragment() {
 	float stone = mix(slabs, columns, smoothstep(0.35, 0.7, 1.0 - world_normal.y + 0.2));
 	vec3 rock = mix(rock_dark, rock_light, smoothstep(0.1, 0.75, stone * 0.75 + far.a * 0.35));
 	color = mix(color, rock, smoothstep(0.3, 0.7, m.g + near.a * 0.4 - 0.2));
+
+	float paved = texture(paving, (world.xz - land_origin) / land_size).r;
+	float stones = texture(detail, world.xz * 0.55).g;
+	color = mix(color, cobble * (0.72 + stones * 0.45), smoothstep(0.35, 0.65, paved));
 
 	// Wet, darker ground at the waterline.
 	color *= mix(0.62, 1.0, smoothstep(-0.1, 0.55, world.y));

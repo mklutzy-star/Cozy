@@ -3,7 +3,8 @@ render_mode cull_disabled, shadows_disabled;
 
 uniform sampler2D ground_height : filter_linear, repeat_disable;
 uniform sampler2D ripples : filter_linear_mipmap, repeat_enable;
-uniform float island_size = 512.0;
+uniform vec2 land_origin = vec2(-256.0);
+uniform vec2 land_size = vec2(1024.0, 512.0);
 uniform float still = 0.0;
 uniform vec3 shallow : source_color = vec3(0.27, 0.36, 0.34);
 uniform vec3 deep : source_color = vec3(0.08, 0.14, 0.17);
@@ -17,7 +18,7 @@ void vertex() {
 void fragment() {
 	// Water depth comes from the saved ground heights, which is much cheaper on a
 	// tablet than reading the screen's depth.
-	vec2 uv = world.xz / island_size + 0.5;
+	vec2 uv = (world.xz - land_origin) / land_size;
 	float ground = texture(ground_height, uv).r;
 	float outside = smoothstep(0.475, 0.498, max(abs(uv.x - 0.5), abs(uv.y - 0.5)));
 	float depth = mix(world.y - ground, 12.0, outside);

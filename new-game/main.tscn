@@ -3,6 +3,7 @@
 [ext_resource type="PackedScene" path="res://island/island.scn" id="1_island"]
 [ext_resource type="Shader" path="res://island/sky.gdshader" id="2_sky"]
 [ext_resource type="PackedScene" path="res://character/player.tscn" id="3_player"]
+[ext_resource type="PackedScene" path="res://town/town.scn" id="4_town"]
 
 [sub_resource type="FastNoiseLite" id="cloud_noise"]
 noise_type = 1
@@ -46,9 +47,10 @@ directional_shadow_max_distance = 70.0
 
 [node name="Island" parent="." instance=ExtResource("1_island")]
 
-[node name="Player" parent="." node_paths=PackedStringArray("island") instance=ExtResource("3_player")]
-position = Vector3(168, 3, 12)
-island = NodePath("../Island")
+[node name="Town" parent="." instance=ExtResource("4_town")]
+
+[node name="Player" parent="." instance=ExtResource("3_player")]
+position = Vector3(300, 2.6, 92)
 
 [node name="Controls" type="CanvasLayer" parent="."]
 

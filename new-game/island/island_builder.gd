@@ -9,11 +9,17 @@ const SEED := 1887
 const SIZE := 512.0
 const CELL := 2.0
 const VERTS := 257
+## The town's land adds a second square to the east.
+const FULL_COLUMNS := 513
+const FULL_SIZE := Vector2(1024, 512)
+## Ground from here eastwards comes from the town plan.
+const TOWN_EDGE := 88.0
 const CHUNK_CELLS := 32
-const MASK_SIZE := 1024
+const MASK_COLUMNS := 2048
+const MASK_ROWS := 1024
+const MASK_SCALE := 2.0
 const TARN_CENTRE := Vector2(5, 35)
 const TARN_LEVEL := 5.4
-const LANDING := Vector2(168, 12)
 
 ## Footpaths, as points on the map (x, z).
 const PATHS: Array = [
@@ -24,7 +30,11 @@ const PATHS: Array = [
 	[Vector2(-28, 4), Vector2(-66, 22), Vector2(-108, 28), Vector2(-138, 22)],
 ]
 
+const CAUSEWAY_PATH: Array = [Vector2(528, 16), Vector2(566, 19), Vector2(606, 25)]
+
 var heights := PackedFloat32Array()
+var columns := VERTS
+var town := TownPlan.new()
 var path_distance := PackedFloat32Array()
 var rng := RandomNumberGenerator.new()
 var warp := _noise(0.009, 3, 1)
@@ -44,6 +54,7 @@ func _build() -> Error:
 	_remove_spikes()
 	_place_features()
 	_trace_paths()
+	_join_town_land()
 
 	var root := Node3D.new()
 	root.name = "Island"
@@ -86,7 +97,8 @@ func _cliffness(p: Vector2) -> float:
 	var north_west := smoothstep(-0.1, 0.4, p.normalized().dot(Vector2(-0.5, -0.866)))
 	var headland := 1.0 - smoothstep(34.0, 62.0, p.distance_to(Vector2(136, 136)))
 	var cove := smoothstep(34.0, 64.0, p.distance_to(Vector2(-160, 24)))
-	return maxf(north_west * cove, headland)
+	var town_cliffs := smoothstep(150.0, 210.0, p.x) * (1.0 - smoothstep(-100.0, -60.0, p.y))
+	return maxf(maxf(north_west * cove, headland), town_cliffs)
 
 
 func _raw_height(x: float, z: float) -> float:
@@ -205,7 +217,7 @@ func _remove_spikes() -> void:
 ## Draws each footpath on the map and cuts it into the hillside, so that it
 ## climbs steadily enough to walk.
 func _trace_paths() -> void:
-	path_distance.resize(MASK_SIZE * MASK_SIZE)
+	path_distance.resize(MASK_COLUMNS * MASK_ROWS)
 	path_distance.fill(99.0)
 	for points: Array in PATHS:
 		var line := path_line(points)
@@ -242,13 +254,14 @@ func path_line(points: Array) -> PackedVector2Array:
 
 
 func _stamp_path(line: PackedVector2Array) -> void:
-	var scale := MASK_SIZE / SIZE
 	for point in line:
-		var centre := (point + Vector2.ONE * SIZE / 2.0) * scale
-		for y in range(maxi(int(centre.y) - 8, 0), mini(int(centre.y) + 9, MASK_SIZE)):
-			for x in range(maxi(int(centre.x) - 8, 0), mini(int(centre.x) + 9, MASK_SIZE)):
-				var k := y * MASK_SIZE + x
-				path_distance[k] = minf(path_distance[k], centre.distance_to(Vector2(x, y)) / scale)
+		if town.inside_wall(point):
+			continue
+		var centre := (point + Vector2.ONE * SIZE / 2.0) * MASK_SCALE
+		for y in range(maxi(int(centre.y) - 8, 0), mini(int(centre.y) + 9, MASK_ROWS)):
+			for x in range(maxi(int(centre.x) - 8, 0), mini(int(centre.x) + 9, MASK_COLUMNS)):
+				var k := y * MASK_COLUMNS + x
+				path_distance[k] = minf(path_distance[k], centre.distance_to(Vector2(x, y)) / MASK_SCALE)
 
 
 func _cut_path(line: PackedVector2Array, levels: PackedFloat32Array) -> void:
@@ -290,19 +303,31 @@ func _place_features() -> void:
 			heights[j * VERTS + i] = h
 
 
+## Adds the town's ground, which its plan has already shaped, to the east.
+func _join_town_land() -> void:
+	var joined := TownPlan.heights()
+	for j in VERTS:
+		for i in VERTS:
+			if _to_world(i) < TOWN_EDGE:
+				joined[j * FULL_COLUMNS + i] = heights[j * VERTS + i]
+	heights = joined
+	columns = FULL_COLUMNS
+	_stamp_path(path_line(CAUSEWAY_PATH))
+
+
 # --- Ground ------------------------------------------------------------------
 
 ## R = footpath, G = rock, B = sand, A = heather. Anything left over is grass.
 func _paint_mask() -> Image:
 	var data := PackedByteArray()
-	data.resize(MASK_SIZE * MASK_SIZE * 4)
-	for y in MASK_SIZE:
-		for x in MASK_SIZE:
-			var wx := (x + 0.5) * SIZE / MASK_SIZE - SIZE / 2.0
-			var wz := (y + 0.5) * SIZE / MASK_SIZE - SIZE / 2.0
+	data.resize(MASK_COLUMNS * MASK_ROWS * 4)
+	for y in MASK_ROWS:
+		for x in MASK_COLUMNS:
+			var wx := (x + 0.5) / MASK_SCALE - SIZE / 2.0
+			var wz := (y + 0.5) / MASK_SCALE - SIZE / 2.0
 			var h := height(wx, wz)
 			var speckle := fine.get_noise_2d(wx * 3.0, wz * 3.0)
-			var k := y * MASK_SIZE + x
+			var k := y * MASK_COLUMNS + x
 			var path := 1.0 - smoothstep(0.6, 1.5, path_distance[k] + speckle * 0.8)
 			var rock := 0.0
 			var sand := 0.0
@@ -318,6 +343,9 @@ func _paint_mask() -> Image:
 				sand = (1.0 - smoothstep(1.5, 3.2, h + speckle * 1.6)) * (1.0 - rock)
 				var high := smoothstep(11.0, 19.0, h + patchy.get_noise_2d(wx, wz) * 9.0)
 				heather = high * (1.0 - rock) * smoothstep(-0.25, 0.15, patchy.get_noise_2d(wx + 300.0, wz))
+				if wx > TOWN_EDGE and town.inside_wall(p):
+					heather = 0.0
+					sand = 0.0
 				var pool := p.distance_to(TARN_CENTRE)
 				if pool < 40.0 and h < TARN_LEVEL + 0.12:
 					sand = 0.0
@@ -326,7 +354,7 @@ func _paint_mask() -> Image:
 			data[k * 4 + 1] = int(clampf(rock, 0.0, 1.0) * 255.0)
 			data[k * 4 + 2] = int(clampf(sand, 0.0, 1.0) * 255.0)
 			data[k * 4 + 3] = int(clampf(heather, 0.0, 1.0) * 255.0)
-	return Image.create_from_data(MASK_SIZE, MASK_SIZE, false, Image.FORMAT_RGBA8, data)
+	return Image.create_from_data(MASK_COLUMNS, MASK_ROWS, false, Image.FORMAT_RGBA8, data)
 
 
 ## One tiling texture with four patterns: R grass, G rock, B sand ripples, A mottling.
@@ -356,10 +384,13 @@ func _add_ground(root: Node3D, mask: Image) -> void:
 	mask_mipmapped.generate_mipmaps()
 	material.set_shader_parameter("mask", ImageTexture.create_from_image(mask_mipmapped))
 	material.set_shader_parameter("detail", _detail_texture())
+	var paving := Image.create_from_data(MASK_COLUMNS, MASK_ROWS, false, Image.FORMAT_R8, town.paving)
+	paving.generate_mipmaps()
+	material.set_shader_parameter("paving", ImageTexture.create_from_image(paving))
 	var ground := _group(root, "Ground")
-	var chunks := (VERTS - 1) / CHUNK_CELLS
-	for cj in chunks:
-		for ci in chunks:
+	for cj in (VERTS - 1) / CHUNK_CELLS:
+		for ci in (columns - 1) / CHUNK_CELLS:
+			var highest := -INF
 			var vertices := PackedVector3Array()
 			var normals := PackedVector3Array()
 			var indices := PackedInt32Array()
@@ -368,8 +399,11 @@ func _add_ground(root: Node3D, mask: Image) -> void:
 				for i in row:
 					var x := _to_world(ci * CHUNK_CELLS + i)
 					var z := _to_world(cj * CHUNK_CELLS + j)
+					highest = maxf(highest, height(x, z))
 					vertices.append(Vector3(x, height(x, z), z))
 					normals.append(normal(x, z))
+			if highest < -6.0: # the sea hides it completely
+				continue
 			for j in CHUNK_CELLS:
 				for i in CHUNK_CELLS:
 					var k := j * row + i
@@ -391,25 +425,30 @@ func _add_ground(root: Node3D, mask: Image) -> void:
 func _add_collision(root: Node3D) -> void:
 	# A heightmap shape has one metre between points, so it is shrunk here and
 	# scaled back up evenly on the node.
-	var shape := HeightMapShape3D.new()
-	shape.map_width = VERTS
-	shape.map_depth = VERTS
-	var data := heights.duplicate()
-	for k in data.size():
-		data[k] /= CELL
-	shape.map_data = data
+	# The physics engine wants squares, so the west and east halves are separate.
 	var body := StaticBody3D.new()
 	body.name = "GroundBody"
 	_add(root, body, root)
-	var collision := CollisionShape3D.new()
-	collision.name = "Shape"
-	collision.shape = shape
-	collision.scale = Vector3.ONE * CELL
-	_add(body, collision, root)
+	for half in 2:
+		var data := PackedFloat32Array()
+		data.resize(VERTS * VERTS)
+		for j in VERTS:
+			for i in VERTS:
+				data[j * VERTS + i] = heights[j * columns + i + half * (VERTS - 1)] / CELL
+		var shape := HeightMapShape3D.new()
+		shape.map_width = VERTS
+		shape.map_depth = VERTS
+		shape.map_data = data
+		var collision := CollisionShape3D.new()
+		collision.name = "West" if half == 0 else "East"
+		collision.shape = shape
+		collision.scale = Vector3.ONE * CELL
+		collision.position.x = SIZE * half
+		_add(body, collision, root)
 
 
 func _add_water(root: Node3D) -> void:
-	var depth := Image.create_from_data(VERTS, VERTS, false, Image.FORMAT_RF, heights.to_byte_array())
+	var depth := Image.create_from_data(columns, VERTS, false, Image.FORMAT_RF, heights.to_byte_array())
 	depth.convert(Image.FORMAT_RH)
 	var depth_texture := ImageTexture.create_from_image(depth)
 	var ripples := _noise(0.02, 3, 21).get_seamless_image(256, 256)
@@ -433,6 +472,7 @@ func _add_water(root: Node3D) -> void:
 		surface.name = "Tarn" if tarn else "Sea"
 		surface.mesh = plane
 		surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		surface.position.x = SIZE / 2.0
 		if tarn:
 			surface.position = Vector3(TARN_CENTRE.x, TARN_LEVEL, TARN_CENTRE.y)
 		_add(water, surface, root)
@@ -445,17 +485,21 @@ func _add_plants_and_rocks(root: Node3D, mask: Image) -> void:
 	var gorse_spots: Array[Transform3D] = []
 	var rock_spots: Array[Transform3D] = []
 	var half := SIZE / 2.0 - 8.0
-	for attempt in 9000:
-		var p := Vector2(rng.randf_range(-half, half), rng.randf_range(-half, half))
+	for tree: Array in town.data.trees:
+		var p := Vector2(tree[0], tree[1])
+		var lean := Basis(Vector3.UP, rng.randf_range(-0.5, 0.5))
+		tree_spots.append(Transform3D(lean.scaled(Vector3.ONE * rng.randf_range(0.7, 1.1)), Vector3(p.x, height(p.x, p.y) - 0.15, p.y)))
+	for attempt in 15000:
+		var p := Vector2(rng.randf_range(-half, half + SIZE), rng.randf_range(-half, half))
 		var h := height(p.x, p.y)
-		if h < -1.5:
+		if h < -1.5 or town.inside_wall(p) or _near_building(p) or _near_wall(p):
 			continue
 		var m := _mask_at(mask, p)
 		var steep := 1.0 - normal(p.x, p.y).y
 		var clear := m.r < 0.05 and _path_clear(p, 2.6)
 		var turn := Basis(Vector3.UP, rng.randf() * TAU)
 		if clear and h > 4.0 and h < 24.0 and steep < 0.12 and m.b < 0.1 and p.distance_to(Vector2(88, 2)) > 40.0 \
-				and p.distance_to(TARN_CENTRE) > 30.0 and tree_spots.size() < 130 \
+				and p.distance_to(TARN_CENTRE) > 30.0 and tree_spots.size() < 310 \
 				and patchy.get_noise_2d(p.x + 900.0, p.y) > 0.12 and _apart(tree_spots, p, 5.0):
 			# Trees keep their lean, because the wind always comes off the sea to the west.
 			var size := rng.randf_range(0.8, 1.35)
@@ -465,8 +509,8 @@ func _add_plants_and_rocks(root: Node3D, mask: Image) -> void:
 				and patchy.get_noise_2d(p.x, p.y + 900.0) > 0.1 and p.distance_to(Vector2(88, 2)) > 34.0 \
 				and h > TARN_LEVEL + 0.5 and _apart(gorse_spots, p, 1.8):
 			gorse_spots.append(Transform3D(turn.scaled(Vector3.ONE * rng.randf_range(0.6, 1.3)), Vector3(p.x, h - 0.1, p.y)))
-		elif clear and (m.g > 0.35 or rng.randf() < 0.03) and steep < 0.4 and rock_spots.size() < 300 \
-				and p.distance_to(LANDING) > 12.0 and _apart(rock_spots, p, 2.5):
+		elif clear and (m.g > 0.35 or rng.randf() < 0.03) and steep < 0.4 and rock_spots.size() < 380 \
+				and _apart(rock_spots, p, 2.5):
 			var size := rng.randf_range(0.35, 1.0) + pow(rng.randf(), 5.0) * 1.2
 			rock_spots.append(Transform3D(turn.scaled(Vector3(size, size * rng.randf_range(0.6, 1.0), size)), Vector3(p.x, h - size * 0.15, p.y)))
 
@@ -548,15 +592,16 @@ func _add_multimesh(parent: Node3D, root: Node3D, label: String, mesh: Mesh, spo
 func _add_grass(parent: Node3D, root: Node3D, mask: Image) -> void:
 	const SQUARE := 16.0
 	var mesh := _grass_mesh()
-	var count := int(SIZE / SQUARE)
-	for sj in count:
-		for si in count:
+	for sj in int(FULL_SIZE.y / SQUARE):
+		for si in int(FULL_SIZE.x / SQUARE):
 			var spots := []
 			var tints := []
 			for n in 620:
 				var p := Vector2(si + rng.randf(), sj + rng.randf()) * SQUARE - Vector2.ONE * SIZE / 2.0
 				var h := height(p.x, p.y)
 				if h < 1.8:
+					continue
+				if p.x > 40.0 and (town.is_paved(p) or town.is_built(p) or (town.inside_wall(p) and rng.randf() < 0.45)):
 					continue
 				var m := _mask_at(mask, p)
 				var bare := m.r + m.g + m.b * 0.8
@@ -655,7 +700,7 @@ func _rock_mesh(material: Material) -> ArrayMesh:
 
 ## Ground height at a world position, matching the two triangles of each square.
 func height(x: float, z: float) -> float:
-	var gx := clampf((x + SIZE / 2.0) / CELL, 0.0, VERTS - 1.001)
+	var gx := clampf((x + SIZE / 2.0) / CELL, 0.0, columns - 1.001)
 	var gz := clampf((z + SIZE / 2.0) / CELL, 0.0, VERTS - 1.001)
 	return _grid_height(gx, gz)
 
@@ -665,11 +710,11 @@ func _grid_height(gx: float, gz: float) -> float:
 	var j := int(gz)
 	var u := gx - i
 	var v := gz - j
-	var k := j * VERTS + i
+	var k := j * columns + i
 	if u + v <= 1.0:
-		return heights[k] + (heights[k + 1] - heights[k]) * u + (heights[k + VERTS] - heights[k]) * v
-	var far := heights[k + VERTS + 1]
-	return far + (heights[k + VERTS] - far) * (1.0 - u) + (heights[k + 1] - far) * (1.0 - v)
+		return heights[k] + (heights[k + 1] - heights[k]) * u + (heights[k + columns] - heights[k]) * v
+	var far := heights[k + columns + 1]
+	return far + (heights[k + columns] - far) * (1.0 - u) + (heights[k + 1] - far) * (1.0 - v)
 
 
 func normal(x: float, z: float) -> Vector3:
@@ -682,13 +727,31 @@ func _to_world(index: int) -> float:
 
 
 func _mask_at(mask: Image, p: Vector2) -> Color:
-	var pixel := Vector2i((p + Vector2.ONE * SIZE / 2.0) * MASK_SIZE / SIZE)
-	return mask.get_pixelv(pixel.clampi(0, MASK_SIZE - 1))
+	return mask.get_pixelv(_mask_pixel(p))
+
+
+func _mask_pixel(p: Vector2) -> Vector2i:
+	return Vector2i((p + Vector2.ONE * SIZE / 2.0) * MASK_SCALE).clamp(Vector2i.ZERO, Vector2i(MASK_COLUMNS - 1, MASK_ROWS - 1))
 
 
 func _path_clear(p: Vector2, distance: float) -> bool:
-	var pixel := Vector2i((p + Vector2.ONE * SIZE / 2.0) * MASK_SIZE / SIZE).clampi(0, MASK_SIZE - 1)
-	return path_distance[pixel.y * MASK_SIZE + pixel.x] > distance
+	var pixel := _mask_pixel(p)
+	return path_distance[pixel.y * MASK_COLUMNS + pixel.x] > distance
+
+
+func _near_building(p: Vector2) -> bool:
+	for offset: Vector2 in [Vector2.ZERO, Vector2(3, 0), Vector2(-3, 0), Vector2(0, 3), Vector2(0, -3)]:
+		if town.is_built(p + offset):
+			return true
+	return false
+
+
+func _near_wall(p: Vector2) -> bool:
+	for n in town.wall.size() - 1:
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, town.wall[n], town.wall[n + 1])) < 6.0:
+			return true
+	# Keep the way out to the causeway clear.
+	return absf(p.y - lerpf(15.0, 40.0, (p.x - 524.0) / 200.0)) < 7.0 and p.x > 520.0
 
 
 func _apart(spots: Array[Transform3D], p: Vector2, distance: float) -> bool:

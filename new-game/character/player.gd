@@ -14,8 +14,6 @@ const LOOK_SPEED := 0.0045
 const MIN_ZOOM := 1.8
 const MAX_ZOOM := 7.0
 
-@export var island: Island
-
 var _look_touches: Dictionary[int, Vector2] = {}
 var _zoom := 3.6
 var _last_dry_spot := Vector3.ZERO
@@ -64,23 +62,25 @@ func _climb_out_of_deep_water() -> void:
 		reset_physics_interpolation()
 
 
-## Turns a step into deep water into a step along the shore.
+## Stops at the edge of deep water, or turns to follow it. Anything solid to
+## stand on counts as safe, so jetties and quays work too.
 func _keep_out_of_the_sea(move: Vector3) -> Vector3:
-	if island == null or move.length() < 0.01:
+	if move.length() < 0.01:
 		return move
-	var ahead := global_position + move.normalized() * 0.5
-	if island.height_at(ahead.x, ahead.z) > -WADING_DEPTH:
-		return move
-	var here := global_position
-	var uphill := Vector3(
-		island.height_at(here.x + 1.0, here.z) - island.height_at(here.x - 1.0, here.z), 0,
-		island.height_at(here.x, here.z + 1.0) - island.height_at(here.x, here.z - 1.0)).normalized()
-	var along := move - uphill * minf(move.dot(uphill), 0.0)
-	ahead = here + along.normalized() * 0.5
-	var there := island.height_at(ahead.x, ahead.z)
-	if there < -WADING_DEPTH and there < island.height_at(here.x, here.z):
-		return Vector3.ZERO
-	return along
+	for angle: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.4, -1.4]:
+		var turned := move.rotated(Vector3.UP, angle)
+		if _has_footing(global_position + turned.normalized() * 0.6):
+			return turned * cos(angle)
+	return Vector3.ZERO
+
+
+func _has_footing(spot: Vector3) -> bool:
+	var from := spot + Vector3.UP * 1.2
+	var to := Vector3(spot.x, -WADING_DEPTH, spot.z)
+	if global_position.y < -WADING_DEPTH + 0.1:
+		to.y = global_position.y # already deep: only shallower steps are safe
+	var ray := PhysicsRayQueryParameters3D.create(from, to, 1, [get_rid()])
+	return not get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 
 func _unhandled_input(event: InputEvent) -> void:
