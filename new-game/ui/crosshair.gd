@@ -15,10 +15,10 @@ func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 
 
-func show_target(name_of_it: String, ready: bool, tint := Hud.CREAM) -> void:
-	if words != name_of_it or on != ready or color != tint:
+func show_target(name_of_it: String, active: bool, tint := Hud.CREAM) -> void:
+	if words != name_of_it or on != active or color != tint:
 		words = name_of_it
-		on = ready
+		on = active
 		color = tint
 		queue_redraw()
 

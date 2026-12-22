@@ -111,12 +111,12 @@ static func _retrace(moment: int, caster: SpellCaster, sheet: Thing) -> void:
 	caster.add_child(ghost)
 	ghost.become(skin)
 	ghost.global_position = spots[0]
-	var prints := _footprints(moment, steps)
-	caster.add_child(prints)
+	var footprints := _footprints(moment, steps)
+	caster.add_child(footprints)
 	var ago := steps.seconds_ago(moment)
 	caster.hud.say("The ground remembers you", "You passed here %s ago. No one else has since." % ("%d seconds" % ago if ago < 90 else "%d minutes" % roundi(ago / 60.0)))
 	_hang(sheet, steps.spots[moment] + Vector3.UP * 1.9, caster)
-	var ink: ShaderMaterial = prints.material_override
+	var ink: ShaderMaterial = footprints.material_override
 	caster.create_tween().tween_method(func(shown: float) -> void: ink.set_shader_parameter("shown", shown), 0.0, 1.0, 2.5)
 	var spell := SpellEffects.last("spirit", "", COMPANY_STAYS, caster, sheet, COMPANY_STAYS)
 	var walk := caster.create_tween().set_loops()
@@ -140,7 +140,7 @@ static func _retrace(moment: int, caster: SpellCaster, sheet: Thing) -> void:
 	leave.tween_method(func(alpha: float) -> void: skin.set_shader_parameter("alpha", alpha), 0.6, 0.0, 0.7)
 	leave.finished.connect(func() -> void:
 		ghost.queue_free()
-		prints.queue_free())
+		footprints.queue_free())
 
 
 static func _footprints(moment: int, steps: PastSteps) -> MultiMeshInstance3D:
@@ -168,13 +168,13 @@ static func _footprints(moment: int, steps: PastSteps) -> MultiMeshInstance3D:
 	for n in places.size():
 		many.set_instance_transform(n, places[n])
 		many.set_instance_custom_data(n, Color(float(n) / maxi(places.size() - 1, 1), n % 2, 0, 0))
-	var prints := MultiMeshInstance3D.new()
-	prints.multimesh = many
+	var footprints := MultiMeshInstance3D.new()
+	footprints.multimesh = many
 	var ink := ShaderMaterial.new()
 	ink.shader = load("res://magic/prints.gdshader")
-	prints.material_override = ink
-	prints.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return prints
+	footprints.material_override = ink
+	footprints.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return footprints
 
 
 ## A thing's pale copy goes back to where it was last picked up, and returns.

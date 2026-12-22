@@ -14,18 +14,19 @@ _Last updated 22 December 2026._
 - **Doors and windows:** in the detective's house, the church grounds and the castle's walls and gate, 206 parts open and close with the Take button, which then says Open or Close. Their glass is see-through. Doors start shut, except the church's big doors and the castle gate. The castle's five buildings and the plain blocks have no rooms, so theirs stay shut. New models list their openings in a glTF note (see `town/doors_and_windows.gd`).
 - **Fire:** burns wood, paper, thread and grass and spreads to what is beside it. Water puts it out. Light wind feeds it, hard wind blows small flames out and drives big ones along. Burnt market goods come back once the detective is 40 m away.
 - **Detective:** an original character in the style of PlayStation 2 anime games, with a bowler hat and cape coat. They can walk, run, look around and zoom.
-- **Magic:** two basic spells for each of the seven elements, drawn on paper with a quill. The first is the element's mark alone, and the second is the mark with one sign. The table below says what they do. Five more signed spells go with them: Fire bolt, Water bolt, Pillar, Gust and Updraft. They work on anything, and what happens depends on what it is made of. A drawn spell is kept as an item until it is cast. Each burns its paper differently, and some keep their paper while they last.
+- **Magic:** two basic spells for each of the seven elements, drawn in a book with a quill. The first is the element's mark alone, and the second is the mark with one symbol. The table below says what they do. Five more spells with a symbol go with them: Fire bolt, Water bolt, Pillar, Gust and Updraft. They work on anything, and what happens depends on what it is made of. A drawn spell is kept as an item until it is cast. Each burns its paper differently, and some keep their paper while they last.
 - **Crosshair:** in the middle of the screen. It names and outlines what Take would pick up (within 2.5 m) or what a held spell would act on (within 8 m). Holding Cast aims, letting go casts.
-- **Drawing page:** tap an element to see its spells as whole drawings, and tap one to trace it on the paper. Shaky lines are read as what they were most likely meant to be.
+- **Drawing book:** drawing takes the book of marks, a quill, ink and paper, all on the market table. The screen is the book lying open. The right page is the sheet to draw on. The left page lists an element's spells, picked with the seven tabs on its edge, and tapping one puts it on the sheet to trace. A red ribbon on the top left corner turns the left page to the six symbols, which show what each would make of the chosen element. Shaky lines are read as what they were most likely meant to be. Drawing the same symbol again makes the spell stronger.
+- **Words:** players see "mark" for an element's drawing and "symbol" for what changes it. The code calls a symbol a sign.
 - **Roofs** are solid now. The detective can walk on them, and get up there with a beanstalk or a whirlwind.
 - **Debug menu:** a Debug button at the top left gives any item or ready-drawn spell, sorted by kind. The fourteen basic spells are on its first tab. It is for testing and is left out of release builds. New items need adding to the list in `debug/debug_menu.gd`.
-- **Items:** a writing table in the market with the quill, ink, paper, one helper item for each spell, a broken jug and a candle. 8 hotbar slots and 24 in the bag.
+- **Items:** a writing table in the market with the book, quill, ink, paper, one helper item for each spell, a broken jug and a candle. 8 hotbar slots and 24 in the bag.
 - **Physics:** Jolt moves things. Our own rules add fire, wind, floating and wetting, and our own water engine makes water flow, splash, pool and soak away.
 - **Start:** in the market, at (290, -12), facing north to the table.
 
 ## The fourteen basic spells
 
-| Element | Mark alone | Mark and one sign |
+| Element | Mark alone | Mark and one symbol |
 |---|---|---|
 | Fire | **Kindle** lights or heats whatever it is aimed at | **Wisp** hatches a small living flame that follows, lights what you look at, and can be sent |
 | Water | **Fill** fills a vessel, or drenches a spot | **Freeze** makes ice to walk on that grows ahead of you, and frost on anything else |
@@ -39,7 +40,7 @@ The spells act on each other: water puts out fire, wind drives it, frost holds w
 
 ## Not in the game yet
 
-From the free-magic design: three spell sizes, mixing marks, rings inside rings, the other signs, dangers, and people who chase. Also furniture, rooms in the ordinary houses, other characters, dialogue, clues, sound, saving, day and night, the mainland. It has not been tested on a real tablet.
+From the free-magic design: three spell sizes, mixing marks, rings inside rings, symbols on elements they don't change yet, dangers, and people who chase. Also furniture, rooms in the ordinary houses, other characters, dialogue, clues, sound, saving, day and night, the mainland. It has not been tested on a real tablet.
 
 ## Still stand-ins
 
@@ -71,7 +72,10 @@ The game's name, every place name, the name "waking ink", and the late Victorian
 | Spells: names, what each can be aimed at, which are basic | `magic/spell_book.gd` |
 | What each element's spells do | `magic/spells/` |
 | Casting: drawing, aiming, the seal, letting go | `magic/spell_caster.gd`, `magic/seal.gd` |
-| Drawing page and reading what is drawn | `magic/spell_page.gd`, `magic/spell_paper.gd`, `magic/mark_reader.gd`, `magic/sign_reader.gd` |
+| The drawing book: its cover, tabs, ribbon and what it says | `magic/spell_page.gd`, `magic/mark_card.gd`, `magic/bookmark.gd` |
+| Its left page: spells, symbols, and how it turns | `magic/spells_leaf.gd`, `magic/symbols_leaf.gd`, `magic/page_turn.gd` |
+| Its letters, paper and other pictures | `magic/book_print.gd`, `magic/book/` |
+| The sheet, and reading what is drawn | `magic/spell_paper.gd`, `magic/mark_reader.gd`, `magic/sign_reader.gd` |
 | Things a spell leaves in the world | `magic/wisp.gd`, `ice.gd`, `opening.gd`, `mound.gd`, `whirlwind.gd`, `awake.gd`, `threshold.gd`, `bubble.gd`, `growth.gd`, `butterfly.gd`, `beanstalk.gd`, `bolt.gd`, `updraft.gd` |
 | Shared effect shapes: smoke, sparks, dust, trails | `matter/shapes.gd`, `magic/fx.gdshaderinc` |
 | Getting every effect ready at the start | `magic/warm_up.gd` |

@@ -34,6 +34,9 @@ func _ready() -> void:
 				_add_dot(MultiMeshInstance3D.new(), skin)
 			await get_tree().process_frame
 	for bits: GeometryInstance3D in [Shapes.sparks(Vector3.ZERO, Color.WHITE, 1, 0.0, 0.1, 0.0001), Shapes.clods(Vector3.ZERO, Color.WHITE, 1, 0.0001, 0.0), Shapes.line([Color.WHITE, Color.WHITE], 0.0001, 0.5)]:
+		# One burst would be over, and freed, within a single slow frame.
+		if bits is CPUParticles3D:
+			bits.one_shot = false
 		add_child(bits)
 		await get_tree().process_frame
 		# There is no line behind something that hasn't moved.

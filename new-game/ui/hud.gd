@@ -24,8 +24,8 @@ var bag := RoundButton.new("Bag", 38.0)
 var cancel := RoundButton.new("Cancel", 44.0)
 var crosshair := Crosshair.new()
 var slots: Array[ItemSlot] = []
-## A page that covers the game, such as the drawing paper. Only it gets touches.
-var page: Control: set = _set_page
+## The open book, while it covers the game. Only it gets touches then.
+var page: SpellPage: set = _set_page
 
 var _root := Control.new()
 var _bag_panel := Control.new()
@@ -101,9 +101,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	# On the drawing page the words stay up, because they say what to do next.
-	if page == null:
-		_say_for -= delta
+	_say_for -= delta
 	_title.modulate.a = clampf(_say_for * 2.0, 0.0, 1.0)
 	_body.modulate.a = _title.modulate.a
 	_show_dials()
@@ -135,11 +133,26 @@ func _bring_ashore() -> void:
 	fade.tween_property(_cover, "color:a", 0.0, 0.7)
 
 
-## Shows a line at the top for a few seconds.
+## Shows a line at the top for a few seconds, or writes it in the open book.
 func say(title: String, body := "") -> void:
 	_title.text = title
 	_body.text = body
 	_say_for = 3.0 + body.length() * 0.045
+	if page:
+		page.say(title, body)
+
+
+## Something flat flies from where it is on the screen into a slot.
+func send_to_slot(flat: Control, slot: int) -> void:
+	var goal: Rect2 = slots[slot].get_global_rect() if slot < Inventory.HOTBAR else bag.get_global_rect()
+	flat.pivot_offset = flat.size / 2.0
+	add_child(flat)
+	var flight := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	flight.tween_property(flat, "position", goal.get_center() - flat.size / 2.0, 0.55)
+	flight.tween_property(flat, "scale", Vector2.ONE * goal.size.y / flat.size.y, 0.55)
+	flight.tween_property(flat, "rotation", 0.3, 0.22).set_ease(Tween.EASE_OUT)
+	flight.tween_property(flat, "rotation", 0.0, 0.33).set_delay(0.22)
+	flight.chain().tween_callback(flat.queue_free)
 
 
 func refresh() -> void:
@@ -177,7 +190,7 @@ func add_panel(panel: Control, top: float) -> void:
 	centre.call()
 
 
-func _set_page(value: Control) -> void:
+func _set_page(value: SpellPage) -> void:
 	page = value
 	_lift_fingers()
 	_root.visible = page == null
@@ -185,7 +198,8 @@ func _set_page(value: Control) -> void:
 		walk_stick.visible = page == null
 	# While drawing, hear every point the finger passes, not one a frame.
 	Input.use_accumulated_input = page == null
-	_move_words()
+	# What was last said was about the drawing.
+	_say_for = 0.0
 
 
 func _arrange() -> void:
@@ -196,21 +210,15 @@ func _arrange() -> void:
 		slots[n].position = Vector2(left + step * n, wide.y - ItemSlot.SIDE - 18.0)
 	for n in range(Inventory.HOTBAR, Inventory.SIZE):
 		var k := n - Inventory.HOTBAR
+		@warning_ignore("integer_division")
 		slots[n].position = Vector2(wide.x / 2.0 - (step * 6.0 - GAP) / 2.0 + step * (k % 6), wide.y - 480.0 + step * (k / 6))
 	act.position = Vector2(wide.x - 134.0, wide.y - 146.0)
 	bag.position = Vector2(wide.x - 226.0, wide.y - 98.0)
 	take.position = Vector2(wide.x - 124.0, wide.y - 244.0)
 	cancel.position = Vector2(wide.x - 124.0, 96.0)
 	crosshair.position = wide / 2.0
-	_move_words()
-
-
-func _move_words() -> void:
-	# Over the drawing page's left half, or across the top.
-	var width := _root.size.x * (0.46 if page else 1.0)
 	for text: Label in [_title, _body]:
-		text.reparent(self if page else _root, false)
-		text.size = Vector2(width - 40.0, 40)
+		text.size = Vector2(wide.x - 40.0, 40)
 		text.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_title.position = Vector2(20, 26)
 	_body.position = Vector2(20, 62)
@@ -285,6 +293,9 @@ func _input(event: InputEvent) -> void:
 
 
 func _zone_at(at: Vector2) -> TouchZone:
+	# A palm that comes down while a finger draws does nothing.
+	if page and _fingers.values().has(page.paper):
+		return null
 	var zones := (page if page else _root).find_children("*", "TouchZone", true, false)
 	zones.reverse()
 	for zone: TouchZone in zones:

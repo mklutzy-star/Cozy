@@ -8,7 +8,7 @@ const KINDS := [
 	["Basic spells", ["spell:fire", "spell:water", "spell:earth", "spell:wind", "spell:spirit", "spell:barrier", "spell:nature",
 		"spell:fire+rest", "spell:water+rest", "spell:earth+part", "spell:wind+pull", "spell:spirit+join", "spell:barrier+pull", "spell:nature+rise"]],
 	["Other spells", ["spell:fire+push", "spell:water+push", "spell:earth+rise", "spell:wind+push", "spell:wind+rise"]],
-	["Writing", ["quill", "ink", "paper"]],
+	["Writing", ["book", "quill", "ink", "paper"]],
 	["Spell helpers", ["lantern", "pail", "slip", "besom", "locket", "thread", "plant"]],
 	["Vessels", ["pail", "full:pail", "jug", "full:jug", "candle", "lantern"]],
 	["Broken jug", ["shard_1", "shard_2", "shard_3", "shard_4"]],
@@ -80,6 +80,7 @@ func _show_kind(kind: int) -> void:
 			title = "Full " + title.to_lower()
 		var cell := DebugCell.new(title, ItemIcons.current.icon(sample))
 		sample.free()
+		@warning_ignore("integer_division")
 		cell.position = Vector2(16.0 + (DebugCell.SIZE.x + 8.0) * (n % COLUMNS), 74.0 + (DebugCell.SIZE.y + 8.0) * (n / COLUMNS))
 		cell.tapped.connect(_give.bind(wanted[n]))
 		cells.append(cell)

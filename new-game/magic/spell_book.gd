@@ -1,16 +1,17 @@
 class_name SpellBook
 extends RefCounted
 ## The seven everyday spells. Each puts its element where the crosshair is, and
-## what is there decides the result. Nothing is off limits.
+## what is there decides the result. Nothing is off limits. `wash` is the colour
+## it is painted with in the book of marks.
 
 const SPELLS := {
-	"fire": {element = "Fire", name = "Kindle", color = Color("ff9a4a"), pale = Color("ffd27a"), gesture = "throw", does = "It puts heat on whatever you aim at."},
-	"water": {element = "Water", name = "Fill", color = Color("8fd8f0"), pale = Color("d8f2ff"), gesture = "raise", does = "It brings water to wherever you aim."},
-	"earth": {element = "Earth", name = "Mend", color = Color("d99a63"), pale = Color("f0c98a"), gesture = "shut", does = "It holds things together, or raises the ground."},
-	"wind": {element = "Wind", name = "Sweep", color = Color("fbf6e6"), pale = Color("ffffff"), gesture = "sweep", does = "It gathers whatever is light enough."},
-	"spirit": {element = "Spirit", name = "Keep company", color = Color("dfeaff"), pale = Color("ffffff"), gesture = "cup", keeps_paper = true, does = "It shows what a place or a thing remembers."},
-	"barrier": {element = "Barrier", name = "Threshold", color = Color("cfe0ff"), pale = Color("e9f1ff"), gesture = "halt", seal = "fill", keeps_paper = true, does = "It stands a wall wherever you aim."},
-	"nature": {element = "Nature", name = "Quicken", color = Color("a9d873"), pale = Color("e36a72"), gesture = "raise", keeps_paper = true, does = "It makes things grow wherever you aim."},
+	"fire": {element = "Fire", name = "Kindle", color = Color("ff9a4a"), pale = Color("ffd27a"), wash = Color("e8803f"), gesture = "throw", does = "It puts heat on whatever you aim at."},
+	"water": {element = "Water", name = "Fill", color = Color("8fd8f0"), pale = Color("d8f2ff"), wash = Color("5fa9c4"), gesture = "raise", does = "It brings water to wherever you aim."},
+	"earth": {element = "Earth", name = "Mend", color = Color("d99a63"), pale = Color("f0c98a"), wash = Color("b07a42"), gesture = "shut", does = "It holds things together, or raises the ground."},
+	"wind": {element = "Wind", name = "Sweep", color = Color("fbf6e6"), pale = Color("ffffff"), wash = Color("b7b8a0"), gesture = "sweep", does = "It gathers whatever is light enough."},
+	"spirit": {element = "Spirit", name = "Keep company", color = Color("dfeaff"), pale = Color("ffffff"), wash = Color("9da9cf"), gesture = "cup", keeps_paper = true, does = "It shows what a place or a thing remembers."},
+	"barrier": {element = "Barrier", name = "Threshold", color = Color("cfe0ff"), pale = Color("e9f1ff"), wash = Color("7f97cc"), gesture = "halt", seal = "fill", keeps_paper = true, does = "It stands a wall wherever you aim."},
+	"nature": {element = "Nature", name = "Quicken", color = Color("a9d873"), pale = Color("e36a72"), wash = Color("8fb556"), gesture = "raise", keeps_paper = true, does = "It makes things grow wherever you aim."},
 }
 ## What a sign round the mark changes. Any pair not listed here does nothing yet.
 const SIGNED := {
@@ -76,6 +77,15 @@ static func signs_for(element: String) -> Array[String]:
 		if both.get_slice("+", 0) == element and both.get_slice("+", 1) != BASIC[element]:
 			signs.append(both.get_slice("+", 1))
 	return signs
+
+
+## Every element that a sign works on.
+static func elements_for(sign_name: String) -> Array[String]:
+	var those: Array[String] = []
+	for element: String in SPELLS:
+		if SIGNED.has(element + "+" + sign_name):
+			those.append(element)
+	return those
 
 
 ## A spell's name, colours and what it does, with its sign.

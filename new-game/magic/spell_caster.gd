@@ -4,11 +4,17 @@ extends Node3D
 ## the ink burns through it and the effect begins where the crosshair was.
 
 const SHEET := Vector2(0.2, 0.25)
+## How the left hand holds the book to draw in, and where the sheet lies on it.
+const OPEN_BOOK := Transform3D(Basis(Vector3.RIGHT, 0.75), Vector3(0.103, 0.045, -0.011))
+const RIGHT_PAGE := Transform3D(Basis(Vector3.RIGHT, -PI / 2.0), Vector3(0.108, 0.033, 0))
 ## How the arms wind up and then let a spell go, as stances of DetectiveModel.
 const GESTURES := {
 	"throw": ["wound", "thrust"], "press": ["raise", "press"], "raise": ["low", "raise"], "cup": ["wound", "cup"],
 	"halt": ["wound", "halt"], "shut": ["wide", "shut"], "part": ["shut", "wide"], "sweep": ["across", "swept"], "blow": ["cup", "wide"],
 }
+
+## What it takes to draw a spell.
+const NEEDED := {"book": "the book of marks", "quill": "a quill", "ink": "ink", "paper": "paper"}
 
 @export var player: Player
 @export var hud: Hud
@@ -17,18 +23,16 @@ const GESTURES := {
 var page := SpellPage.new()
 var steps := PastSteps.new()
 var _sheet := MeshInstance3D.new()
+var _open_book := MeshInstance3D.new()
 var _sheet_skin := ShaderMaterial.new()
 
 
 func _ready() -> void:
 	steps.player = player
 	add_child(steps)
-	page.visible = false
 	hud.add_child(page)
 	page.closed.connect(_stop_drawing)
-	page.paper.mark_read.connect(_on_mark_read)
 	page.paper.ring_closed.connect(_keep)
-	page.paper.signs_read.connect(_on_signs_read)
 	page.paper.hint.connect(hud.say)
 	page.hint.connect(hud.say)
 	var quad := QuadMesh.new()
@@ -38,68 +42,71 @@ func _ready() -> void:
 	_sheet.material_override = _sheet_skin
 	_sheet.visible = false
 	player.model.left_hand.add_child(_sheet)
+	_open_book.mesh = ItemModels.mesh("book_open")
+	_open_book.material_override = ItemModels.material()
+	_open_book.transform = OPEN_BOOK
+	_open_book.visible = false
+	player.model.left_hand.add_child(_open_book)
 	player.camera().add_child(WarmUp.new())
 
 
 func _process(_delta: float) -> void:
-	if page.visible:
+	if hud.page:
 		player.model.pen = page.paper.pen.limit_length(1.2)
 
 
-## Takes out a sheet and opens the page, if there is ink and paper.
+## Opens the book at a clean sheet, if they carry everything it takes.
 func begin() -> void:
 	var missing: Array[String] = []
-	for id: String in ["ink", "paper"]:
+	for id: String in NEEDED:
 		if Inventory.current.find(id) == null:
-			missing.append(id)
+			missing.append(NEEDED[id])
 	if not missing.is_empty():
-		hud.say("You need " + " and ".join(missing), "Look on the market table.")
+		var last: String = missing.pop_back()
+		hud.say("You need %s" % (last if missing.is_empty() else "%s and %s" % [", ".join(missing), last]), "Look on the market table.")
 		return
 	if Inventory.current.slots.find(null) < 0:
 		hud.say("Your bag is full", "Make room for the spell first.")
 		return
+	_take_up_quill()
 	player.busy = true
 	player.model.stance = "write"
 	_sheet_skin.set_shader_parameter("burn", 0.0)
 	_sheet_skin.set_shader_parameter("element", SpellBook.SPELLS.size())
 	_sheet_skin.set_shader_parameter("ink", null)
 	_hold_sheet_in(player.model.left_hand)
-	_sheet.transform = Transform3D(Basis.from_euler(Vector3(-0.35, 0, 0)), Vector3(0.09, -0.04, -0.1))
+	_sheet.transform = OPEN_BOOK * RIGHT_PAGE
 	_sheet.visible = true
+	_open_book.visible = true
 	player.look_over_shoulder(true)
 	Matter.current.paused = true
 	hud.page = page
 	page.open()
-	hud.say("Draw a mark, then a ring round it", "Tap an element to see its spells and how to draw them.")
 
 
-func _on_mark_read(spell: String) -> void:
-	var words: Dictionary = SpellBook.SPELLS[spell]
-	hud.say("%s: %s" % [words.element, words.name], words.does + " Add a sign to change it, or draw the ring.")
-
-
-func _on_signs_read(sign_name: String, count: int) -> void:
-	var spell := page.paper.mark
-	if SpellBook.SIGNED.has(spell + "+" + sign_name):
-		var words := SpellBook.words(spell, sign_name)
-		hud.say(words.name if count < 2 else "%s, %d signs" % [words.name, count], words.does + " Now draw the ring.")
-	elif sign_name == "half":
-		hud.say("That's half of a sign", "Draw its other line beside it.")
-	else:
-		page.paper.forget_signs()
-		hud.say("Nothing happens to the ink", "%s doesn't change %s yet." % [SignReader.NAMES[sign_name], SpellBook.SPELLS[spell].name])
+## If they were holding the book, the quill comes to hand instead.
+func _take_up_quill() -> void:
+	var inventory := Inventory.current
+	var quill := inventory.slots.find(inventory.find("quill"))
+	if quill >= Inventory.HOTBAR:
+		var slot := inventory.selected
+		inventory.swap(quill, slot)
+		quill = slot
+	if quill != inventory.selected:
+		inventory.select(quill)
 
 
 func _stop_drawing() -> void:
 	_close_page()
 	_sheet.visible = false
+	_open_book.visible = false
 	player.model.stance = ""
 	player.busy = false
 	player.look_over_shoulder(false)
 
 
 func _close_page() -> void:
-	page.visible = false
+	page.close()
 	hud.page = null
 	Matter.current.paused = false
 	player.model.pen = Vector2.ZERO
@@ -115,6 +122,7 @@ func _keep() -> void:
 	market.add_child(drawn)
 	Inventory.current.take(drawn)
 	var slot := Inventory.current.slots.find(drawn)
+	hud.send_to_slot(page.tear_out(), slot)
 	if slot < Inventory.HOTBAR:
 		Inventory.current.select(slot)
 		hud.say(words.name, "Point the crosshair, hold Cast to aim, and let go. Or keep it for later.")
@@ -380,9 +388,9 @@ func _ink_on_sheet(strokes: Array[PackedVector2Array]) -> Image:
 		for n in stroke.size():
 			var age := (line + float(n) / stroke.size()) / strokes.size()
 			var from := stroke[maxi(n - 1, 0)]
-			var steps := ceili(from.distance_to(stroke[n]) * 30.0) + 1
-			for k in steps:
-				var at := (from.lerp(stroke[n], float(k) / steps) / SpellPaper.EDGE + Vector2.ONE) * SIDE / 2.0
+			var dots := ceili(from.distance_to(stroke[n]) * 30.0) + 1
+			for k in dots:
+				var at := (from.lerp(stroke[n], float(k) / dots) / SpellPaper.EDGE + Vector2.ONE) * SIDE / 2.0
 				ink.fill_rect(Rect2i(Vector2i(at) - Vector2i.ONE, Vector2i(2, 2)), Color.WHITE)
 				order.fill_rect(Rect2i(Vector2i(at) - Vector2i.ONE, Vector2i(2, 2)), Color(age, 0, 0))
 	var near: Image = ink.duplicate()

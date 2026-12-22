@@ -50,8 +50,8 @@ func pick(reach: float, fits: Callable, cone := CONE) -> Thing:
 
 
 ## Distance from the detective, on the level.
-func away(spot: Vector3) -> float:
-	return Vector2(spot.x - feet.x, spot.z - feet.z).length()
+func away(place: Vector3) -> float:
+	return Vector2(place.x - feet.x, place.z - feet.z).length()
 
 
 ## The spot under the crosshair, brought to within reach and out of any wall.

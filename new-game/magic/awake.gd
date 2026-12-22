@@ -26,6 +26,7 @@ const KINDS := {
 	"candle": {stride = 0.5, face = Vector3(0, 0.07, -0.022), eyes = 0.06, words = "It goes ahead of you to light the way."},
 	"chair": {way = "trot", stride = 0.5, leap = 0.09, beat = 0.2, face = Vector3(0, 0.8, 0.148), eyes = 0.24, words = "It trots after you on its own four legs."},
 	"quill": {way = "fly", face = Vector3(0.008, 0.18, -0.012), eyes = 0.06, words = "Stand still, and it will write you a mark in the air."},
+	"book": {stride = 0.45, leap = 0.16, beat = 0.3, face = Vector3(0, 0.024, -0.142), eyes = 0.1, words = "It hops after you like a toad."},
 	"paper": {way = "fly", face = Vector3(0, 0.02, -0.02), eyes = 0.12, words = "It flutters round you like a moth."},
 	"locket": {way = "fly", face = Vector3(0, 0.03, -0.014), eyes = 0.035, words = "It floats along beside you."},
 	"thread": {way = "roll", stride = 0.7, leap = 0.04, beat = 0.36, face = Vector3(0, 0.03, -0.032), eyes = 0.05, words = "It rolls along and leaves a red line to follow back."},

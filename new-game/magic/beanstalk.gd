@@ -61,7 +61,7 @@ var _since_leaf := 0.0
 # --- Where it can grow --------------------------------------------------------------
 
 ## What it would do at this spot: {at, full, lean}, or empty if there is no room.
-static func plan(at: Vector3) -> Dictionary:
+static func plan(at: Vector3, tall := TALL) -> Dictionary:
 	var matter := Matter.current
 	var chest := at + Vector3.UP * 1.2
 	var wall := {}
@@ -70,9 +70,9 @@ static func plan(at: Vector3) -> Dictionary:
 		var hit := matter.ray(chest, chest + way * 2.4, Matter.GROUND)
 		if hit and absf(hit.normal.y) < 0.35 and (wall.is_empty() or hit.position.distance_to(chest) < wall.position.distance_to(chest)):
 			wall = hit
-	var found := {at = at, full = TALL, lean = Vector2.ZERO}
+	var found := {at = at, full = tall, lean = Vector2.ZERO}
 	if wall:
-		found = _up_the_wall(at, wall)
+		found = _up_the_wall(at, wall, tall)
 	var over := matter.ray(found.at + Vector3.UP * 0.5, found.at + Vector3.UP * (found.full + HEADROOM), Matter.GROUND)
 	if over:
 		found.full = over.position.y - found.at.y - HEADROOM
@@ -80,19 +80,19 @@ static func plan(at: Vector3) -> Dictionary:
 
 
 ## As tall as the wall, leaning so that the leaves meet its top edge.
-static func _up_the_wall(at: Vector3, wall: Dictionary) -> Dictionary:
+static func _up_the_wall(at: Vector3, wall: Dictionary, tall: float) -> Dictionary:
 	var matter := Matter.current
 	var out := Vector3(wall.normal.x, 0, wall.normal.z).normalized()
 	var face := Vector3(wall.position.x, at.y, wall.position.z)
 	var foot := face + out * maxf((at - face).dot(out), 0.8)
-	var under := matter.ray(foot + Vector3.UP * 1.2, foot + Vector3.DOWN * 2.0, Matter.GROUND)
-	if under:
-		foot.y = under.position.y
+	var floor_hit := matter.ray(foot + Vector3.UP * 1.2, foot + Vector3.DOWN * 2.0, Matter.GROUND)
+	if floor_hit:
+		foot.y = floor_hit.position.y
 	var high := 1.5
 	while high < TALLEST and matter.ray(foot + Vector3.UP * high, face - out * 0.7 + Vector3.UP * high, Matter.GROUND):
 		high += 0.4
 	if high >= TALLEST:
-		return {at = foot, full = TALL, lean = Vector2.ZERO}
+		return {at = foot, full = tall, lean = Vector2.ZERO}
 	var inside := face - out * 0.4 + Vector3.UP * (high + 1.0)
 	var top := matter.ray(inside, inside + Vector3.DOWN * 2.6, Matter.GROUND)
 	if top.is_empty() or top.normal.y < 0.5:
@@ -381,6 +381,7 @@ func _build() -> void:
 	while high < TALLEST:
 		leaves.append(Color(high, fposmod(turn, TAU), lerpf(0.95, 0.68, high / TALLEST) * randf_range(0.85, 1.15), 0))
 		if leaves.size() % 2 == 0:
+			@warning_ignore("integer_division")
 			var cell: int = [Growth.BEAN_FLOWER, Growth.TENDRIL, Growth.BEAN_FLOWER, Growth.PODS][(leaves.size() / 2) % 4]
 			extras.append(Color(high + 0.15, fposmod(turn + 1.7, TAU), 0.62 if cell == Growth.PODS else 0.52, cell))
 		turn += 2.4

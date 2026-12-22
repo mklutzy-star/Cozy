@@ -5,6 +5,8 @@ extends RefCounted
 ## the hand holds. `helps` is the spell it makes stronger.
 
 const ITEMS := {
+	"book": {name = "Book of marks", kg = 0.9, stuff = "leather", area = 0.02, box = Vector3(0.22, 0.046, 0.28), grip = Vector3(-0.1, 0.02, 0.07), hold = Vector3(1.3, 0.3, PI),
+		about = "It shows every mark and symbol, and you draw on its right page. Carry it with a quill, ink and paper."},
 	"quill": {name = "Quill", kg = 0.005, stuff = "feather", area = 0.006, box = Vector3(0.036, 0.3, 0.012), low = -0.02, grip = Vector3(0.002, 0.05, 0), hold = Vector3(-0.5, 0, -0.35),
 		about = "Hold it and press Draw to write a spell."},
 	"ink": {name = "Waking ink", kg = 0.25, stuff = "clay", area = 0.006, drum = Vector2(0.036, 0.108), dips = 20, grip = Vector3(0, 0.05, 0),

@@ -1,6 +1,7 @@
 class_name SpellPaper
 extends TouchZone
-## The sheet the player draws on: a mark in the middle, then a ring round it.
+## The part of the book's right page that the player draws on: a mark in the
+## middle, then a ring round it.
 
 signal mark_read(spell: String)
 signal ring_closed
@@ -15,6 +16,10 @@ const RING_FROM := 0.86
 const SIGNS_FROM := 0.45
 const BINS := 72
 const WAIT_AFTER_STROKE := 0.85
+## The quill's line, at its thinnest and thickest, and the slant of its nib.
+const THIN := 7.0
+const THICK := 15.0
+const NIB := 0.75
 
 var mark := ""
 ## A faint mark to copy.
@@ -31,11 +36,6 @@ var _bins: Dictionary[int, bool] = {}
 var _wait := 0.0
 
 
-func _init() -> void:
-	super()
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-
-
 func fresh() -> void:
 	mark = ""
 	_mark_strokes.clear()
@@ -50,6 +50,13 @@ func fresh() -> void:
 
 func strokes() -> Array[PackedVector2Array]:
 	return _mark_strokes + _sign_strokes + _ring_strokes
+
+
+## Shows what was drawn on another sheet.
+func copy(other: SpellPaper) -> void:
+	_mark_strokes = other.strokes()
+	mark = other.mark
+	set_process(false)
 
 
 func sign_strokes() -> Array[PackedVector2Array]:
@@ -143,7 +150,7 @@ func _judge() -> void:
 			_check_ring()
 	else:
 		forget_mark()
-		hint.emit("The ink doesn't know that mark", "Copy one from the list. Tap it to see it on the paper.")
+		hint.emit("The ink doesn't know that mark", "Copy one from the left edge. Tap it to trace it here.")
 
 
 ## If the ring closes before the signs were judged, ones with no use are left out.
@@ -192,19 +199,17 @@ func _to_screen(point: Vector2) -> Vector2:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2(6, 8), size), Color(0, 0, 0, 0.3))
-	draw_texture_rect_region(ItemModels.SURFACES, Rect2(Vector2.ZERO, size), Rect2(0, 0, 64, 64), Color("f6eed8"))
 	var radius := size.x / 2.0 / EDGE
 	for n in 60:
-		draw_arc(size / 2.0, radius, TAU * n / 60, TAU * (n + 0.5) / 60, 3, Color(0.24, 0.28, 0.4, 0.45), 3.0)
+		draw_arc(size / 2.0, radius, TAU * n / 60, TAU * (n + 0.5) / 60, 3, Color(BookPrint.BLACK, 0.4), 3.0)
 	if guide and not mark:
-		draw_mark(self, guide, size / 2.0, radius * 0.6, Color(0.24, 0.28, 0.4, 0.22), 9.0)
+		draw_mark(self, guide, size / 2.0, radius * 0.6, Color(BookPrint.BLACK, 0.2), 9.0)
 	if guide_sign and _sign_strokes.is_empty():
-		for stroke in SignReader.model(guide_sign, guide):
+		for stroke in SignReader.model(guide_sign, mark if mark else guide):
 			var line := PackedVector2Array()
 			for point in stroke:
 				line.append(_to_screen(point))
-			draw_polyline(line, Color(SpellCard.SIGN, 0.42), 9.0, true)
+			draw_polyline(line, Color(BookPrint.RED, 0.45), 9.0, true)
 	for stroke in strokes() + [_live]:
 		_ink(stroke)
 
@@ -213,6 +218,7 @@ func _draw() -> void:
 ## corners. A round spot at every joint keeps tight turns from growing thorns.
 func _ink(stroke: PackedVector2Array) -> void:
 	var from := Vector2.ZERO
+	var wide := 0.0
 	for n in stroke.size():
 		var around := Vector2.ZERO
 		var count := 0
@@ -221,9 +227,16 @@ func _ink(stroke: PackedVector2Array) -> void:
 				around += stroke[k]
 				count += 1
 		var to := _to_screen(around / count)
-		draw_circle(to, 6.0, Hud.INK, true, -1.0, true)
-		if n > 0:
-			draw_line(from, to, Hud.INK, 12.0, true)
+		# A cut quill draws thick one way and thin the other.
+		var way := stroke[mini(n + 1, stroke.size() - 1)] - stroke[maxi(n - 1, 0)]
+		var nib := lerpf(THIN, THICK, absf(sin(way.angle() + NIB)))
+		if n == 0:
+			wide = nib
+		else:
+			var next := lerpf(wide, nib, clampf(from.distance_to(to) / THICK, 0.0, 0.6))
+			draw_line(from, to, Hud.INK, minf(wide, next), true)
+			wide = next
+		draw_circle(to, wide / 2.0, Hud.INK, true, -1.0, true)
 		from = to
 
 

@@ -7,7 +7,7 @@ const ROTS_IN := 25.0
 const WIDE := 1.7
 
 
-static func cast(sign_name: String, _power: int, target: Dictionary, thing: Thing, caster: SpellCaster, sheet: Thing) -> void:
+static func cast(sign_name: String, power: int, target: Dictionary, thing: Thing, caster: SpellCaster, sheet: Thing) -> void:
 	var old := Beanstalk.at_spot(target.at) if target.get("stuff", "") == "vine" else null
 	if old:
 		old.drink(4.0)
@@ -17,7 +17,7 @@ static func cast(sign_name: String, _power: int, target: Dictionary, thing: Thin
 		return
 	match sign_name:
 		"rise":
-			_beanstalk(target, caster)
+			_beanstalk(target, mini(power, 4) - 1, caster)
 		"":
 			if thing and thing.facts.has("soil") and not thing.bloomed:
 				_quicken(thing, caster, sheet)
@@ -25,8 +25,9 @@ static func cast(sign_name: String, _power: int, target: Dictionary, thing: Thin
 				_grow(thing, target, caster, sheet)
 
 
-static func _beanstalk(target: Dictionary, caster: SpellCaster) -> void:
-	var plan := Beanstalk.plan(target.at)
+## Every symbol after the first makes it taller, and it stays for longer.
+static func _beanstalk(target: Dictionary, more: int, caster: SpellCaster) -> void:
+	var plan := Beanstalk.plan(target.at, Beanstalk.TALL + 2.5 * more)
 	if plan.is_empty():
 		caster.hud.say("It has no room to grow")
 		return
@@ -34,7 +35,7 @@ static func _beanstalk(target: Dictionary, caster: SpellCaster) -> void:
 	stalk.player = caster.player
 	stalk.full = plan.full
 	stalk.lean = plan.lean
-	stalk.spell = SpellEffects.last("nature", "rise", Beanstalk.STAYS, caster)
+	stalk.spell = SpellEffects.last("nature", "rise", Beanstalk.STAYS + 20.0 * more, caster)
 	stalk.position = plan.at
 	caster.add_child(stalk)
 	var at: Vector3 = plan.at + Vector3.UP * 0.05

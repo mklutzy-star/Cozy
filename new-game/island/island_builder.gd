@@ -388,7 +388,9 @@ func _add_ground(root: Node3D, mask: Image) -> void:
 	paving.generate_mipmaps()
 	material.set_shader_parameter("paving", ImageTexture.create_from_image(paving))
 	var ground := _group(root, "Ground")
+	@warning_ignore("integer_division")
 	for cj in (VERTS - 1) / CHUNK_CELLS:
+		@warning_ignore("integer_division")
 		for ci in (columns - 1) / CHUNK_CELLS:
 			var highest := -INF
 			var vertices := PackedVector3Array()

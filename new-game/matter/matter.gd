@@ -26,9 +26,9 @@ const FLAME_REACH := 0.13
 ## A burning chair or a blaze on the ground heats things from further off.
 const BLAZE_REACH := 0.45
 ## Seconds each stuff burns for. Anything not listed doesn't burn.
-const BURNS_FOR := {"paper": 3.0, "leaf": 3.0, "thread": 3.0, "feather": 3.0, "wood": 25.0}
+const BURNS_FOR := {"paper": 3.0, "leaf": 3.0, "thread": 3.0, "feather": 3.0, "leather": 12.0, "wood": 25.0}
 ## Seconds beside a flame before each catches. Wood needs a big flame.
-const CATCH_AFTER := {"paper": 1.0, "leaf": 1.0, "thread": 1.0, "feather": 1.0, "wood": 6.0}
+const CATCH_AFTER := {"paper": 1.0, "leaf": 1.0, "thread": 1.0, "feather": 1.0, "leather": 4.0, "wood": 6.0}
 const METALS := ["iron", "brass"]
 const STAYS_DAMP := 90.0
 const STAYS_HOT := 20.0
@@ -36,7 +36,7 @@ const STAYS_STUCK := 60.0
 const STAYS_FROZEN := 45.0
 ## Kilograms per cubic metre, for floating.
 const DENSITY := {
-	"feather": 300.0, "paper": 800.0, "leaf": 500.0, "thread": 900.0, "wood": 600.0, "tallow": 900.0,
+	"feather": 300.0, "paper": 800.0, "leaf": 500.0, "thread": 900.0, "wood": 600.0, "leather": 850.0, "tallow": 900.0,
 	"clay": 1900.0, "iron": 3000.0, "brass": 8500.0,
 }
 

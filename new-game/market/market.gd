@@ -8,14 +8,16 @@ const POSTS: Array[Vector2] = [Vector2(292.6, -13.5), Vector2(294.6, -13.5)]
 const POST_HEIGHT := 1.2
 ## Things laid on the table: [item, x, z, turn], from the table's middle.
 const LAID_OUT := [
-	["plant", -0.58, -0.05, Vector3.ZERO], ["ink", -0.4, -0.05, Vector3.ZERO], ["quill", -0.27, 0.12, Vector3(0, 0.4, 1.5708)],
-	["paper", -0.12, 0.12, Vector3.ZERO], ["shard_1", -0.18, -0.16, Vector3(0, 0.3, 0)], ["shard_2", -0.02, -0.12, Vector3(0, 2.2, 0)],
+	["plant", -0.58, -0.05, Vector3.ZERO], ["ink", -0.4, -0.05, Vector3.ZERO], ["book", -0.41, 0.18, Vector3(0, 0.12, 0)],
+	["paper", -0.12, 0.12, Vector3.ZERO], ["quill", -0.035, 0.21, Vector3(0, -1.05, 1.5708)], ["shard_1", -0.18, -0.16, Vector3(0, 0.3, 0)], ["shard_2", -0.02, -0.12, Vector3(0, 2.2, 0)],
 	["shard_3", 0.28, -0.16, Vector3(0, 2.6, 0)], ["shard_4", 0.12, 0.12, Vector3(0, 1.2, 0)],
 	["slip", 0.3, 0.16, Vector3.ZERO], ["locket", 0.4, 0.24, Vector3(1.5708, 0, 0)], ["thread", 0.44, 0.06, Vector3.ZERO],
 	["candle", 0.42, -0.2, Vector3.ZERO], ["lantern", 0.6, -0.05, Vector3.ZERO],
 ]
+## How high above the table some start. The quill lies on the paper.
+const LIFTED := {"quill": 0.04, "locket": 0.02}
 ## Without these there is no magic, so the table never stays empty of them.
-const RESTOCKED := ["quill", "ink", "paper", "thread"]
+const RESTOCKED := ["book", "quill", "ink", "paper", "thread"]
 ## Things on the ground: [item, place, turn].
 const STOOD_OUT := [
 	["chair", Vector2(290, -15.75), Vector3.ZERO], ["pail", Vector2(291.1, -15.9), Vector3(0, 0.4, 0)],
@@ -80,7 +82,7 @@ func _stand_out(item: Array) -> void:
 
 
 func _lay_out(item: Array) -> void:
-	_place(item[0], _on_ground(TABLE) + Vector3(item[1], TABLE_TOP + (0.02 if item[0] in ["quill", "locket"] else 0.004), item[2]), item[3])
+	_place(item[0], _on_ground(TABLE) + Vector3(item[1], TABLE_TOP + LIFTED.get(item[0], 0.004), item[2]), item[3])
 
 
 func _place(id: String, at: Vector3, turn: Vector3) -> Thing:

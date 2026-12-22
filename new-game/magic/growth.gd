@@ -210,6 +210,7 @@ func _place_on_host(cell: int, tall: float, places: Array[Transform3D], customs:
 	var out := Vector3.UP
 	var least := INF
 	for attempt in 5:
+		@warning_ignore("integer_division")
 		var k := (randi() % (faces.size() / 3)) * 3
 		var at := (faces[k] + faces[k + 1] + faces[k + 2]) / 3.0
 		var crowded := 0.0

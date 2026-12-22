@@ -37,6 +37,8 @@ func _picture(model: String) -> Texture2D:
 	part.rotation = Vector3(0, 0.5, 0)
 	if model == "quill" or model == "besom":
 		part.rotation = Vector3(0, 0, -0.6)
+	elif model == "book":
+		part.rotation = Vector3(0.95, 0.45, 0)
 	room.add_child(part)
 	var bounds := part.transform * part.mesh.get_aabb()
 	var camera := Camera3D.new()

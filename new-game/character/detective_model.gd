@@ -10,7 +10,7 @@ const STANCES := {
 	"carry": [0.25, 0.12, 1.1],
 	"hang": [0.1, 0.42, 0.12],
 	"pour": [0.95, 0.1, 0.45],
-	"write": [0.75, -0.3, 1.15, 0.7, 0.25, 1.05],
+	"write": [0.75, -0.3, 1.15, 0.56, 0.12, 0.95],
 	"spell": [0.35, 0.2, 1.25],
 	"cast": [1.35, 0.14, 0.12],
 	# Casting. The left hand draws the seal off the sheet, then both let it go.
@@ -176,5 +176,6 @@ func _hold_arms(delta: float) -> void:
 		_arms[side].rotation.x = lerpf(_arms[side].rotation.x, _held_arms[first] - writing.y * 0.12, weight)
 		_arms[side].rotation.z = lerpf(_arms[side].rotation.z, _held_arms[first + 1] * (1.0 if side == 1 else -1.0) + writing.x * 0.14, weight)
 		_forearms[side].rotation.x = lerpf(_forearms[side].rotation.x, _held_arms[first + 2], weight)
-	# Whatever the arm does, a carried thing hangs upright.
-	right_hand.global_basis = global_basis.orthonormalized() * Basis(Vector3.RIGHT, -tilt)
+	# Whatever the arms do, a carried thing hangs upright.
+	left_hand.global_basis = global_basis.orthonormalized()
+	right_hand.global_basis = left_hand.global_basis * Basis(Vector3.RIGHT, -tilt)

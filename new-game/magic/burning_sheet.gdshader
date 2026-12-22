@@ -34,7 +34,7 @@ void vertex() {
 void fragment() {
 	vec3 drawn = texture(ink, UV).rgb;
 	float speck = hash(UV * 32.0);
-	vec3 color = vec3(0.86, 0.81, 0.69) * (0.94 + 0.06 * speck);
+	vec3 color = vec3(0.85, 0.77, 0.57) * (0.94 + 0.06 * speck);
 	float lit = smoothstep(0.0, 0.2, burn);
 	vec3 line = mix(vec3(0.1, 0.13, 0.21), glow.rgb, lit);
 

@@ -72,7 +72,7 @@ func _act_name(held: Thing) -> String:
 		return "Untie" if market.thread_tied and market.near_posts(player.global_position) else ""
 	if held.facts.has("spell"):
 		return "Cast"
-	if held.id == "quill":
+	if held.id == "quill" or held.id == "book":
 		return "Draw"
 	if held.id == "thread" and market.near_posts(player.global_position) and not market.thread_tied:
 		return "Tie"

@@ -5,8 +5,22 @@ extends RefCounted
 
 ## Turned over, a sign means the opposite.
 const NAMES := {"push": "Push", "pull": "Pull", "part": "Part", "join": "Join", "rise": "Rise", "rest": "Rest"}
+## What each does to a spell, as the book of marks puts it.
+const MEANS := {
+	"push": "Sends it away from you", "pull": "Draws things in", "part": "Opens things up", "join": "Brings things together",
+	"rise": "Lifts things up", "rest": "Keeps it still or close",
+}
 ## These are drawn on both sides of the mark, and the two together count as one.
 const ON_BOTH_SIDES := ["part", "join"]
+## The strokes of each sign, with y pointing out from the middle of the ring.
+const SHAPES := {
+	"push": [[[-0.13, 0.65], [0.0, 0.82], [0.13, 0.65]]],
+	"pull": [[[-0.13, 0.82], [0.0, 0.65], [0.13, 0.82]]],
+	"part": [[[-0.05, 0.63], [-0.13, 0.85]], [[0.05, 0.63], [0.13, 0.85]]],
+	"join": [[[-0.13, 0.63], [-0.05, 0.85]], [[0.13, 0.63], [0.05, 0.85]]],
+	"rise": [[[0.0, 0.63], [0.0, 0.87]]],
+	"rest": [[[-0.14, 0.74], [0.14, 0.74]]],
+}
 ## How far round the ring two strokes can be and still make one sign.
 const PAIRED := 0.5
 ## How far a V's corner stands out, as a share of its width.
@@ -154,14 +168,7 @@ static func _end(stroke: PackedVector2Array, outer: bool) -> Vector2:
 
 ## The strokes of a sign as it should be drawn round this mark.
 static func model(sign_name: String, spell := "") -> Array[PackedVector2Array]:
-	var shape: Array = {
-		"push": [[[-0.09, 0.62], [0.0, 0.74], [0.09, 0.62]]],
-		"pull": [[[-0.09, 0.75], [0.0, 0.63], [0.09, 0.75]]],
-		"part": [[[-0.035, 0.6], [-0.09, 0.76]], [[0.035, 0.6], [0.09, 0.76]]],
-		"join": [[[-0.09, 0.6], [-0.035, 0.76]], [[0.09, 0.6], [0.035, 0.76]]],
-		"rise": [[[0.0, 0.6], [0.0, 0.78]]],
-		"rest": [[[-0.1, 0.69], [0.1, 0.69]]],
-	}[sign_name]
+	var shape: Array = SHAPES[sign_name]
 	var places: Array = [-PI / 2.0, PI / 2.0] if sign_name in ON_BOTH_SIDES else [0.0]
 	# Nature's mark has arms where the others leave room, so its signs go between.
 	var aside := PI / 4.0 if spell == "nature" else 0.0

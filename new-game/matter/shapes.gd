@@ -164,18 +164,18 @@ static func dust_ring(at: Vector3, color: Color, reach: float, amount := 18) -> 
 
 ## Small square sparks that drift up from a fire, for as long as it burns.
 static func embers(tall: float) -> CPUParticles3D:
-	var sparks := _scatter(Vector3(0, tall * 0.5, 0), int(clampf(tall * 16.0, 4.0, 14.0)), tall * 0.2, tall * 2.2, 1.3, 0.4)
-	sparks.one_shot = false
-	sparks.explosiveness = 0.0
-	sparks.mesh = _square_mesh()
-	sparks.material_override = _glint(Color("ffb14e"))
-	sparks.scale_amount_min = 0.012
-	sparks.scale_amount_max = 0.026
-	sparks.scale_amount_curve = _curve([Vector2(0, 1), Vector2(0.7, 0.8), Vector2(1, 0)])
-	sparks.tangential_accel_min = -1.5
-	sparks.tangential_accel_max = 1.5
-	sparks.gravity = Vector3(0, 0.6, 0)
-	return sparks
+	var glows := _scatter(Vector3(0, tall * 0.5, 0), int(clampf(tall * 16.0, 4.0, 14.0)), tall * 0.2, tall * 2.2, 1.3, 0.4)
+	glows.one_shot = false
+	glows.explosiveness = 0.0
+	glows.mesh = _square_mesh()
+	glows.material_override = _glint(Color("ffb14e"))
+	glows.scale_amount_min = 0.012
+	glows.scale_amount_max = 0.026
+	glows.scale_amount_curve = _curve([Vector2(0, 1), Vector2(0.7, 0.8), Vector2(1, 0)])
+	glows.tangential_accel_min = -1.5
+	glows.tangential_accel_max = 1.5
+	glows.gravity = Vector3(0, 0.6, 0)
+	return glows
 
 
 ## Square sparks thrown out in every direction from a blow.
