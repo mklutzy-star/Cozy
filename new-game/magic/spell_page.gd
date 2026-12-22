@@ -18,6 +18,7 @@ const INDEX := 88.0
 const RISES_IN := 0.3
 ## Letters of the words at the head of the page.
 const TITLE := 32
+const BODY := 21
 ## How dark the pages are as they bend down into the spine: [pixels away, dark].
 const SPINE := [[0.0, 0.62], [7.0, 0.36], [26.0, 0.17], [64.0, 0.06], [120.0, 0.0]]
 
@@ -38,10 +39,13 @@ var _ribbon := Bookmark.new()
 var _title := Label.new()
 var _body := Label.new()
 var _again := InkButton.new("Clear", 35.0)
+var _undo := InkButton.new("Undo", 35.0)
 var _leave := InkButton.new("Close", 35.0)
 ## Size of one page.
 var _page := Vector2.ZERO
 var _moving: Tween
+## Which leaf of symbols the ribbon turns to: the last one that was open.
+var _symbols_at := 0
 
 
 func _ready() -> void:
@@ -61,7 +65,7 @@ func _ready() -> void:
 		_book.add_child(tab)
 	_leaf = SpellsLeaf.new()
 	_book.add_child(_leaf)
-	for part: Control in [_turning, _bends, paper, _title, _body, _again, _leave, _ribbon]:
+	for part: Control in [_turning, _bends, paper, _title, _body, _again, _undo, _leave, _ribbon]:
 		_book.add_child(part)
 	_bends.draw.connect(_draw_bends)
 	for text: Label in [_title, _body]:
@@ -71,14 +75,14 @@ func _ready() -> void:
 		text.visible_characters_behavior = TextServer.VC_GLYPHS_LTR
 	_title.add_theme_font_override("font", BookPrint.TYPE)
 	_body.add_theme_font_override("font", BookPrint.HAND)
-	_body.add_theme_font_size_override("font_size", 21)
 	_body.add_theme_constant_override("line_spacing", -2)
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD
 	paper.mark_read.connect(_on_mark_read)
-	paper.signs_read.connect(_on_signs_read)
+	paper.symbol_read.connect(_on_symbol_read)
 	paper.guides.changed.connect(_on_symbols_moved)
 	_ribbon.pulled.connect(_on_ribbon)
 	_again.pressed.connect(_on_clear)
+	_undo.pressed.connect(_on_undo)
 	_leave.pressed.connect(closed.emit)
 	resized.connect(_arrange)
 	_arrange()
@@ -134,6 +138,10 @@ func say(title: String, body: String) -> void:
 	var wide := BookPrint.TYPE.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, TITLE).x
 	_title.add_theme_font_size_override("font_size", mini(TITLE, int(TITLE * (_title.size.x - 24.0) / maxf(wide, 1.0))))
 	_title.text = title
+	var points := BODY
+	while points > 13 and BookPrint.HAND.get_multiline_string_size(body, HORIZONTAL_ALIGNMENT_CENTER, _body.size.x, points).y - body.length() * points / _body.size.x > _body.size.y:
+		points -= 1
+	_body.add_theme_font_size_override("font_size", points)
 	_body.text = body
 	var writing := create_tween().set_parallel()
 	writing.tween_property(_title, "visible_ratio", 1.0, 0.16).from(0.0)
@@ -168,8 +176,19 @@ func _on_tab(id: String) -> void:
 	_tell()
 
 
+## The first time it clears the ink, and then the red symbols as well.
 func _on_clear() -> void:
+	if paper.is_clean():
+		symbol = ""
+		paper.guides.clear()
 	paper.fresh()
+	_mark_chosen()
+	_tell()
+
+
+func _on_undo() -> void:
+	paper.undo()
+	_mark_chosen()
 	_tell()
 
 
@@ -177,28 +196,44 @@ func _on_ribbon() -> void:
 	if _leaf is SymbolsLeaf:
 		_turn_to(SpellsLeaf.new(element))
 	else:
-		_turn_to(SymbolsLeaf.new())
+		_turn_to(SymbolsLeaf.new(_symbols_at))
+
+
+## The printer's hands at the foot of the leaf.
+func _on_leaf(number: int) -> void:
+	_symbols_at = number
+	_turn_to(SymbolsLeaf.new(number))
 
 
 func _on_spell(card: SpellCard) -> void:
-	_choose_symbol(card.sign_name)
+	_choose_sign(card.sign_name)
 
 
-## A symbol is put on the page to trace, or taken off it again.
+## A sign is put on the page to trace, or taken off it again. Every tap on a
+## modifier adds another.
 func _on_symbol(card: SymbolCard) -> void:
-	if _can_use(card.sign_name):
-		_choose_symbol("" if symbol == card.sign_name else card.sign_name)
+	if not _can_use(card.id):
+		return
+	if card is SignCard:
+		_choose_sign("" if symbol == card.id else card.id)
+	elif paper.guides.add(card.id):
+		_mark_chosen()
+		_tell(card.id)
+	else:
+		_say_full()
+
+
+func _on_taken_off(card: ModifierCard) -> void:
+	paper.take_off(card.id)
+	_mark_chosen()
+	_tell()
 
 
 ## Dragged off its leaf, a symbol goes wherever on the sheet the player puts it.
 func _on_symbol_lifted(card: SymbolCard, at: Vector2) -> void:
-	if not _can_use(card.sign_name):
-		return
-	if card.sign_name == symbol and paper.guides.is_full():
-		hint.emit("That's as strong as it gets", "Slide the ones on your page by their knobs.")
-		return
-	paper.guides.lift(card.sign_name, paper.on_sheet(at))
-	hint.emit("Choose a place for %s" % SignReader.NAMES[card.sign_name], "It goes between the mark and the ring.\nLet go where you want to draw it.")
+	if _can_use(card.id):
+		paper.guides.lift(card.id, paper.on_sheet(at))
+		hint.emit("Choose a place for %s" % Symbols.title(card.id), "It goes between the mark and the ring.\nLet go where you want to draw it.")
 
 
 func _on_symbol_dragged(at: Vector2) -> void:
@@ -207,36 +242,40 @@ func _on_symbol_dragged(at: Vector2) -> void:
 
 func _on_symbol_dropped(at: Vector2) -> void:
 	_on_symbol_dragged(at)
-	paper.guides.let_go()
+	if not paper.guides.let_go():
+		_say_full()
+
+
+func _say_full() -> void:
+	hint.emit("This ring has no room left", "Slide a red symbol off the ring by its knob, or tap the minus sign beside it in the book.")
 
 
 func _on_symbols_moved() -> void:
-	_drop_old_ink()
+	paper.forget_signs(symbol)
 	_mark_chosen()
 	_tell()
 
 
-func _choose_symbol(sign_name: String) -> void:
+func _choose_sign(sign_name: String) -> void:
 	symbol = sign_name
 	_on_symbols_moved()
 
 
-## The ink of another symbol fades, so that the two don't mix.
-func _drop_old_ink() -> void:
-	if not paper.symbols()[0] in ["", symbol]:
-		paper.forget_signs()
-
-
-## The tabs it works on tug, unless one of them is already out.
-func _can_use(sign_name: String) -> bool:
-	var those := SpellBook.elements_for(sign_name)
+## Modifiers go with every mark. For a sign, the tabs it works on tug, unless one of
+## them is already out.
+func _can_use(id: String) -> bool:
+	if not Symbols.SIGNS.has(id):
+		if not id in Symbols.READY:
+			hint.emit("The ink doesn't know %s yet" % Symbols.title(id), "%s It will come." % Symbols.facts(id).does)
+		return id in Symbols.READY
+	var those := SpellBook.elements_for(id)
 	if element in those:
 		return true
 	for tab in _tabs:
 		if tab.spell in those:
 			tab.beckon()
 	if element:
-		hint.emit("%s doesn't change %s yet" % [SignReader.NAMES[sign_name], SpellBook.SPELLS[element].element], "It works with %s." % _list(those))
+		hint.emit("%s doesn't change %s yet" % [Symbols.title(id), SpellBook.SPELLS[element].element], "It works with %s." % _list(those))
 		return false
 	return true
 
@@ -246,7 +285,7 @@ func _mark_chosen() -> void:
 	for tab in _tabs:
 		tab.on = tab.spell == element
 	if _leaf is SymbolsLeaf:
-		_leaf.show_for(element, symbol)
+		_leaf.show_for(element, paper.guides)
 	else:
 		_leaf.show_chosen(symbol)
 	paper.guide = element
@@ -262,6 +301,8 @@ func _turn_to(leaf: BookLeaf) -> void:
 		leaf.lifted.connect(_on_symbol_lifted)
 		leaf.dragged.connect(_on_symbol_dragged)
 		leaf.dropped.connect(_on_symbol_dropped)
+		leaf.taken_off.connect(_on_taken_off)
+		leaf.turned.connect(_on_leaf)
 	else:
 		leaf.chosen.connect(_on_spell)
 	leaf.position = before.position
@@ -273,12 +314,20 @@ func _turn_to(leaf: BookLeaf) -> void:
 
 # --- What to do next -----------------------------------------------------------------
 
-func _tell() -> void:
+## `about` is a modifier that was just added or drawn.
+func _tell(about := "") -> void:
+	var modifiers := paper.guides.modifiers()
+	var title := Symbols.title(about) if about else ""
 	if element:
 		var words := SpellBook.words(element, symbol)
-		hint.emit(_strong(words.name, paper.guides.count()), "%s %s" % [words.does, _next_steps()])
+		var all := Manner.sentence(element, symbol, modifiers)
+		hint.emit(title if title else _strong(words.name, paper.guides.count(symbol)), "%s %s" % [all if all else words.does, _next_steps()])
+	elif about:
+		hint.emit(title, " ".join([Symbols.facts(about).does, Symbols.facts(about).get("example", ""), "Now choose a mark."]))
 	elif symbol:
-		hint.emit(SignReader.NAMES[symbol], "%s. Tap %s to use it." % [SignReader.MEANS[symbol], _list(SpellBook.elements_for(symbol), "or")])
+		hint.emit(Symbols.title(symbol), "%s. Tap %s to use it." % [Symbols.facts(symbol).does, _list(SpellBook.elements_for(symbol), "or")])
+	elif not modifiers.is_empty():
+		hint.emit("Now choose a mark", "The symbols on your page work with any of the seven.")
 	else:
 		hint.emit("Draw a mark, then a ring round it", "Tap a mark on the left edge to see its spells,\nor the red ribbon to see the symbols.")
 
@@ -314,24 +363,29 @@ func _on_mark_read(spell: String) -> void:
 			_mark_chosen()
 		else:
 			_turn_to(SpellsLeaf.new(element))
-	if symbol:
+	if symbol or paper.guides.modifiers():
 		_tell()
 		return
 	var words := SpellBook.words(spell)
 	hint.emit("%s: %s" % [words.element, words.name], "%s Add a symbol to change it, or draw the ring." % words.does)
 
 
-func _on_signs_read(sign_name: String, count: int) -> void:
-	if element in SpellBook.elements_for(sign_name):
-		var words := SpellBook.words(element, sign_name)
-		paper.note_symbols(sign_name)
-		_mark_chosen()
-		hint.emit(_strong(words.name, count), "%s %s" % [words.does, "Trace the next one, or draw the ring." if paper.guides.left() else "Now draw the ring."])
-	elif sign_name == "half":
-		hint.emit("That's half of a symbol", "Draw its other line beside it.")
+func _on_symbol_read(drawn: DrawnSymbol) -> void:
+	var id := drawn.id
+	if Symbols.SIGNS.has(id) and not element in SpellBook.elements_for(id):
+		if drawn.strokes.size() == 1 and SpellBook.signs_for(element).any(func(other: String) -> bool: return other in Symbols.ON_BOTH_SIDES):
+			hint.emit("That's half of a symbol", "Draw its other line beside it.")
+			return
+		paper.forget(drawn)
+		hint.emit("Nothing happens to the ink", "%s doesn't change %s yet." % [Symbols.title(id), SpellBook.SPELLS[element].element])
+	elif not Symbols.SIGNS.has(id) and not _can_use(id):
+		paper.forget(drawn)
 	else:
-		paper.forget_signs()
-		hint.emit("Nothing happens to the ink", "%s doesn't change %s yet." % [SignReader.NAMES[sign_name], SpellBook.SPELLS[element].element])
+		if Symbols.SIGNS.has(id):
+			paper.forget_signs(id)
+		paper.guides.follow(drawn, paper.symbols)
+		_tell("" if Symbols.SIGNS.has(id) else id)
+	_mark_chosen()
 
 
 # --- The book itself --------------------------------------------------------------------
@@ -361,6 +415,7 @@ func _arrange() -> void:
 	paper.guides.page = Rect2(Vector2(_page.x, 0) - paper.position, _page)
 	# The buttons are up here because a hand that draws rests lower down.
 	_again.position = Vector2(_page.x + 14.0, 14)
+	_undo.position = _again.position + Vector2(0, _again.size.y + 6.0)
 	_leave.position = Vector2(_page.x * 2.0 - _leave.size.x - 14.0, 14)
 	var between := _leave.position.x - _again.position.x - _again.size.x - 12.0
 	_title.position = Vector2(_page.x * 1.5 - between / 2.0, 12)

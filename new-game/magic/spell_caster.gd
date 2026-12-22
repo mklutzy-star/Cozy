@@ -114,9 +114,9 @@ func _close_page() -> void:
 
 ## The ring is closed: the drawn sheet goes into the bag, ready to cast.
 func _keep() -> void:
-	var signs := page.paper.symbols()
-	var drawn := _make_spell(page.paper.mark, page.paper.strokes(), signs[0], signs[1])
-	var words := SpellBook.words(page.paper.mark, signs[0])
+	var paper := page.paper
+	var its_sign := paper.sign_drawn()
+	var drawn := _make_spell(paper.mark, paper.strokes(), its_sign[0], its_sign[1], paper.modifiers(), paper.lean())
 	Inventory.current.use_sheet_and_dip()
 	_stop_drawing()
 	market.add_child(drawn)
@@ -125,35 +125,44 @@ func _keep() -> void:
 	hud.send_to_slot(page.tear_out(), slot)
 	if slot < Inventory.HOTBAR:
 		Inventory.current.select(slot)
-		hud.say(words.name, "Point the crosshair, hold Cast to aim, and let go. Or keep it for later.")
+		hud.say(drawn.facts.name, "Point the crosshair, hold Cast to aim, and let go. Or keep it for later.")
 	else:
-		hud.say(words.name, "It's in your bag. Tap it there to bring it to the hotbar.")
+		hud.say(drawn.facts.name, "It's in your bag. Tap it there to bring it to the hotbar.")
 
 
-## A spell with its mark drawn perfectly, for testing.
-func ready_made(spell: String, sign_name := "") -> Thing:
+## A spell drawn perfectly, for testing.
+func ready_made(spell: String, sign_name := "", modifiers: Array[String] = []) -> Thing:
 	var strokes: Array[PackedVector2Array] = []
 	for line: PackedVector2Array in MarkReader.marks[spell]:
-		strokes.append(line * Transform2D(0.0, Vector2.ONE * 0.6, 0.0, Vector2.ZERO))
-	if sign_name:
-		strokes.append_array(SignReader.model(sign_name, spell))
+		strokes.append(line * Transform2D(0.0, Vector2.ONE * SpellPaper.MARK, 0.0, Vector2.ZERO))
+	var guides := SymbolGuides.new()
+	guides.make_room(strokes)
+	guides.choose(sign_name)
+	for id in modifiers:
+		guides.add(id)
+	for symbol in guides.placed():
+		strokes.append_array(Symbols.at(symbol.id, symbol.place))
 	var ring := PackedVector2Array()
 	for n in 49:
 		ring.append(Vector2.from_angle(TAU * n / 48.0))
 	strokes.append(ring)
-	return _make_spell(spell, strokes, sign_name, 1)
+	var made := _make_spell(spell, strokes, sign_name, 1, guides.modifiers())
+	guides.free()
+	return made
 
 
 ## A drawn sheet as an item.
-func _make_spell(spell: String, strokes: Array[PackedVector2Array], sign_name: String, power: int) -> Thing:
+func _make_spell(spell: String, strokes: Array[PackedVector2Array], sign_name: String, power: int, modifiers: Array[Dictionary], lean := Vector2.ZERO) -> Thing:
 	var words := SpellBook.words(spell, sign_name)
 	var ink := _ink_on_sheet(strokes)
 	var drawn := Items.make("spell")
 	drawn.facts.spell = spell
 	drawn.facts.sign = sign_name
 	drawn.facts.power = power
-	drawn.facts.name = words.name
-	drawn.note = words.does + " Hold Cast to aim, and let go to cast."
+	drawn.facts.modifiers = modifiers
+	drawn.facts.lean = lean
+	drawn.facts.name = Manner.title(spell, sign_name, modifiers)
+	drawn.note = (words.does if modifiers.is_empty() else Manner.sentence(spell, sign_name, modifiers)) + " Hold Cast to aim, and let go to cast."
 	drawn.skin = _sheet_skin.duplicate()
 	drawn.skin.set_shader_parameter("ink", ImageTexture.create_from_image(ink))
 	drawn.skin.set_shader_parameter("glow", words.color)

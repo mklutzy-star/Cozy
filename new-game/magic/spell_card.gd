@@ -35,7 +35,7 @@ func touch_down(_at: Vector2) -> void:
 func _draw() -> void:
 	var words := SpellBook.words(spell, sign_name)
 	BookPrint.plate(self, BookPrint.PLATE, BookPrint.RING, spell, sign_name)
-	BookPrint.row(self, words.name, "The mark and %s" % SignReader.NAMES[sign_name] if sign_name else "The mark alone", words.does)
+	BookPrint.row(self, words.name, "The mark and %s" % Symbols.title(sign_name) if sign_name else "The mark alone", words.does)
 	if on:
 		# A printer's hand points at the one on the page.
 		BookPrint.line(self, "☞", Vector2(size.x - 44.0, 24), 40, 34, BookPrint.RED)

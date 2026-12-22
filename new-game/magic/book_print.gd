@@ -20,9 +20,10 @@ static func line(on: CanvasItem, text: String, at: Vector2, width: float, points
 	on.draw_string(font, at + Vector2(0, points * 0.3), text, align, width, points, color)
 
 
-## A paragraph from the top down.
-static func lines(on: CanvasItem, text: String, at: Vector2, width: float, points: int, color := BLACK, font := TYPE, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
+## A paragraph from the top down. Returns where it ends.
+static func lines(on: CanvasItem, text: String, at: Vector2, width: float, points: int, color := BLACK, font := TYPE, align := HORIZONTAL_ALIGNMENT_LEFT) -> float:
 	on.draw_multiline_string(font, at + Vector2(0, font.get_ascent(points)), text, align, width, points, -1, color)
+	return at.y + font.get_multiline_string_size(text, align, width, points).y
 
 
 ## The whole drawing a spell takes: its mark, its symbol in red, and the ring.
@@ -30,24 +31,25 @@ static func plate(on: CanvasItem, middle: Vector2, ring: float, spell: String, s
 	if closed:
 		on.draw_arc(middle, ring, 0, TAU, 48, BLACK, ring * 0.055, true)
 	if spell:
-		SpellPaper.draw_mark(on, spell, middle, ring * 0.6, BLACK, ring * 0.07)
+		SpellPaper.draw_mark(on, spell, middle, ring * SpellPaper.MARK, BLACK, ring * 0.065)
 	if sign_name:
-		for stroke in SignReader.model(sign_name, spell):
-			var path := PackedVector2Array()
-			for point in stroke:
-				path.append(middle + point * ring)
-			on.draw_polyline(path, red, ring * 0.1, true)
+		strokes(on, Symbols.at(sign_name, Symbols.usual_place(sign_name)), Transform2D(0.0, middle), ring, red, ring * 0.09)
 
 
-## A symbol by itself, as it looks at the top of the ring.
-static func symbol(on: CanvasItem, middle: Vector2, sign_name: String, color: Color, large := 1.0) -> void:
-	for line_of_it: Array in SignReader.SHAPES[sign_name]:
+## A symbol by itself, as it looks at the top of the ring. `reach` is half its size.
+static func symbol(on: CanvasItem, middle: Vector2, id: String, color: Color, reach: float, wide: float, other := false) -> void:
+	strokes(on, Symbols.strokes(id, other), Transform2D(0.0, middle), reach, color, wide)
+
+
+## Lines with round ends, laid out by `place` and this many times larger.
+static func strokes(on: CanvasItem, lines_of_it: Array[PackedVector2Array], place: Transform2D, large: float, color: Color, wide: float) -> void:
+	for stroke in lines_of_it:
 		var path := PackedVector2Array()
-		for point: Array in line_of_it:
-			path.append(middle + Vector2(point[0], 0.74 - point[1]) * 190.0 * large)
-		on.draw_polyline(path, color, 7.0 * large, true)
-		for end: Vector2 in path:
-			on.draw_circle(end, 3.5 * large, color, true, -1.0, true)
+		for point in stroke:
+			path.append(place * (point * large))
+		on.draw_polyline(path, color, wide, true)
+		for corner in path if path.size() < 12 else PackedVector2Array([path[0], path[-1]]):
+			on.draw_circle(corner, wide / 2.0, color, true, -1.0, true)
 
 
 ## A row of a page: the drawing on the left, and what it is beside it.

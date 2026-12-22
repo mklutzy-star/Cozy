@@ -1,55 +1,64 @@
 class_name SymbolGuides
 extends Control
 ## The red symbols on the sheet that show where to draw. They sit between the mark
-## and the ring and turn to face out from the middle. A knob beside each slides
-## it round. Off the page, a symbol hangs above the finger that carries it.
-## Everything here is in the sheet's measure, where the ring is 1.0 from the middle.
+## and the ring and turn to face out from the middle. A knob outside the ring
+## slides each of them round. Off the page, a symbol hangs above the finger that
+## carries it. Everything here is in the sheet's measure, where the ring is 1.0
+## from the middle.
 
 ## Something was put down or taken away.
 signal changed
 
-## As many as make a spell stronger. Two pairs are all that fit.
-const MOST := 4
-const MOST_PAIRS := 2
-## How far out their middles are.
-const OUT := 0.75
-## How far round the ring from each other they have to be.
-const APART := 0.78
+## How far round the ring from each other they have to be. Ten fit.
+const APART := 0.62
 ## A mark that reaches further out than this is in the way.
-const ROOM := 0.57
-## The knob is this far round from its symbol, and this large to a finger.
-const KNOB := 0.44
-const KNOB_TOUCH := 27.0
+const ROOM := 0.61
+## Places to fill first, as angles from the top in degrees.
+const PLACES := [0, 180, 108, -108, 72, -72, 36, -36, 144, -144]
+## How far out the knobs are, and where a finger takes hold of one: no further in
+## than this, so that it doesn't get in the way of drawing the ring.
+const KNOB := 1.1
+const KNOB_FROM := 1.055
+const KNOB_TOUCH := 30.0
+## Dragged further out than this by its knob, a symbol goes back in the book.
+const GONE := 1.5
 ## A carried symbol is this far above the finger, which would hide it.
 const LIFT := Vector2(0, -0.3)
 const BINS := 72
 const PALE := 0.45
 
 
-## One place on the sheet to draw the symbol, as an angle from the top.
+## One place on the sheet to draw a symbol, as an angle from the top.
 class Guide:
+	var symbol := ""
+	## What it was put down as. "" if it is only here because something was drawn.
+	var meant := ""
 	var place := 0.0
 	## Where it looks to be, on its way there.
 	var shown := 0.0
-	## Which way round the knob is.
-	var side := 1.0
-	## The player chose this place. Otherwise it goes where the element has room.
+	## The player chose this place.
 	var by_hand := false
 	var inked := false
 	## 1 when it has just been put down, then less.
 	var fresh := 1.0
 
 
-var sign_name := ""
 ## The page in this Control's own pixels. Let go outside it, a symbol goes away.
 var page := Rect2()
+## The one of the six signs that is on the sheet, or "".
+var sign_name: String:
+	get:
+		for guide in _guides:
+			if Symbols.SIGNS.has(guide.symbol):
+				return guide.symbol
+		return ""
 
 var _guides: Array[Guide] = []
-var _element := ""
 var _hand := Vector2.ZERO
 var _carried: Guide
-var _carried_sign := ""
 var _by_knob := false
+## False when there is nowhere to put the carried one.
+var _fits := true
 ## 0 while the carried symbol hangs above the finger, 1 when it sits in its place.
 var _seated := 0.0
 var _band := 0.0
@@ -71,15 +80,56 @@ func _init() -> void:
 
 # --- What is on the sheet ----------------------------------------------------------
 
-## Puts one of these in its usual place, or takes them all away.
+## Puts another of these in the first free place. False if there is none.
+func add(which: String) -> bool:
+	var guide := _new_guide(which)
+	guide.place = _usual_place(which, guide)
+	if is_nan(guide.place):
+		return false
+	guide.shown = guide.place
+	_guides.append(guide)
+	queue_redraw()
+	return true
+
+
+## Puts this one of the six signs on the sheet instead of any other, or takes it
+## off. Modifiers stay.
 func choose(which: String) -> void:
 	if which == sign_name:
 		return
-	sign_name = which
-	_guides.clear()
+	_guides = _guides.filter(func(guide: Guide) -> bool: return not Symbols.SIGNS.has(guide.symbol))
 	if which:
-		_add(_free_place(SignReader.usual_place(which, _element), null))
+		add(which)
 	queue_redraw()
+
+
+func clear() -> void:
+	_guides.clear()
+	queue_redraw()
+
+
+## Takes one of these off the sheet, if possible one that isn't drawn yet.
+func take_off(which: String) -> Guide:
+	var those := _guides.filter(func(guide: Guide) -> bool: return guide.symbol == which)
+	if those.is_empty():
+		return null
+	those.sort_custom(func(a: Guide, b: Guide) -> bool: return b.inked and not a.inked)
+	_guides.erase(those[0])
+	queue_redraw()
+	return those[0]
+
+
+## Every modifier on the sheet, drawn or not: {id, place}.
+func modifiers() -> Array[Dictionary]:
+	return placed().filter(func(one: Dictionary) -> bool: return not Symbols.SIGNS.has(one.id))
+
+
+## Every symbol on the sheet, drawn or not: {id, place}.
+func placed() -> Array[Dictionary]:
+	var those: Array[Dictionary] = []
+	for guide in _guides:
+		those.append({id = guide.symbol, place = guide.place})
+	return those
 
 
 ## How many are still to be drawn.
@@ -87,17 +137,13 @@ func left() -> int:
 	return _guides.filter(func(guide: Guide) -> bool: return not guide.inked).size()
 
 
-func count() -> int:
-	return _guides.size()
-
-
-func is_full() -> bool:
-	return _guides.size() >= (MOST_PAIRS if sign_name in SignReader.ON_BOTH_SIDES else MOST)
+## How many of this symbol are on the sheet, drawn or not.
+func count(which: String) -> int:
+	return _guides.filter(func(guide: Guide) -> bool: return guide.symbol == which).size()
 
 
 ## The mark changed, so they move out of its way.
-func make_room(mark: Array[PackedVector2Array], element: String) -> void:
-	_element = element
+func make_room(mark: Array[PackedVector2Array]) -> void:
 	_reach.fill(0.0)
 	for stroke in mark:
 		for n in range(1, stroke.size()):
@@ -108,66 +154,78 @@ func make_room(mark: Array[PackedVector2Array], element: String) -> void:
 				_reach[bin] = maxf(_reach[bin], point.length())
 	for guide in _guides:
 		if not guide.inked:
-			guide.place = _free_place(guide.place if guide.by_hand else SignReader.usual_place(sign_name, element), guide)
-			guide.side = _free_side(guide)
+			var place := _free_place(guide.symbol, guide.place, guide)
+			if not is_nan(place):
+				guide.place = place
 
 
 ## Notes which of them have been drawn over.
-func note_ink(strokes: Array[PackedVector2Array]) -> void:
+func note_ink(drawn: Array[DrawnSymbol]) -> void:
 	for guide in _guides:
-		guide.inked = guide.inked or _sides(sign_name, guide.place).all(func(side: float) -> bool: return _ink_near(strokes, side) > 0.6 * _length())
+		guide.inked = guide.inked or _covered(guide, drawn)
 	queue_redraw()
 
 
+func _covered(guide: Guide, drawn: Array[DrawnSymbol]) -> bool:
+	return Symbols.sides(guide.symbol, guide.place).all(func(side: float) -> bool: return _ink_near(drawn, side) > 0.6 * _length(guide.symbol))
+
+
+## Whether what was drawn at this place is still less than the symbol shown there.
+func unfinished(drawn: DrawnSymbol) -> bool:
+	var guide := near(drawn.place)
+	return guide != null and not guide.inked and drawn.ink() < 0.6 * _length(guide.symbol)
+
+
+## All the ink is gone, so they show again as they were.
 func forget_ink() -> void:
-	for guide in _guides:
-		guide.inked = false
+	for guide in _guides.duplicate():
+		_unmark(guide)
 	queue_redraw()
 
 
-## A symbol was read from the ink. If it was drawn somewhere else than the guides
-## showed, one of them moves there.
-func follow(which: String, strokes: Array[PackedVector2Array]) -> void:
-	if which != sign_name:
-		sign_name = which
-		_guides.clear()
-	for stroke in strokes:
-		var there := Vector2.UP.angle_to(SignReader.middle(stroke))
-		var guide := _near(there)
+## The ink of this one is gone.
+func forget(drawn: DrawnSymbol) -> void:
+	var guide := near(drawn.place)
+	if guide:
+		_unmark(guide)
+	queue_redraw()
+
+
+func _unmark(guide: Guide) -> void:
+	guide.inked = false
+	guide.symbol = guide.meant
+	if guide.meant == "":
+		_guides.erase(guide)
+
+
+## A symbol was read. If it isn't what a guide showed, one of them changes to it.
+func follow(drawn: DrawnSymbol, all: Array[DrawnSymbol]) -> void:
+	var guide := near(drawn.place)
+	if guide == null:
+		# Drawn somewhere else than its guide showed.
+		for other in _guides:
+			if other.symbol == drawn.id and not other.inked:
+				guide = other
+				break
 		if guide == null:
-			for other in _guides:
-				if not other.inked and (guide == null or _away(other, there) < _away(guide, there)):
-					guide = other
-			if guide == null:
-				guide = _add(there)
-			guide.place = _middle_of_ink(strokes, there)
-			guide.shown = guide.place
-			guide.by_hand = true
-		guide.inked = true
+			guide = Guide.new()
+			guide.shown = drawn.place
+			guide.fresh = 0.0
+			_guides.append(guide)
+		guide.place = drawn.place
+		guide.by_hand = true
+	guide.symbol = drawn.id
+	guide.inked = guide.meant != drawn.id or _covered(guide, all)
+	drawn.by_hand = guide.by_hand
 	queue_redraw()
 
 
-## The symbol that each stroke was most likely meant for.
-func hints(strokes: Array[PackedVector2Array]) -> Array[String]:
-	var meant: Array[String] = []
-	for stroke in strokes:
-		meant.append(sign_name if _near(Vector2.UP.angle_to(SignReader.middle(stroke))) else "")
-	return meant
-
-
-## Whether a stroke runs along one of them.
-func follows(stroke: PackedVector2Array) -> bool:
+## The guide at this place, if there is one.
+func near(place: float) -> Guide:
 	for guide in _guides:
-		for line in SignReader.at(sign_name, guide.place):
-			var off := 0.0
-			for point in stroke:
-				var least := INF
-				for n in range(1, line.size()):
-					least = minf(least, point.distance_to(Geometry2D.get_closest_point_to_segment(point, line[n - 1], line[n])))
-				off += least / stroke.size()
-			if off < 0.09:
-				return true
-	return false
+		if _away(guide, place) < APART / 2.0:
+			return guide
+	return null
 
 
 # --- Carrying ---------------------------------------------------------------------------
@@ -178,9 +236,8 @@ func carrying() -> bool:
 
 ## Lifts a new one off its leaf.
 func lift(which: String, at: Vector2) -> void:
-	_carried = Guide.new()
+	_carried = _new_guide(which)
 	_carried.by_hand = true
-	_carried_sign = which
 	_by_knob = false
 	_seated = 0.0
 	_hand = at
@@ -188,12 +245,13 @@ func lift(which: String, at: Vector2) -> void:
 
 ## Takes hold of the knob here, if there is one.
 func grab(at: Vector2) -> bool:
+	if at.length() < KNOB_FROM:
+		return false
 	for guide in _guides:
 		if not guide.inked and _px(_knob(guide)).distance_to(_px(at)) < KNOB_TOUCH:
 			_guides.erase(guide)
 			guide.by_hand = true
 			_carried = guide
-			_carried_sign = sign_name
 			_by_knob = true
 			_seated = 1.0
 			_hand = at
@@ -207,130 +265,97 @@ func carry(at: Vector2) -> void:
 		var held := at if _by_knob else at + LIFT
 		# Too near the middle, there is no telling which way it should go.
 		if held.length() > 0.2:
-			var wanted := Vector2.UP.angle_to(held) - (KNOB * _carried.side if _by_knob else 0.0)
-			_carried.place = _free_place(wanted, _carried)
+			var place := _free_place(_carried.symbol, Vector2.UP.angle_to(held), _carried)
+			_fits = not is_nan(place)
+			if _fits:
+				_carried.place = place
 		if _seated < 0.05:
 			_carried.shown = _carried.place
 
 
-## Puts the carried one down here, or away.
-func let_go() -> void:
+## Puts the carried one down here, or away. False if there was no room for it.
+func let_go() -> bool:
 	if _carried == null:
-		return
+		return true
 	var guide := _carried
 	_carried = null
-	if _over_page():
-		if _carried_sign != sign_name:
-			sign_name = _carried_sign
-			_guides.clear()
+	var over := _over_page()
+	if over and _fits:
+		if Symbols.SIGNS.has(guide.symbol) and sign_name != guide.symbol:
+			choose("")
 		guide.fresh = 1.0
-		guide.side = _free_side(guide)
 		_guides.append(guide)
-	elif _guides.is_empty():
-		sign_name = ""
 	_above.queue_redraw()
 	changed.emit()
+	return _fits or not over
 
 
 func _over_page() -> bool:
-	return page.has_point(_px(_hand if _by_knob else _hand + LIFT))
+	return _hand.length() < GONE if _by_knob else page.has_point(_px(_hand + LIFT))
 
 
 # --- Places ---------------------------------------------------------------------------
 
-func _add(place: float) -> Guide:
+func _new_guide(which: String) -> Guide:
 	var guide := Guide.new()
-	guide.place = place
-	guide.shown = place
-	guide.side = _free_side(guide)
-	_guides.append(guide)
+	guide.symbol = which
+	guide.meant = which
 	return guide
 
 
-## The place nearest to this one that is clear of the mark and of the others.
-func _free_place(wanted: float, but: Guide) -> float:
-	var best := wanted
-	var least := INF
+## Where a new one goes: its usual place, or the first that is free. NAN if the
+## ring is full.
+func _usual_place(which: String, guide: Guide) -> float:
+	var wanted: Array = [rad_to_deg(Symbols.usual_place(which))] + PLACES
+	for place: float in wanted:
+		if _crowd(which, deg_to_rad(place), guide) <= 0.001:
+			return deg_to_rad(place)
+	return _free_place(which, 0.0, guide)
+
+
+## The place nearest to this one that is clear of the mark and of the others, or
+## NAN if there is none.
+func _free_place(which: String, wanted: float, but: Guide) -> float:
 	for n in 121:
 		var aside := deg_to_rad(3.0) * ceilf(n / 2.0) * (1.0 if n % 2 else -1.0)
-		var crowd := 0.0
-		for side in _sides(_carried_sign if _carried else sign_name, wanted + aside):
-			crowd = maxf(crowd, _crowding(side, but))
-		if absf(aside) + crowd * 20.0 < least:
-			least = absf(aside) + crowd * 20.0
-			best = wanted + aside
-			if crowd == 0.0:
-				break
-	return best
+		if _crowd(which, wanted + aside, but) <= 0.001:
+			return wanted + aside
+	return NAN
 
 
-## The knob goes on the side with more room.
-func _free_side(guide: Guide) -> float:
-	var after := _crowding(guide.place + KNOB, guide)
-	return 1.0 if after <= _crowding(guide.place - KNOB, guide) else -1.0
-
-
-## How much of a place is taken up already.
-func _crowding(place: float, but: Guide) -> float:
+func _crowd(which: String, place: float, but: Guide) -> float:
 	var crowd := 0.0
-	for n in range(-3, 4):
-		crowd = maxf(crowd, _reach[posmod(_bin(place) + n, BINS)] - ROOM)
-	if _carried == null or _carried_sign == sign_name:
+	for side in Symbols.sides(which, place):
+		for n in range(-2, 3):
+			crowd = maxf(crowd, _reach[posmod(_bin(side) + n, BINS)] - ROOM)
 		for guide in _guides:
 			if guide != but:
-				crowd = maxf(crowd, APART - _away(guide, place))
+				crowd = maxf(crowd, APART - _away(guide, side))
 	return crowd
-
-
-## Part and Join are drawn on both sides of the mark.
-func _sides(which: String, place: float) -> Array[float]:
-	return [place, place + PI] if which in SignReader.ON_BOTH_SIDES else [place]
 
 
 func _away(guide: Guide, place: float) -> float:
 	var least := INF
-	for side in _sides(sign_name, guide.place):
+	for side in Symbols.sides(guide.symbol, guide.place):
 		least = minf(least, absf(angle_difference(side, place)))
 	return least
-
-
-func _near(place: float) -> Guide:
-	for guide in _guides:
-		if _away(guide, place) < APART / 2.0:
-			return guide
-	return null
 
 
 func _bin(angle: float) -> int:
 	return posmod(roundi(angle / TAU * BINS), BINS)
 
 
-## The middle of the ink by this place.
-func _middle_of_ink(strokes: Array[PackedVector2Array], place: float) -> float:
-	var sum := Vector2.ZERO
-	for stroke in strokes:
-		var way := SignReader.middle(stroke).normalized()
-		if absf(angle_difference(Vector2.UP.angle_to(way), place)) < APART / 2.0:
-			sum += way
-	return Vector2.UP.angle_to(sum)
-
-
-## How much ink there is by this place, and how much one side of the symbol takes.
-func _ink_near(strokes: Array[PackedVector2Array], place: float) -> float:
+## How much ink there is by this place, and how much one side of a symbol takes.
+func _ink_near(drawn: Array[DrawnSymbol], place: float) -> float:
 	var ink := 0.0
-	for stroke in strokes:
-		if absf(angle_difference(Vector2.UP.angle_to(SignReader.middle(stroke)), place)) < APART / 2.0:
-			for n in range(1, stroke.size()):
-				ink += stroke[n - 1].distance_to(stroke[n])
+	for one in drawn:
+		if absf(angle_difference(one.place, place)) < APART / 2.0:
+			ink += one.ink()
 	return ink
 
 
-func _length() -> float:
-	var length := 0.0
-	for line: Array in SignReader.SHAPES[sign_name]:
-		for n in range(1, line.size()):
-			length += Vector2(line[n - 1][0], line[n - 1][1]).distance_to(Vector2(line[n][0], line[n][1]))
-	return length
+func _length(which: String) -> float:
+	return DrawnSymbol.length(Symbols.strokes(which), 1.0) * Symbols.UNIT
 
 
 # --- Drawing ----------------------------------------------------------------------------
@@ -344,7 +369,7 @@ func _process(delta: float) -> void:
 		guide.fresh = move_toward(guide.fresh, 0.0, delta / 0.8)
 	if _carried:
 		_carried.shown = lerp_angle(_carried.shown, _carried.place, soft)
-		_seated = lerpf(_seated, 1.0 if _over_page() else 0.0, soft)
+		_seated = lerpf(_seated, 1.0 if _over_page() and _fits else 0.0, soft)
 		_above.queue_redraw()
 	var band := move_toward(_band, 1.0 if _carried else 0.0, delta * 6.0)
 	if going or band != _band or _carried:
@@ -361,52 +386,49 @@ func _ring() -> float:
 
 
 func _knob(guide: Guide) -> Vector2:
-	return Vector2.UP.rotated(guide.shown + KNOB * guide.side) * OUT
+	return Vector2.UP.rotated(guide.shown) * KNOB
 
 
 func _draw() -> void:
 	if _band > 0.0:
 		# Where a symbol can go.
-		draw_arc(size / 2.0, _ring() * OUT, 0, TAU, 96, Color(BookPrint.RED, 0.1 * _band), _ring() * 0.34)
+		draw_arc(size / 2.0, _ring() * Symbols.OUT, 0, TAU, 96, Color(BookPrint.RED, 0.1 * _band), _ring() * 0.34)
 	for guide in _guides:
 		if guide.inked:
 			continue
 		# It comes down like a stamp, and swings a little to show that it can slide.
 		var swing := 0.11 * guide.fresh * sin((1.0 - guide.fresh) * 15.0)
-		for side in _sides(sign_name, guide.shown + swing):
-			_draw_symbol(self, sign_name, _px(Vector2.UP.rotated(side) * OUT), side, 1.0 + 0.3 * maxf(guide.fresh * 3.0 - 2.0, 0.0), Color(BookPrint.RED, lerpf(PALE, 0.95, guide.fresh)))
-		_draw_knob(self, _px(Vector2.UP.rotated(guide.shown + swing + KNOB * guide.side) * OUT), guide.shown + swing + KNOB * guide.side)
+		for side in Symbols.sides(guide.symbol, guide.shown + swing):
+			_draw_symbol(self, guide.symbol, _px(Vector2.UP.rotated(side) * Symbols.OUT), side, 1.0 + 0.3 * maxf(guide.fresh * 3.0 - 2.0, 0.0), Color(BookPrint.RED, lerpf(PALE, 0.95, guide.fresh)))
+		_draw_knob(self, guide.shown + swing)
 
 
 func _draw_carried() -> void:
 	if _carried == null:
 		return
 	var eased := smoothstep(0.0, 1.0, _seated)
-	var seat := Vector2.UP.rotated(_carried.shown) * OUT
+	var seat := Vector2.UP.rotated(_carried.shown) * Symbols.OUT
 	var at := _px((_hand + LIFT).lerp(seat, eased))
 	var turn := lerp_angle(0.0, _carried.shown, eased)
 	if eased < 0.98:
-		_draw_symbol(_above, _carried_sign, at + Vector2(5, 8), turn, 1.12, Color(BookPrint.BLACK, 0.2 * (1.0 - eased)))
-	_draw_symbol(_above, _carried_sign, at, turn, lerpf(1.12, 1.0, eased), BookPrint.RED)
-	if _carried_sign in SignReader.ON_BOTH_SIDES:
-		_draw_symbol(_above, _carried_sign, _px(-seat), _carried.shown + PI, 1.0, Color(BookPrint.RED, 0.75 * eased))
+		_draw_symbol(_above, _carried.symbol, at + Vector2(5, 8), turn, 1.12, Color(BookPrint.BLACK, 0.2 * (1.0 - eased)))
+	_draw_symbol(_above, _carried.symbol, at, turn, lerpf(1.12, 1.0, eased), BookPrint.RED)
+	if _carried.symbol in Symbols.ON_BOTH_SIDES:
+		_draw_symbol(_above, _carried.symbol, _px(-seat), _carried.shown + PI, 1.0, Color(BookPrint.RED, 0.75 * eased))
 	if _by_knob and eased > 0.5:
-		_draw_knob(_above, _px(_knob(_carried)), _carried.shown + KNOB * _carried.side)
+		_draw_knob(_above, _carried.shown)
 
 
 ## One side of a symbol, turned to face this way.
 func _draw_symbol(on: Control, which: String, at: Vector2, turn: float, large: float, color: Color) -> void:
-	for line: Array in SignReader.SHAPES[which]:
-		var path := PackedVector2Array()
-		for point: Array in line:
-			path.append(at + Vector2(point[0], OUT - point[1]).rotated(turn) * _ring() * large)
-		on.draw_polyline(path, color, 9.0 * large, true)
+	BookPrint.strokes(on, Symbols.strokes(which), Transform2D(turn, at), Symbols.UNIT * _ring() * large, color, 7.0 * large)
 
 
 ## A small round grip with an arrow each way along the ring.
-func _draw_knob(on: Control, at: Vector2, turn: float) -> void:
-	on.draw_circle(at, 18.0, Color("f4ead0"), true, -1.0, true)
-	on.draw_arc(at, 17.0, 0, TAU, 36, BookPrint.RED, 2.2, true)
+func _draw_knob(on: Control, turn: float) -> void:
+	var at := _px(Vector2.UP.rotated(turn) * KNOB)
+	on.draw_circle(at, 14.0, Color("f4ead0"), true, -1.0, true)
+	on.draw_arc(at, 13.0, 0, TAU, 32, BookPrint.RED, 2.0, true)
 	for way: float in [-1.0, 1.0]:
-		var tip := Vector2(12.5 * way, 0)
-		on.draw_colored_polygon([at + tip.rotated(turn), at + (tip + Vector2(-9.0 * way, -6.5)).rotated(turn), at + (tip + Vector2(-9.0 * way, 6.5)).rotated(turn)], BookPrint.RED)
+		var tip := Vector2(9.5 * way, 0)
+		on.draw_colored_polygon([at + tip.rotated(turn), at + (tip + Vector2(-7.0 * way, -5.0)).rotated(turn), at + (tip + Vector2(-7.0 * way, 5.0)).rotated(turn)], BookPrint.RED)

@@ -2,31 +2,31 @@ class_name SpellBook
 extends RefCounted
 ## The seven everyday spells. Each puts its element where the crosshair is, and
 ## what is there decides the result. Nothing is off limits. `wash` is the colour
-## it is painted with in the book of marks.
+## it is painted with in the book of marks, and `says` begins a sentence about it.
 
 const SPELLS := {
-	"fire": {element = "Fire", name = "Kindle", color = Color("ff9a4a"), pale = Color("ffd27a"), wash = Color("e8803f"), gesture = "throw", does = "It puts heat on whatever you aim at."},
-	"water": {element = "Water", name = "Fill", color = Color("8fd8f0"), pale = Color("d8f2ff"), wash = Color("5fa9c4"), gesture = "raise", does = "It brings water to wherever you aim."},
-	"earth": {element = "Earth", name = "Mend", color = Color("d99a63"), pale = Color("f0c98a"), wash = Color("b07a42"), gesture = "shut", does = "It holds things together, or raises the ground."},
-	"wind": {element = "Wind", name = "Sweep", color = Color("fbf6e6"), pale = Color("ffffff"), wash = Color("b7b8a0"), gesture = "sweep", does = "It gathers whatever is light enough."},
-	"spirit": {element = "Spirit", name = "Keep company", color = Color("dfeaff"), pale = Color("ffffff"), wash = Color("9da9cf"), gesture = "cup", keeps_paper = true, does = "It shows what a place or a thing remembers."},
-	"barrier": {element = "Barrier", name = "Threshold", color = Color("cfe0ff"), pale = Color("e9f1ff"), wash = Color("7f97cc"), gesture = "halt", seal = "fill", keeps_paper = true, does = "It stands a wall wherever you aim."},
-	"nature": {element = "Nature", name = "Quicken", color = Color("a9d873"), pale = Color("e36a72"), wash = Color("8fb556"), gesture = "raise", keeps_paper = true, does = "It makes things grow wherever you aim."},
+	"fire": {element = "Fire", name = "Kindle", says = "Fire", color = Color("ff9a4a"), pale = Color("ffd27a"), wash = Color("e8803f"), gesture = "throw", does = "It puts heat on whatever you aim at."},
+	"water": {element = "Water", name = "Fill", says = "Water", color = Color("8fd8f0"), pale = Color("d8f2ff"), wash = Color("5fa9c4"), gesture = "raise", does = "It brings water to wherever you aim."},
+	"earth": {element = "Earth", name = "Mend", says = "Earth", color = Color("d99a63"), pale = Color("f0c98a"), wash = Color("b07a42"), gesture = "shut", does = "It holds things together, or raises the ground."},
+	"wind": {element = "Wind", name = "Sweep", says = "Wind", color = Color("fbf6e6"), pale = Color("ffffff"), wash = Color("b7b8a0"), gesture = "sweep", does = "It gathers whatever is light enough."},
+	"spirit": {element = "Spirit", name = "Keep company", says = "A memory", color = Color("dfeaff"), pale = Color("ffffff"), wash = Color("9da9cf"), gesture = "cup", keeps_paper = true, does = "It shows what a place or a thing remembers."},
+	"barrier": {element = "Barrier", name = "Threshold", says = "A wall", color = Color("cfe0ff"), pale = Color("e9f1ff"), wash = Color("7f97cc"), gesture = "halt", seal = "fill", keeps_paper = true, does = "It stands a wall wherever you aim."},
+	"nature": {element = "Nature", name = "Quicken", says = "A garden", color = Color("a9d873"), pale = Color("e36a72"), wash = Color("8fb556"), gesture = "raise", keeps_paper = true, does = "It makes things grow wherever you aim."},
 }
 ## What a sign round the mark changes. Any pair not listed here does nothing yet.
 const SIGNED := {
-	"fire+rest": {name = "Wisp", gesture = "cup", seal = "hands", does = "It hatches a small living flame that follows you."},
-	"fire+push": {name = "Fire bolt", gesture = "throw", seal = "throw", does = "It flies straight and lights whatever can burn."},
-	"water+rest": {name = "Freeze", gesture = "press", does = "It turns water to ice you can walk on, and frosts anything else."},
-	"water+push": {name = "Water bolt", gesture = "throw", seal = "throw", does = "It flies straight and puts out fires."},
-	"spirit+join": {name = "Wake", gesture = "cup", does = "It wakes a loose thing, which follows you and does what it is for."},
-	"barrier+pull": {name = "Bubble", gesture = "blow", seal = "land", keeps_paper = false, does = "It blows a bubble round you to walk under water, or round a thing to make it float."},
-	"wind+pull": {name = "Whirlwind", gesture = "sweep", does = "It spins up a whirlwind that goes where you look. Walk into it to ride."},
-	"wind+push": {name = "Gust", gesture = "halt", seal = "throw", does = "It blows hard the way you face. Small flames go out, big ones run."},
-	"earth+part": {name = "Open wall", gesture = "part", does = "It parts a wall like a curtain for half a minute."},
-	"earth+rise": {name = "Pillar", gesture = "raise", does = "It lifts the ground, and you with it."},
-	"nature+rise": {name = "Beanstalk", gesture = "raise", keeps_paper = false, does = "It grows a beanstalk you can climb. Cast it at your feet to be carried up."},
-	"wind+rise": {name = "Updraft", gesture = "raise", does = "It carries you and anything light into the air."},
+	"fire+rest": {name = "Wisp", says = "A wisp", gesture = "cup", seal = "hands", does = "It hatches a small living flame that follows you."},
+	"fire+push": {name = "Fire bolt", says = "A bolt of fire", gesture = "throw", seal = "throw", does = "It flies straight and lights whatever can burn."},
+	"water+rest": {name = "Freeze", says = "Frost", gesture = "press", does = "It turns water to ice you can walk on, and frosts anything else."},
+	"water+push": {name = "Water bolt", says = "A bolt of water", gesture = "throw", seal = "throw", does = "It flies straight and puts out fires."},
+	"spirit+join": {name = "Wake", says = "A waking", gesture = "cup", does = "It wakes a loose thing, which follows you and does what it is for."},
+	"barrier+pull": {name = "Bubble", says = "A bubble", gesture = "blow", seal = "land", keeps_paper = false, does = "It blows a bubble round you to walk under water, or round a thing to make it float."},
+	"wind+pull": {name = "Whirlwind", says = "A whirlwind", gesture = "sweep", does = "It spins up a whirlwind that goes where you look. Walk into it to ride."},
+	"wind+push": {name = "Gust", says = "A gust", gesture = "halt", seal = "throw", does = "It blows hard the way you face. Small flames go out, big ones run."},
+	"earth+part": {name = "Open wall", says = "A way through a wall", gesture = "part", does = "It parts a wall like a curtain for half a minute."},
+	"earth+rise": {name = "Pillar", says = "A pillar", gesture = "raise", does = "It lifts the ground, and you with it."},
+	"nature+rise": {name = "Beanstalk", says = "A beanstalk", gesture = "raise", keeps_paper = false, does = "It grows a beanstalk you can climb. Cast it at your feet to be carried up."},
+	"wind+rise": {name = "Updraft", says = "An updraft", gesture = "raise", does = "It carries you and anything light into the air."},
 }
 ## The second basic spell of each element. The first is its mark alone.
 const BASIC := {"fire": "rest", "water": "rest", "earth": "part", "wind": "pull", "spirit": "join", "barrier": "pull", "nature": "rise"}
