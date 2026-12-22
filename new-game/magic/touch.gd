@@ -3,10 +3,10 @@ extends RefCounted
 ## One touch of a spell on the world: a ball that breaks, one that stays and only brushes
 ## it, or the end of a beam. Everything that has a rule in Ball.DOES has a function of the
 ## same name in here. They run from the outside of the ball inwards: wind, water, plants,
-## earth and fire. Most of them only tell Matter what happened, and Matter knows the rest.
+## earth and fire, and light and dark last. Most of them only tell Matter what happened, and Matter knows the rest.
 
 ## The order they run in. What isn't listed has no part in a touch.
-const ORDER: Array[String] = ["field", "blow", "soak", "chill", "steam", "rain", "spring", "grow", "sow", "land", "warm", "molten", "burn"]
+const ORDER: Array[String] = ["field", "blow", "soak", "chill", "steam", "rain", "spring", "grow", "sow", "land", "warm", "molten", "burn", "shine", "hide", "memory"]
 ## Seconds between two touches of something that stays.
 const EVERY := 0.25
 ## The most fires and the most drops from one touch.
@@ -554,3 +554,56 @@ func _burn() -> void:
 				blaze.keep_going(cast.clock if gentle and is_instance_valid(cast.clock) else null)
 	if kind == "flare" and not gentle:
 		cast.world.add_child(Shapes.flash(at + normal * 0.5, Color("fff4d8"), 6.0, 12.0, 0.5))
+
+
+# --- Light and dark ------------------------------------------------------------------------
+
+## True where a spell breaks and leaves something of itself behind for a while.
+func _leaves() -> bool:
+	return not gentle and not is_trail and only == null and not is_arrow and not ball.has("space")
+
+
+## What an arrow of it goes into is marked.
+func _shine() -> void:
+	if _leaves():
+		cast.world.add_child(Shine.new().left_by(self))
+	elif is_arrow and not gentle and not ball.has("dark") and not ball.has("space") and body:
+		LightMark.put_on(body as Thing, at + normal * 0.25, power, cast.world)
+		if body is Thing:
+			cast.say("The %s is marked" % ((body as Thing).facts.name as String).to_lower(), "You can see where it is, through walls too.")
+
+
+## What it touches goes out for good, unless there is fire in it as well. Where it breaks it
+## leaves the dark behind.
+func _hide() -> void:
+	if not ball.has("fire"):
+		put_out(radius + 0.25)
+	if _leaves():
+		cast.world.add_child(Darkness.new().left_by(self))
+
+
+## Lamps and fires go out this near, without getting wet.
+func put_out(reach: float) -> void:
+	var matter := Matter.current
+	for thing in _things(reach):
+		if thing.lit or thing.burning >= 0.0:
+			matter.puff(thing.flame_point(), Color("8b8783"), 0.1)
+			thing.put_out()
+	if only:
+		return
+	for wick in Furnishings.wicks(at, reach, true):
+		matter.doused.emit(wick, 0.1)
+	for blaze: Blaze in matter.blazes.duplicate():
+		if blaze.is_burning() and blaze.global_position.distance_to(at) < reach:
+			blaze.put_out()
+
+
+## A thing that it hits shows where it has been. An arrow in one goes on asking it.
+func _memory() -> void:
+	if not _leaves():
+		return
+	var memory := Memory.new()
+	memory.left_by(self)
+	memory.lasts = maxf(memory.lasts, Memory.LASTS)
+	memory.thing = body as Thing
+	cast.world.add_child(memory)

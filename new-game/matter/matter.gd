@@ -44,6 +44,7 @@ const DENSITY := {
 	"feather": 300.0, "paper": 800.0, "leaf": 500.0, "thread": 900.0, "wood": 600.0, "leather": 850.0, "tallow": 900.0,
 	"straw": 250.0, "wool": 400.0, "glass": 2500.0, "clay": 1900.0, "iron": 3000.0, "brass": 8500.0,
 }
+const SHINY: Array[String] = ["water", "ice", "glass", "iron", "brass"]
 ## Everything that has walls and floors, beside this in the game.
 const BUILDINGS: Array[String] = ["Town", "ChurchGrounds", "Castle", "DetectivesHouse", "Guildhall", "Inn", "WatchHouse"]
 
@@ -536,6 +537,20 @@ func stuff_of(body: Object, at: Vector3) -> String:
 	if body and body.name == "GroundBody":
 		return "water" if water.depth_at(at) > 0.004 else _island.stuff_at(at)
 	return "stone"
+
+
+## True if light comes back off what a ray has struck: water, ice, glass, metal and force
+## fields.
+func is_shiny(hit: Dictionary) -> bool:
+	var body: Object = hit.collider
+	if hit.has("open_water") or body is SpellField:
+		return true
+	if body is DoorsAndWindows:
+		return (body as DoorsAndWindows).has_glass_at(hit.position)
+	if body is Furnishings:
+		var piece := (body as Furnishings).piece_at(hit.position)
+		return piece != null and piece.facts.stuff in SHINY
+	return stuff_of(body, hit.position) in SHINY
 
 
 ## The height of the sea or tarn over a spot, or -1000 where it is dry.

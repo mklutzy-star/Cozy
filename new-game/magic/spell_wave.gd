@@ -66,7 +66,7 @@ func _ready() -> void:
 		_head = maxf(up.position.y - global_position.y - 0.2, KNEE)
 	if touch.ball.can("burn"):
 		_wicks = Furnishings.wicks(global_position, reach)
-	if touch.ball.can("soak") or touch.ball.can("hide"):
+	if _puts_out():
 		_lit = Furnishings.wicks(global_position, reach, true)
 	_hoop.mesh = _mesh
 	_hoop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -173,6 +173,10 @@ func _shakes() -> bool:
 	return touch.ball.can("land") and not touch.ball.can("dust") and not touch.ball.can("mud")
 
 
+func _puts_out() -> bool:
+	return touch.ball.can("soak") or touch.ball.can("hide") and not touch.ball.can("burn")
+
+
 ## The candles and lamps that belong to a house.
 func _reach_wicks() -> void:
 	for wick: Vector3 in _wicks.duplicate():
@@ -185,8 +189,8 @@ func _reach_wicks() -> void:
 			_lit.erase(wick)
 			if _finds(wick):
 				Matter.current.doused.emit(wick, 0.1)
-	if touch.ball.can("soak"):
-		for blaze in Matter.current.blazes:
+	if _puts_out():
+		for blaze: Blaze in Matter.current.blazes.duplicate():
 			if blaze.is_burning() and blaze.global_position.distance_to(global_position) < _out and _finds(blaze.global_position + Vector3.UP * 0.1):
 				Matter.current.puff(blaze.global_position, Color("e8eef2"))
 				blaze.put_out()

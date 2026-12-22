@@ -15,7 +15,6 @@ const GESTURES := {
 @export var hud: Hud
 @export var market: Market
 
-var steps := PastSteps.new()
 var _sheet := MeshInstance3D.new()
 var _sheet_skin := ShaderMaterial.new()
 
@@ -23,8 +22,6 @@ var _sheet_skin := ShaderMaterial.new()
 func _ready() -> void:
 	MarkReader.load_marks()
 	Matter.current.burnt_up.connect(_on_burnt_up)
-	steps.player = player
-	add_child(steps)
 	var quad := QuadMesh.new()
 	quad.size = SHEET
 	_sheet.mesh = quad

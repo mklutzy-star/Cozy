@@ -19,11 +19,15 @@ const MIXES := 0.7
 const SWINGS := 1.6
 const LOOKS_AT := 6
 const STOPS := Matter.GROUND | Matter.SMALL | Matter.BIG | Matter.BARRIER | Matter.SHELL
-## It can go through this many doors in space.
+## It can go through this many doors in space, and light comes back off this many shiny
+## things. Each of those lets it go on for so many metres more.
 const DOORS := 4
+const BOUNCES := 4
+const FURTHER := 8.0
 
 
-## One straight piece of it. Each door that it goes through starts another.
+## One straight piece of it. Each door that it goes through starts another, and so does each
+## thing that it bounces off.
 class Leg:
 	var from: Vector3
 	var way: Vector3
@@ -84,6 +88,10 @@ func _ready() -> void:
 		_wide = minf(ball.radius * 1.3 * sqrt(many), 3.0)
 	_add_leg()
 	_reach_out(0.0)
+	if not _is_bar:
+		for id: String in ["shine", "memory"]:
+			if ball.ball.can(id):
+				ball.cast.world.add_child(Aura.of(id).at_end_of(self))
 	reset_physics_interpolation()
 
 
@@ -95,9 +103,30 @@ func _physics_process(delta: float) -> void:
 		if ball.ball.can("blow") and not _is_bar:
 			_blow(delta)
 		_since_touch += delta
-		if _since_touch > Touch.EVERY and hit and length > _far - 0.1:
-			_touch(_since_touch)
+		if _since_touch > Touch.EVERY:
+			if ball.ball.can("hide") and not ball.ball.has("fire"):
+				_bring_night()
+			if hit and length > _far - 0.1:
+				_touch(_since_touch)
 			_since_touch = 0.0
+
+
+func start() -> Vector3:
+	return _legs[0].from
+
+
+## Where it ends now, and the place this far before that on its last leg.
+func end() -> Vector3:
+	return before(0.0)
+
+
+func before(far: float) -> Vector3:
+	var left := length
+	for leg in _legs:
+		if left <= leg.far or leg == _legs[-1]:
+			return leg.from + leg.way * maxf(minf(left, leg.far) - far, 0.0)
+		left -= leg.far
+	return global_position
 
 
 ## Which way it points now.
@@ -176,22 +205,34 @@ static func _along(from: Vector3, ahead: Vector3) -> Transform3D:
 	return Transform3D(Basis.looking_at(ahead, Vector3.UP if absf(ahead.y) < 0.98 else Vector3.RIGHT), from)
 
 
-## How far it gets in all, also through doors in space. A bar grows as far as the first one.
+## How far it gets in all, also through doors in space and off what is shiny. A bar grows as
+## far as the first one.
 func _find_way(from: Vector3, ahead: Vector3) -> float:
 	var sum := 0.0
 	var n := 0
+	var most := LONG
+	var bounces := BOUNCES if ball.ball.can("shine") and not _is_bar else 0
 	while true:
 		var leg := _legs[n] if n < _legs.size() else _add_leg()
 		n += 1
 		leg.from = from
 		leg.way = ahead
-		leg.far = minf(_free(from, ahead), LONG - sum)
+		leg.far = _free(from, ahead)
+		if leg.far > most - sum:
+			leg.far = most - sum
+			hit = {}
 		var door := SpellDoor.on_the_way(from, from + ahead * leg.far)
 		if door:
 			leg.far = maxf((door.global_position - from).dot(ahead), 0.05)
 			hit = {}
 		sum += leg.far
-		if door == null or _is_bar or n > DOORS or sum > LONG - 0.1:
+		if door == null and hit and bounces > 0 and Matter.current.is_shiny(hit):
+			bounces -= 1
+			most += FURTHER
+			from = hit.position + hit.normal * 0.02
+			ahead = ahead.bounce(hit.normal)
+			continue
+		if door == null or _is_bar or n > DOORS + BOUNCES or sum > most - 0.1:
 			break
 		var out := door.through(from + ahead * leg.far, ahead)
 		# It starts in the middle of the other one, where nobody sees it begin.
@@ -212,20 +253,20 @@ func _free(from: Vector3, ahead: Vector3) -> float:
 		past.append(_body.get_rid())
 	# A bar feels its way just above itself, where somebody would walk.
 	var lift := global_basis.y * 0.3 if _is_bar else Vector3.ZERO
-	var start := from + lift
+	var eye := from + lift
 	var through: int = ball.group.orders.lasers.values()[_which] - 1
 	for n in through + 1:
-		hit = Matter.current.ray(start, from + lift + ahead * LONG, Matter.GROUND | Matter.BIG if _is_bar else STOPS, past)
+		hit = Matter.current.ray(eye, from + lift + ahead * LONG, Matter.GROUND | Matter.BIG if _is_bar else STOPS, past)
 		if hit.is_empty():
 			break
 		past.append(hit.collider.get_rid())
-	var end: Vector3 = hit.position if hit else from + lift + ahead * LONG
-	var level := Matter.current.water_top(end)
-	if level > end.y and from.y > level and not ball.ball.has("earth"):
+	var stop: Vector3 = hit.position if hit else from + lift + ahead * LONG
+	var level := Matter.current.water_top(stop)
+	if level > stop.y and from.y > level and not ball.ball.has("earth"):
 		# The sea stops all but stone.
-		end = from + lift + ahead * ((level - from.y - lift.y) / ahead.y)
-		hit = {position = end, normal = Vector3.UP, collider = null, open_water = true}
-	return (from + lift).distance_to(end)
+		stop = from + lift + ahead * ((level - from.y - lift.y) / ahead.y)
+		hit = {position = stop, normal = Vector3.UP, collider = null, open_water = true}
+	return (from + lift).distance_to(stop)
 
 
 ## Whatever it ends on feels it all the time.
@@ -253,6 +294,16 @@ func _go_into(other: SpellBall, since: float) -> void:
 	if other and _soaked > MIXES:
 		_into = null
 		other.mix(ball.ball, ball.power)
+
+
+## Every lamp and fire along it goes out.
+func _bring_night() -> void:
+	var left := length
+	for leg in _legs:
+		var far := clampf(left, 0.0, leg.far)
+		left -= leg.far
+		for n in ceili(far):
+			Touch.of(ball, {position = leg.from + leg.way * minf(n + 0.5, far), normal = Vector3.UP}).put_out(0.6 + _wide * 0.5)
 
 
 func _blow(delta: float) -> void:

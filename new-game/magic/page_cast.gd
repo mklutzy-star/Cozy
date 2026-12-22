@@ -113,6 +113,10 @@ class Group:
 				those.append(ball.field.get_rid())
 		return those
 
+	## The one in the middle, which does what they all do together.
+	func first() -> int:
+		return floori(spots.size() / 2.0)
+
 	func middle() -> Vector3:
 		var sum := Vector3.ZERO
 		for spot in spots:
@@ -536,7 +540,7 @@ func make(group: Group, hand := Vector3.INF) -> void:
 	if group.how in ["stand", "float", "hand", "circle", "round"]:
 		for ball in group.balls:
 			keep(ball)
-	var leader := group.balls[floori(group.balls.size() / 2.0)]
+	var leader := group.balls[group.first()]
 	if group.orders.pull:
 		leader.add_child(SpellPull.new(leader))
 	for way in group.beams.size():
@@ -717,9 +721,9 @@ func _go_on(ball: SpellBall, hit: Dictionary) -> void:
 				there.position = spot - hit.normal * (group.cell.y * 0.5 if group.on_ground else group.radius * 0.9)
 				var touch := Touch.of(ball, there)
 				touch.power = plan.power(true)
-				if orders.area and n == floori(group.spots.size() / 2.0):
+				if orders.area and n == group.first():
 					touch.first = true
-					touch.wide = _edge(group) + PagePlan.reach(orders)
+					touch.wide = edge(group) + PagePlan.reach(orders)
 				touch.go()
 				if touch.wide > 0.0:
 					_run_out(touch, touch.wide)
@@ -735,7 +739,7 @@ func ring(ball: SpellBall) -> void:
 		# Only the first door calls things in. They stay where the others let them out.
 		return
 	var touch := Touch.of(ball, ground)
-	var reach := _edge(ball.group) + PagePlan.reach(ball.group.orders)
+	var reach := edge(ball.group) + PagePlan.reach(ball.group.orders)
 	touch.first = ball.rang_at.distance_to(ground.position) > reach * 0.7
 	if touch.first:
 		ball.rang_at = ground.position
@@ -752,7 +756,7 @@ func _run_out(touch: Touch, reach: float) -> void:
 
 
 ## From the middle of a group to its edge.
-static func _edge(group: Group) -> float:
+static func edge(group: Group) -> float:
 	var middle := group.middle()
 	var far := 0.0
 	for spot in group.spots:

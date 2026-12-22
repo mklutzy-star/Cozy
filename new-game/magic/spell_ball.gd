@@ -79,6 +79,8 @@ var field: SpellField
 var stuck_in: Node3D
 ## With Homing, what it is after.
 var nose: SpellNose
+## With dark in it, the thing whose shadow it has pinned.
+var pinned: Thing
 
 var _does := Does.FORM
 ## Which one of its group it is.
@@ -119,6 +121,9 @@ var _since_ring := INF
 var rang_at := Vector3.INF
 ## The light it gives, if it is the one of its group that has it.
 var _light: Glow
+## What it carries with it, and the ball that this is right for.
+var _auras: Dictionary[String, Aura] = {}
+var _aura_of: Ball
 var _feeler := PhysicsShapeQueryParameters3D.new()
 
 
@@ -147,7 +152,7 @@ func _enter_tree() -> void:
 func _ready() -> void:
 	add_child(look)
 	look.scale = Vector3.ONE * 0.01
-	if _which == floori(group.spots.size() / 2.0):
+	if leads():
 		# One light for all of them, or a wall of fire would take every lamp there is.
 		_light = Glow.new()
 		add_child(_light)
@@ -214,12 +219,14 @@ func _physics_process(delta: float) -> void:
 		else:
 			end()
 			return
-	if group.orders.area > 0 and _does != Does.FORM and _which == floori(group.spots.size() / 2.0):
+	if group.orders.area > 0 and _does != Does.FORM and leads():
 		_since_ring += delta
 		if _since_ring >= SpellWave.AGAIN:
 			_since_ring = 0.0
 			cast.ring(self)
 	if is_there():
+		if _aura_of != ball:
+			_carry()
 		_live(delta)
 
 
@@ -230,6 +237,18 @@ func is_there() -> bool:
 ## Which one of its group it is, and which of all the balls that go the same way.
 func nth() -> int:
 	return _which
+
+
+## True for the one of its group that does what they all do together.
+func leads() -> bool:
+	return _which == group.first()
+
+
+## The middle of all that stand together, or of its circle.
+func heart() -> Vector3:
+	if group.how == "circle" and not is_moving():
+		return centre()
+	return group.middle() if _does == Does.STAND and group.spots.size() > 1 else global_position
 
 
 func lane() -> int:
@@ -276,6 +295,21 @@ func _live(delta: float) -> void:
 	if _moment <= 0.0:
 		_moment = INF
 		cast.go_on_from(group)
+
+
+## Light and dark in it work on the whole place round it. What has space in it keeps them in.
+func _carry() -> void:
+	_aura_of = ball
+	for id in Aura.KINDS:
+		var has := leads() and ball.can(id) and not ball.has("space") and (group.how != "hand" or id == "shine")
+		if is_instance_valid(_auras.get(id)):
+			if has:
+				continue
+			_auras[id].leave()
+		_auras.erase(id)
+		if has:
+			_auras[id] = Aura.of(id).carried_by(self)
+			cast.world.add_child(_auras[id])
 
 
 ## How far off its heat is felt, in metres. 0 without fire in it.
@@ -650,7 +684,7 @@ func _follow_nose() -> void:
 	if ball.can("field") and group.speed <= 0.0 and group.zaps <= 0.0:
 		_do(Does.GUARD)
 		return
-	nose = SpellNose.new(self, group.scent if _which == floori(group.spots.size() / 2.0) else null)
+	nose = SpellNose.new(self, group.scent if leads() else null)
 	if velocity == Vector3.ZERO and group.speed > 0.0:
 		velocity = global_position.direction_to(group.goal) * group.speed
 	_do(Does.SEEK)
@@ -766,7 +800,7 @@ func _get_there(hit: Dictionary) -> void:
 ## wall, the nearest ball goes.
 func _lie_in_wait(delta: float) -> void:
 	_since_sniff += delta
-	if _since_sniff < SpellNose.SNIFFS or _which != floori(group.spots.size() / 2.0) and group.how != "circle":
+	if _since_sniff < SpellNose.SNIFFS or not leads() and group.how != "circle":
 		return
 	_since_sniff = 0.0
 	var hound := self
@@ -914,6 +948,10 @@ func stay(hit := {}) -> void:
 			_stuck_at = stuck_in.global_transform.affine_inverse() * global_transform
 			if is_instance_valid(field):
 				field.wrap(hit.collider)
+			elif ball.can("hide") and not stuck_in.freeze:
+				# Its shadow can't move, so it can't either, not even in the air.
+				pinned = stuck_in
+				pinned.freeze = true
 	elif hit:
 		global_position = hit.position + hit.normal * radius * 0.9
 	_on = hit
@@ -931,6 +969,9 @@ func end(seconds := 0.12) -> void:
 		return
 	_is_gone = true
 	leave_beams()
+	if is_instance_valid(pinned) and pinned.is_inside_tree():
+		pinned.freeze = false
+		pinned.sleeping = false
 	if is_inside_tree() and is_instance_valid(look):
 		look.reparent(cast.world)
 		look.leave(seconds)

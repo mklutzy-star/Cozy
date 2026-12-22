@@ -335,6 +335,7 @@ func strength(id: String, size := 0, power := 1.0) -> float:
 		"blow": return (5.0 + 3.0 * much("wind")) * sqrt(more)
 		# A field shoves like this many kilograms, however little is in it.
 		"field": return 40.0 * much("space") * sqrt(more)
+		"memory": return (3.0 + mini(much("light"), much("dark"))) * sqrt(more)
 		"shine", "hide": return (3.0 + 1.0 * much("light" if id == "shine" else "dark")) * sqrt(more)
 	return 1.0
 

@@ -84,6 +84,17 @@ static func pick(aim: Aim) -> Dictionary:
 	return best
 
 
+## True where the pane of a window is, open or shut.
+func has_glass_at(at: Vector3) -> bool:
+	for leaf in leaves:
+		if leaf.kind != "window":
+			continue
+		var off := (leaf.blocker.global_transform.affine_inverse() * at).abs() - leaf.box.size / 2.0
+		if maxf(off.x, maxf(off.y, off.z)) < 0.05:
+			return true
+	return false
+
+
 ## True if any of them could be this near.
 func reaches(from: Vector3, far: float) -> bool:
 	return _around.grow(far).has_point(from)

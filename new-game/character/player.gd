@@ -65,6 +65,9 @@ var _over_to := 0.0
 ## Seconds before they take hold of one again.
 var _hands_off := 0.0
 
+## Where they have been in the last few minutes.
+var past := PastSteps.new()
+
 @onready var model: DetectiveModel = $Detective
 @onready var _yaw: Node3D = $CameraYaw
 @onready var _arm: FollowCamera = $CameraYaw/Arm
@@ -72,6 +75,8 @@ var _hands_off := 0.0
 
 func _ready() -> void:
 	_last_dry_spot = global_position
+	past.player = self
+	add_child(past)
 
 
 func _physics_process(delta: float) -> void:

@@ -35,6 +35,10 @@ func _ready() -> void:
 	_open_book.visible = false
 	player.model.left_hand.add_child(_open_book)
 	add_child(_outlines)
+	# The walls have to be there first.
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	HiddenMark.lay_out(get_parent(), hud)
 
 
 func _process(_delta: float) -> void:

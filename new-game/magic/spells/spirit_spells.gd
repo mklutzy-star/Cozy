@@ -20,7 +20,7 @@ static func cast(casting: Casting) -> void:
 	match casting.sign_name:
 		"":
 			var seat := thing != null and thing.facts.has("seat") and thing.global_basis.y.y > 0.8
-			var moment := casting.caster.steps.find(casting.at, NEAR)
+			var moment := casting.caster.player.past.find(casting.at, NEAR)
 			if thing and not seat:
 				_remember(casting)
 			elif thing == null and moment >= 0 and Inventory.current.find("locket") == null:
@@ -63,7 +63,7 @@ static func _keep_company(casting: Casting) -> void:
 	var figure := MeshInstance3D.new()
 	# With the locket it is the locket's owner; otherwise whoever was here last.
 	var owner_shown := Inventory.current.find("locket") != null
-	figure.mesh = SpiritBuilder.build(chair != null, owner_shown)
+	figure.mesh = SpiritBuilder.build("sit" if chair else "stand", owner_shown)
 	figure.material_override = skin
 	figure.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	caster.add_child(figure)
@@ -97,7 +97,7 @@ static func _keep_company(casting: Casting) -> void:
 ## Whoever passed here walks by again, and their footprints light up.
 static func _retrace(moment: int, casting: Casting) -> void:
 	var caster := casting.caster
-	var steps := caster.steps
+	var steps := caster.player.past
 	var first := maxi(moment - BEFORE, 0)
 	var last := mini(moment + AFTER, steps.spots.size() - 5)
 	var spots := steps.spots.slice(first, last)

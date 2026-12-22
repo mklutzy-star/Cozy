@@ -114,6 +114,9 @@ static func _round_here(ball: Ball, from: Vector3, far: float, player: Player) -
 				_add_openings(found, id, from, far, ["door", "gate", "shelf"])
 			"hidden":
 				_add_openings(found, id, from, far, ["shelf"])
+				for mark in HiddenMark.all:
+					if mark.global_position.distance_to(from) < far and not HiddenMark.found.has(mark.element):
+						found.append(Scent.new(id, null, mark.global_position + mark.global_basis.z * 0.3, func() -> bool: return is_instance_valid(mark) and not HiddenMark.found.has(mark.element)))
 			"danger":
 				_add_things(found, id, from, far, func(one: Thing) -> bool: return comes_at(one, player))
 	return found
