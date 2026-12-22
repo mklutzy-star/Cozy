@@ -19,6 +19,8 @@ uniform vec3 rock_light : source_color = vec3(0.43, 0.42, 0.39);
 // Ground raised by a spell carries its paint up with it: its UV says which
 // patch of ground to copy, in metres from its middle.
 uniform bool raised = false;
+// Sunlight broken up by the waves overhead, while the camera is under water.
+uniform float caustics = 0.0;
 
 varying vec2 patch;
 varying vec3 world;
@@ -56,6 +58,13 @@ void fragment() {
 
 	// Wet, darker ground at the waterline.
 	color *= mix(0.62, 1.0, raised ? 1.0 : smoothstep(-0.1, 0.55, world.y));
+	if (caustics > 0.0) {
+		vec2 at = (floor(world.xz * 30.0) + 0.5) / 30.0;
+		at += sin(at.yx * 2.3 + TIME * vec2(0.7, 0.9)) * 0.22;
+		vec2 other = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * at * 1.37;
+		float net = max(1.0 - abs(sin(at.x * 3.1 + sin(at.y * 2.3 + TIME))), 1.0 - abs(sin(other.y * 2.7 - sin(other.x * 2.9 - TIME * 0.8))));
+		color *= 1.0 + caustics * (net > 0.93 ? 1.1 : (net > 0.8 ? 0.4 : 0.0));
+	}
 	ALBEDO = color;
 	ROUGHNESS = 1.0;
 }

@@ -19,6 +19,7 @@ const SIGNED := {
 	"water+rest": {name = "Freeze", gesture = "press", does = "It turns water to ice you can walk on, and frosts anything else."},
 	"water+push": {name = "Water bolt", gesture = "throw", seal = "throw", does = "It flies straight and puts out fires."},
 	"spirit+join": {name = "Wake", gesture = "cup", does = "It wakes a loose thing, which follows you and does what it is for."},
+	"barrier+pull": {name = "Bubble", gesture = "blow", seal = "land", keeps_paper = false, does = "It blows a bubble round you to walk under water, or round a thing to make it float."},
 	"wind+pull": {name = "Whirlwind", gesture = "sweep", does = "It spins up a whirlwind that goes where you look. Walk into it to ride."},
 	"wind+push": {name = "Gust", gesture = "halt", seal = "throw", does = "It blows hard the way you face. Small flames go out, big ones run."},
 	"earth+part": {name = "Open wall", gesture = "part", does = "It parts a wall like a curtain for half a minute."},
@@ -93,6 +94,11 @@ static func _signed_target(both: String, aim: Aim) -> Dictionary:
 			if sleeper == null:
 				return {why = "Aim at a loose thing", hint = "A chair, a pail, a broom: anything you could carry or shove."}
 			return {things = [sleeper] as Array[Thing], at = sleeper.global_position, label = "Wake the %s" % sleeper.facts.name.to_lower()}
+		"barrier+pull":
+			var loose := aim.pick(REACH, func(t: Thing) -> bool: return not t.id in TOO_SMALL and not t.spell_on and t.afloat == null and not Awake.in_thing(t))
+			if loose:
+				return {things = [loose] as Array[Thing], at = loose.global_position, label = "Float the %s in a bubble" % loose.facts.name.to_lower()}
+			return {things = [] as Array[Thing], at = aim.feet + Vector3(aim.way.x, 0, aim.way.z).normalized(), seal = "hands", label = "Blow a bubble round you"}
 		"wind+pull":
 			var found := _on_ground(aim.spot(REACH, 1.8), 0.9, "Start a whirlwind")
 			found.merge(_open_water(aim), true)
@@ -201,7 +207,9 @@ static func _on_thing(spell: String, thing: Thing) -> Dictionary:
 	var label := ""
 	match spell:
 		"fire":
-			if thing.frozen > 0.0:
+			if thing.afloat:
+				label = "Burst the bubble round the %s"
+			elif thing.frozen > 0.0:
 				label = "Thaw the ice in the %s"
 			elif thing.facts.has("wick"):
 				label = "Light the %s" if not thing.lit else "The %s is already lit"

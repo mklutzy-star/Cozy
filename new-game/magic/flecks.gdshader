@@ -20,7 +20,7 @@ void vertex() {
 	float out_to = whirl_wide(high) * wide * mix(0.8, 1.25, other);
 	vec2 middle = whirl_sway(high, TIME, lean);
 	vec3 at = vec3(cos(angle) * out_to + middle.x, high * tall, sin(angle) * out_to + middle.y);
-	float size = mix(0.018, 0.05, fract(kind * 13.0)) * smoothstep(0.0, 0.1, high) * smoothstep(1.0, 0.85, high);
+	float size = mix(0.018, 0.05, fract(kind * 13.0)) * smoothstep(0.0, 0.1, high) * (1.0 - smoothstep(0.85, 1.0, high));
 	float tumble = TIME * mix(4.0, 11.0, other) + kind * 9.0;
 	vec2 corner = mat2(vec2(cos(tumble), sin(tumble)), vec2(-sin(tumble), cos(tumble))) * (VERTEX.xy * vec2(size, size * 1.7));
 	vec4 seen = MODELVIEW_MATRIX * vec4(at, 1.0);

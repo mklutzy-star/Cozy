@@ -30,7 +30,7 @@ void fragment() {
 	float threads = coil(vec2(turn * 11.0, at.y * 27.0 - turn * 6.0), 11.0, 6.0);
 	float body = bands * 0.62 + threads * 0.38;
 	// It frays at the top.
-	body -= torn * 0.5 + smoothstep(0.62, 1.0, at.y) * 0.24 - smoothstep(0.2, 0.0, at.y) * 0.12;
+	body -= torn * 0.5 + smoothstep(0.62, 1.0, at.y) * 0.24 - (1.0 - smoothstep(0.0, 0.2, at.y)) * 0.12;
 	if (body < 0.16 || !shows(FRAGCOORD.xy, VIEWPORT_SIZE.y, (body - 0.14) * 7.0)) {
 		discard;
 	}

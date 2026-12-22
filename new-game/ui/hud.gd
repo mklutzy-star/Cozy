@@ -6,6 +6,7 @@ extends CanvasLayer
 const CREAM := Color("f3eee0")
 const INK := Color("1b2236")
 const NIGHT := Color(0.106, 0.133, 0.212, 0.78)
+const SEA := Color("12262b")
 const GAP := 8.0
 
 signal act_pressed
@@ -14,6 +15,7 @@ signal take_pressed
 signal put_down(slot: int)
 
 @export var walk_stick: Control
+@export var player: Player
 
 var act := RoundButton.new("", 52.0)
 var take := RoundButton.new("Take", 42.0)
@@ -34,6 +36,8 @@ var _body := Label.new()
 var _say_for := 0.0
 var _fingers: Dictionary[int, TouchZone] = {}
 var _dials: Array[SpellDial] = []
+## Covers the screen for a moment, under the words.
+var _cover := ColorRect.new()
 
 
 static func font() -> Font:
@@ -52,6 +56,10 @@ func _ready() -> void:
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
+	_cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cover.color = Color(SEA, 0.0)
+	_root.add_child(_cover)
 	_root.draw.connect(_draw_panel)
 	_bag_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bag_panel.visible = false
@@ -87,6 +95,8 @@ func _ready() -> void:
 	_root.add_child(_ghost)
 	Inventory.current.changed.connect(refresh)
 	_root.resized.connect(_arrange)
+	if player:
+		player.sank.connect(_bring_ashore)
 	_arrange()
 
 
@@ -110,6 +120,17 @@ func _show_dials() -> void:
 			_root.add_child(dial)
 	for n in _dials.size():
 		_dials[n].position = Vector2(104.0 + (SpellDial.RADIUS * 2.0 + 10.0) * n, 28.0)
+
+
+## The screen goes dark as the water closes over them, and clears on dry land.
+func _bring_ashore() -> void:
+	var fade := create_tween()
+	fade.tween_property(_cover, "color:a", 1.0, 0.45)
+	fade.tween_callback(func() -> void:
+		player.climb_out()
+		say("You climb out of the water"))
+	fade.tween_interval(0.25)
+	fade.tween_property(_cover, "color:a", 0.0, 0.7)
 
 
 ## Shows a line at the top for a few seconds.

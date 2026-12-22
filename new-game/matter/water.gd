@@ -235,7 +235,7 @@ func _move_drops(delta: float) -> void:
 		var from := _drop_at[n]
 		_drop_speed[n] += Vector3.DOWN * GRAVITY * delta
 		var to := from + _drop_speed[n] * delta
-		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Matter.GROUND | Matter.SMALL | Matter.BIG | Matter.BARRIER))
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Matter.GROUND | Matter.SMALL | Matter.BIG | Matter.BARRIER | Matter.SHELL))
 		if hit.is_empty() and to.y > -1.0:
 			_drop_at[n] = to
 			n += 1
@@ -243,7 +243,12 @@ func _move_drops(delta: float) -> void:
 		var litres := _drop_litres[n]
 		var speed := _drop_speed[n]
 		_remove_drop(n)
-		if hit and hit.normal.y < 0.3 and to.y > -1.0:
+		if hit and hit.collider is Ward:
+			hit.collider.touched(hit.position, 0.3)
+		if hit and hit.collider is Bubble:
+			# It runs off to the side.
+			add_drop(hit.position + hit.normal * 0.03, speed.slide(hit.normal) * 0.6 + hit.normal * 0.8, litres)
+		elif hit and hit.normal.y < 0.3 and to.y > -1.0:
 			# It struck a wall, so it runs down it.
 			add_drop(hit.position + hit.normal * 0.02, Vector3(0, speed.y * 0.3, 0), litres)
 			if _drop_at.size() >= MOST_DROPS:

@@ -95,7 +95,8 @@ func _physics_process(delta: float) -> void:
 	global_position += _speed * delta
 	if _errand and way.length() < 0.25:
 		_do_errand()
-	if global_position.y < 0.05 and Matter.current.water_top(global_position) > global_position.y:
+	var dry := player.bubble != null and global_position.distance_to(player.bubble.global_position) < Bubble.WIDE
+	if not dry and Matter.current.water_top(global_position) > global_position.y:
 		_on_doused(global_position, 1.0)
 	_warm_by_fire(delta)
 	_pose(delta)

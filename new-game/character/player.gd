@@ -3,6 +3,10 @@ extends CharacterBody3D
 ## The detective: left thumb walks (push further to run), right thumb looks
 ## around, and pinching moves the camera closer or further away.
 
+## They are too deep in water. Whoever shows the screen answers with
+## `climb_out`.
+signal sank
+
 const WALK_SPEED := 2.4
 const RUN_SPEED := 6.5
 const ACCELERATION := 14.0
@@ -12,6 +16,8 @@ const TURN_SPEED := 10.0
 const GRAVITY := 20.0
 ## Deepest water the detective will wade into.
 const WADING_DEPTH := 0.9
+## Where they are put back after going too deep, it is no deeper than this.
+const ANKLE_DEEP := 0.25
 const LOOK_SPEED := 0.0045
 const MIN_ZOOM := 1.8
 const MAX_ZOOM := 7.0
@@ -24,6 +30,8 @@ var busy := false
 var aiming := false
 ## True while casting, which keeps the camera close.
 var casting := false
+## The bubble of air round them, if there is one.
+var bubble: Bubble
 ## Set at each moment by whatever is carrying them: its speed over the ground.
 var carried := Vector3.INF
 
@@ -33,6 +41,7 @@ var _zoom_before := 3.6
 var _yaw_before := 0.0
 var _over_shoulder := false
 var _last_dry_spot := Vector3.ZERO
+var _sinking := false
 
 @onready var model: DetectiveModel = $Detective
 @onready var _yaw: Node3D = $CameraYaw
@@ -51,6 +60,8 @@ func _physics_process(delta: float) -> void:
 	var speed := RUN_SPEED if push > 0.85 else WALK_SPEED * clampf(push / 0.6, 0.0, 1.0)
 	if aiming or Input.is_action_pressed("walk_slowly"):
 		speed = minf(speed, WALK_SPEED)
+	if bubble:
+		speed *= bubble.pace()
 	var direction := way_of(stick)
 	var riding := carried != Vector3.INF
 
@@ -58,10 +69,10 @@ func _physics_process(delta: float) -> void:
 	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(direction * speed, (GRIP_ON_ICE if sliding else ACCELERATION) * delta)
 	flat = carried if riding else _keep_out_of_the_sea(flat)
 	carried = Vector3.INF
-	velocity = Vector3(flat.x, velocity.y - GRAVITY * delta, flat.z)
+	velocity = Vector3(flat.x, maxf(velocity.y - GRAVITY * delta, -0.8 if _sinking else -INF), flat.z)
 	move_and_slide()
 	_push_things(flat)
-	_climb_out_of_deep_water()
+	_mind_deep_water()
 
 	var travelled := Vector2(get_real_velocity().x, get_real_velocity().z).length()
 	if aiming:
@@ -120,6 +131,11 @@ func look_over_shoulder(on: bool) -> void:
 func _push_things(move: Vector3) -> void:
 	for n in get_slide_collision_count():
 		var bump := get_slide_collision(n)
+		if bump.get_collider() is Ward and move.length() > 0.5:
+			# A hand's height, whichever part of them met it.
+			var at := bump.get_position()
+			at.y = global_position.y + 1.15
+			bump.get_collider().touched(at, 0.55)
 		var thing := bump.get_collider() as RigidBody3D
 		if thing == null or move.length() < 0.3:
 			continue
@@ -137,15 +153,23 @@ func _process(delta: float) -> void:
 	model.visible = _arm.distance() > 0.45
 
 
-## Puts the detective back on their last footing if they fall into deep water.
-func _climb_out_of_deep_water() -> void:
-	var deepest := _deepest(global_position)
-	if is_on_floor() and global_position.y > deepest and not Ice.holds(global_position):
+## Remembers where they last stood safely, and notices when they are too deep.
+func _mind_deep_water() -> void:
+	if is_on_floor() and global_position.y > maxf(Matter.current.water_top(global_position), 0.0) - ANKLE_DEEP and not Ice.holds(global_position):
 		_last_dry_spot = global_position
-	elif global_position.y < deepest - 0.4:
-		global_position = _last_dry_spot
-		velocity = Vector3.ZERO
-		reset_physics_interpolation()
+	elif global_position.y < _deepest(global_position) - 0.4 and not _sinking:
+		_sinking = true
+		busy = true
+		sank.emit()
+
+
+## Puts the detective back on their last footing.
+func climb_out() -> void:
+	global_position = _last_dry_spot
+	velocity = Vector3.ZERO
+	reset_physics_interpolation()
+	_sinking = false
+	busy = false
 
 
 ## Stops at the edge of deep water, or turns to follow it. Anything solid to
@@ -162,6 +186,8 @@ func _keep_out_of_the_sea(move: Vector3) -> Vector3:
 
 ## The lowest they can stand at a spot, in the sea or in the tarn.
 func _deepest(spot: Vector3) -> float:
+	if bubble:
+		return Bubble.DEEPEST
 	return maxf(Matter.current.water_top(spot), 0.0) - WADING_DEPTH
 
 

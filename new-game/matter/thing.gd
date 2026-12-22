@@ -20,6 +20,8 @@ var wet_for := 0.0
 var soil_water := 0.0
 ## Water on its way out, until there is enough for a drop.
 var dribble := 0.0
+## The bubble round it, which keeps everything off it.
+var afloat: Afloat
 ## True while this is the paper of a spell that is still going.
 var spell_on := false
 ## Words that replace the usual description.

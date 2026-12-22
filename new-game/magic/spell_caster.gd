@@ -7,7 +7,7 @@ const SHEET := Vector2(0.2, 0.25)
 ## How the arms wind up and then let a spell go, as stances of DetectiveModel.
 const GESTURES := {
 	"throw": ["wound", "thrust"], "press": ["raise", "press"], "raise": ["low", "raise"], "cup": ["wound", "cup"],
-	"halt": ["wound", "halt"], "shut": ["wide", "shut"], "part": ["shut", "wide"], "sweep": ["across", "swept"],
+	"halt": ["wound", "halt"], "shut": ["wide", "shut"], "part": ["shut", "wide"], "sweep": ["across", "swept"], "blow": ["cup", "wide"],
 }
 
 @export var player: Player
@@ -199,11 +199,11 @@ func cast(drawn: Thing, target: Dictionary) -> void:
 	add_child(Shapes.sparks(before, words.pale, 10, 2.4, 0.45, 0.026, 1.5))
 	await _send(seal, target, words)
 	var hand := _sheet.global_position
-	SpellEffects.cast(spell, sign_name, power, target, self, _let_sheet_go(words) if words.has("keeps_paper") else null, hand)
+	SpellEffects.cast(spell, sign_name, power, target, self, _let_sheet_go(words) if words.get("keeps_paper", false) else null, hand)
 	if spell == "wind":
 		_tear_up(target.at)
 	await _wait(0.4)
-	if not words.has("keeps_paper"):
+	if not words.get("keeps_paper", false):
 		_leave_behind(spell)
 	_sheet.visible = false
 	model.haste = 9.0
@@ -227,7 +227,7 @@ func _turn_to(at: Vector3) -> void:
 func _send(seal: Seal, target: Dictionary, words: Dictionary) -> void:
 	var from := seal.global_position
 	var face := seal.global_basis.orthonormalized()
-	match words.get("seal", "land"):
+	match target.get("seal", words.get("seal", "land")):
 		"throw":
 			# It stays where it is, and the spell goes off through it.
 			seal.go(Transform3D(face.scaled(Vector3.ONE * Seal.HANGS * 1.45), from + (target.at - from).normalized() * 0.5), 0.3, Tween.EASE_OUT, Tween.TRANS_CUBIC)

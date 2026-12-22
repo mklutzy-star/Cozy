@@ -23,6 +23,11 @@ func stuff_at(at: Vector3) -> String:
 	return "stone" if _paving.get_pixel(x, y).r > 0.5 else "soil"
 
 
+## Sunlight plays on the ground while it is seen from under water.
+func light_the_bed(strength: float) -> void:
+	($Ground.get_child(0).mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("caustics", strength)
+
+
 ## The ground's own paint, for something raised out of it.
 func raised_ground() -> ShaderMaterial:
 	var chunk: MeshInstance3D = $Ground.get_child(0)
@@ -38,6 +43,12 @@ func water_level(x: float, z: float) -> float:
 	if ground < IslandBuilder.TARN_LEVEL and maxf(from_tarn.x, from_tarn.y) < 38.0:
 		return IslandBuilder.TARN_LEVEL
 	return 0.0 if ground < 0.0 else -1000.0
+
+
+## No water shows inside this ball of air. A width of 0 lets it back.
+func keep_dry(middle: Vector3, wide: float) -> void:
+	for surface: MeshInstance3D in $Water.get_children():
+		(surface.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("dry", Vector4(middle.x, middle.y, middle.z, wide))
 
 
 ## Ground height in metres at a world position. Sea level is 0.

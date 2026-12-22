@@ -25,7 +25,7 @@ void fragment() {
 	}
 	vec3 line = texture(ink, at + 0.5).rgb;
 	bool lit = line.r > 0.5 && line.b <= drawn;
-	float behind = shade * smoothstep(0.46, 0.3, out_by) * drawn;
+	float behind = shade * (1.0 - smoothstep(0.3, 0.46, out_by)) * drawn;
 	float halo = smoothstep(0.1, 0.62, line.g) * 0.55 * clamp(drawn * 1.5 - 0.2, 0.0, 1.0);
 	float spark = fract(line.b - TIME * 0.8);
 	if (lit) {

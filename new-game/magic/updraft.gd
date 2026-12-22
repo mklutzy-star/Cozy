@@ -29,7 +29,7 @@ func _physics_process(delta: float) -> void:
 		player.lift(5.5 * clampf((tall - way.y) / 1.2, 0.0, 1.0) + 0.3)
 	Matter.current.blow(global_position + Vector3.UP * 0.3, WIDE, global_position + Vector3.UP * 0.3, 6.0)
 	for thing in Matter.current.things:
-		if thing.is_inside_tree() and not thing.freeze and thing.mass < 0.3:
+		if thing.is_inside_tree() and not thing.freeze and (thing.mass < 0.3 or thing.afloat):
 			var off := thing.global_position - global_position
 			if Vector2(off.x, off.z).length() < WIDE and off.y < tall:
 				thing.sleeping = false

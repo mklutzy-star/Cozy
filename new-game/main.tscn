@@ -17,6 +17,7 @@
 [ext_resource type="PackedScene" path="res://town/detectives-house/detectives-house.glb" id="17_house"]
 [ext_resource type="Script" path="res://debug/debug_menu.gd" id="15_debug"]
 [ext_resource type="Script" path="res://town/church-grounds/tower_clock.gd" id="16_clock"]
+[ext_resource type="Script" path="res://island/murk.gd" id="18_murk"]
 
 [sub_resource type="FastNoiseLite" id="cloud_noise"]
 noise_type = 1
@@ -47,8 +48,11 @@ fog_sky_affect = 0.1
 
 [node name="Main" type="Node3D"]
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." node_paths=PackedStringArray("sun", "island")]
 environment = SubResource("environment")
+script = ExtResource("18_murk")
+sun = NodePath("../Sun")
+island = NodePath("../Island")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
 rotation_degrees = Vector3(-34, 118, 0)
@@ -110,9 +114,10 @@ action_right = &"walk_right"
 action_up = &"walk_forward"
 action_down = &"walk_back"
 
-[node name="Hud" type="CanvasLayer" parent="." node_paths=PackedStringArray("walk_stick")]
+[node name="Hud" type="CanvasLayer" parent="." node_paths=PackedStringArray("walk_stick", "player")]
 script = ExtResource("8_hud")
 walk_stick = NodePath("../Controls/WalkStick")
+player = NodePath("../Player")
 
 [node name="SpellCaster" type="Node3D" parent="." node_paths=PackedStringArray("player", "hud", "market")]
 script = ExtResource("10_caster")

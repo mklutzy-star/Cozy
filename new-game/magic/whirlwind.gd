@@ -261,7 +261,7 @@ func _gather() -> void:
 	for thing in Matter.current.things:
 		if _held.size() >= MOST:
 			return
-		if _held.has(thing) or not thing.is_inside_tree() or thing.freeze or thing.mass > LIFTS:
+		if _held.has(thing) or not thing.is_inside_tree() or thing.freeze or thing.mass > LIFTS and thing.afloat == null:
 			continue
 		var off := thing.global_position - global_position
 		if Vector2(off.x, off.z).length() > WIDE * 1.4 or off.y < -0.5 or off.y > TALL:

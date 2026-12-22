@@ -5,6 +5,8 @@ extends Node3D
 
 const SPEED := 17.0
 const RANGE := 30.0
+## How often it can fly back from a barrier.
+const BOUNCES := 4
 
 var spell := "fire"
 var way := Vector3.FORWARD
@@ -12,6 +14,7 @@ var way := Vector3.FORWARD
 var power := 1
 
 var _gone := 0.0
+var _bounced := 0
 var _since_puff := 0.0
 
 
@@ -49,7 +52,14 @@ func _physics_process(delta: float) -> void:
 		return
 	var from := global_position
 	var to := from + way * SPEED * delta
-	var hit := Matter.current.ray(from, to, Matter.GROUND | Matter.SMALL | Matter.BIG | Matter.BARRIER)
+	var hit := Matter.current.ray(from, to, Matter.GROUND | Matter.SMALL | Matter.BIG | Matter.BARRIER | Matter.SHELL)
+	if hit and hit.collider is Ward and _bounced < BOUNCES:
+		_bounced += 1
+		_gone = 0.0
+		hit.collider.touched(hit.position, 1.0)
+		way = way.bounce(hit.normal)
+		global_position = hit.position + way * 0.06
+		return
 	if hit:
 		_strike(hit)
 		queue_free()
@@ -72,8 +82,12 @@ func _strike(hit: Dictionary) -> void:
 	get_parent().add_child(Shapes.sparks(at, words.pale, 26, 4.2, 0.6, 0.04, 6.0))
 	get_parent().add_child(Shapes.flash(at + hit.normal * 0.3, words.color, 3.0, 6.0, 0.35))
 	Matter.current.puff(at, Color("4d4744") if spell == "fire" else Color("dcecf5"), 0.3)
-	if (hit.collider as CollisionObject3D).collision_layer & Matter.BARRIER:
+	if hit.collider is Ward:
 		return
+	if hit.collider is Thing:
+		var thing := hit.collider as Thing
+		thing.sleeping = false
+		thing.apply_central_impulse(way * minf(1.5 * power, thing.mass * 4.0))
 	if spell == "water":
 		matter.douse_near(hit.position, 0.6 + 0.2 * power)
 		for n in 30:

@@ -12,6 +12,8 @@ const SMALL := 2
 const BIG := 4
 const BARRIER := 8
 const PLAYER := 16
+## Round the detective's bubble. It only stops drops, bolts and wind.
+const SHELL := 32
 
 const AIR_DENSITY := 1.21
 ## A flat plate facing the wind.
@@ -136,7 +138,7 @@ func _fire_rules(delta: float) -> void:
 func _warm(thing: Thing, small: Array[Vector3], big: Array[Vector3], delta: float) -> void:
 	var stuff: String = thing.facts.stuff
 	var wick: bool = thing.facts.has("wick") and not thing.lit and not thing.facts.has("sheltered")
-	if not wick and not BURNS_FOR.has(stuff):
+	if thing.afloat or not wick and not BURNS_FOR.has(stuff):
 		return
 	var at := thing.flame_point() if stuff != "wood" else thing.middle()
 	var by_big := big.any(func(flame: Vector3) -> bool: return at.distance_to(flame) < BLAZE_REACH + thing.half_size() * 0.6)
@@ -167,6 +169,9 @@ func _burn_away(thing: Thing) -> void:
 func heat(thing: Thing) -> void:
 	var top := at_top(thing)
 	heated.emit(thing.middle())
+	if thing.afloat:
+		thing.afloat.burst()
+		return
 	if thing.frozen > 0.0:
 		puff(top, Color("e8eef2"))
 		thing.thaw()
@@ -223,7 +228,7 @@ func douse_near(at: Vector3, reach: float) -> void:
 			puff(blaze.global_position, Color("e8eef2"))
 			blaze.put_out()
 	for thing in things:
-		if thing.is_inside_tree() and thing.middle().distance_to(at) < reach + thing.half_size():
+		if thing.is_inside_tree() and thing.afloat == null and thing.middle().distance_to(at) < reach + thing.half_size():
 			thing.wet()
 			if (thing.lit or thing.burning >= 0.0) and not thing.facts.has("sheltered"):
 				_douse(thing)
@@ -243,7 +248,7 @@ func _water_rules(thing: Thing, delta: float) -> void:
 			water.add_drop(from + thing.look.global_basis.x * (float(thing.facts.drum.x) + 0.03) + Vector3.UP * 0.05, Vector3.ZERO, thing.dribble)
 			thing.dribble = 0.0
 	# Tipped past 60 degrees, it runs out over the rim.
-	if thing.is_inside_tree() and thing.global_basis.y.normalized().y < 0.5:
+	if thing.is_inside_tree() and thing.afloat == null and thing.global_basis.y.normalized().y < 0.5:
 		var spout := thing.global_basis.y.normalized()
 		thing.sleeping = false
 		thing.dribble += _draw_off(thing, SPILL_RATE * delta)
@@ -275,6 +280,8 @@ func _flood_rules(thing: Thing) -> void:
 
 ## Water lands on a thing. Returns what it couldn't hold.
 func catch_water(thing: Thing, litres: float) -> float:
+	if thing.afloat:
+		return litres
 	if thing.facts.has("litres") and thing.global_basis.y.y > 0.6:
 		return litres - thing.add_water(litres)
 	if thing.facts.has("soil"):
@@ -309,7 +316,7 @@ func freeze_near(at: Vector3, reach: float) -> void:
 			blaze.put_out()
 	water.freeze(at, reach, STAYS_FROZEN)
 	for thing in things:
-		if thing.is_inside_tree() and thing.middle().distance_to(at) < reach + thing.half_size() * 0.5:
+		if thing.is_inside_tree() and thing.afloat == null and thing.middle().distance_to(at) < reach + thing.half_size() * 0.5:
 			if (thing.lit or thing.burning >= 0.0) and not thing.facts.has("sheltered"):
 				_douse(thing)
 			thing.chill()
@@ -343,7 +350,7 @@ func blow(centre: Vector3, reach: float, heap: Vector3, speed: float) -> void:
 
 
 func _is_sheltered(from: Vector3, at: Vector3) -> bool:
-	return not ray(from + Vector3.UP * 0.4, at + Vector3.UP * 0.1, BARRIER).is_empty()
+	return not ray(from + Vector3.UP * 0.4, at + Vector3.UP * 0.1, BARRIER | SHELL).is_empty()
 
 
 # --- The sea and the ground ---------------------------------------------------
@@ -389,6 +396,12 @@ func stuff_of(body: Object, at: Vector3) -> String:
 ## The height of the sea or tarn over a spot, or -1000 where it is dry.
 func water_top(at: Vector3) -> float:
 	return _island.water_level(at.x, at.z) if _island else -1000.0
+
+
+## Keeps the sea and the tarn out of a ball of air. A width of 0 lets them back.
+func keep_dry(middle: Vector3, wide: float) -> void:
+	if _island:
+		_island.keep_dry(middle, wide)
 
 
 func ground_body() -> Node:
