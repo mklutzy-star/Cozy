@@ -88,8 +88,8 @@ static func _add_circles(group: PageCast.Group, dots: Array[Vector3]) -> void:
 
 
 static func _add_line(from: Vector3, way: Vector3, dots: Array[Vector3]) -> void:
-	var hit := Matter.current.ray(from + Vector3.UP * 0.3, from + Vector3.UP * 0.3 + way * SpellBeam.LONG, PageCast.SOLID)
-	var far := from.distance_to(hit.position) if hit else SpellBeam.LONG
+	var hit := Matter.current.ray(from + Vector3.UP * 0.3, from + Vector3.UP * 0.3 + way * SpellLaser.LONG, PageCast.SOLID)
+	var far := from.distance_to(hit.position) if hit else SpellLaser.LONG
 	for n in floori(far / 0.4):
 		dots.append(from + way * n * 0.4)
 

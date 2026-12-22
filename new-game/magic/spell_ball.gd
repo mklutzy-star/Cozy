@@ -25,6 +25,8 @@ const TIGHT := 0.7
 const LINGERS := 0.4
 ## Balls smaller than this go through a keyhole.
 const KEYHOLE := 0.1
+## Side by side they look this much bigger, so that a wall of them has no gaps.
+const FILLS := 1.18
 
 static var all: Array[SpellBall] = []
 
@@ -65,6 +67,8 @@ var _stuck_at := Transform3D.IDENTITY
 var _base := 0.0
 var _moment := PageCast.MOMENT
 var _is_gone := false
+## The light it gives, if it is the one of its group that has it.
+var _light: Glow
 var _feeler := PhysicsShapeQueryParameters3D.new()
 
 
@@ -77,7 +81,8 @@ func _init(of: PageCast = null, its_group: PageCast.Group = null, which := 0) ->
 	look = SpellLook.new(ball, group.radius)
 	radius = group.radius
 	_base = radius
-	look.arrow = group.is_arrow
+	look.arrow = group.is_arrow or group.zaps > 0.0
+	look.strong = mini(of.plan.first.strong + (of.plan.later.strong if group.landed else 0), 3)
 	_feeler.shape = SphereShape3D.new()
 	_feeler.collision_mask = STOPS
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
@@ -90,6 +95,11 @@ func _enter_tree() -> void:
 func _ready() -> void:
 	add_child(look)
 	look.scale = Vector3.ONE * 0.01
+	if _which == floori(group.spots.size() / 2.0):
+		# One light for all of them, or a wall of fire would take every lamp there is.
+		_light = Glow.new()
+		add_child(_light)
+		_shine()
 	if group.how == "circle":
 		_off = group.turn.inverse() * (place - _centre())
 		_out = Vector2(_off.x, _off.z).length()
@@ -272,10 +282,11 @@ func _zap() -> void:
 	var now := floori(minf(_since / ZAPS, 1.0) * JAGS)
 	for n in range(maxi(before, 0), now):
 		# It leaves a line of itself behind.
-		var trail := SpellLook.beam(ball, radius * 1.1)
+		var far := _jags[n].distance_to(_jags[n + 1])
+		var trail := SpellLook.beam(ball, radius * 1.1, far)
 		cast.world.add_child(trail)
 		trail.look_at_from_position(_jags[n], _jags[n + 1], Vector3.UP if absf(_jags[n].direction_to(_jags[n + 1]).y) < 0.98 else Vector3.RIGHT)
-		trail.length = _jags[n].distance_to(_jags[n + 1])
+		trail.length = far
 		trail.leave(0.55)
 	global_position = _jags[now]
 	if _since < ZAPS:
@@ -393,14 +404,23 @@ func end(seconds := 0.12) -> void:
 
 func leave_beams() -> void:
 	for part in get_children():
-		if part is SpellBeam:
+		if part is SpellLaser:
 			part.leave()
+
+
+## Gives as much light as what is in it.
+func _shine() -> void:
+	if _light:
+		_light.color = look.glow_color
+		_light.energy = look.glow * minf(sqrt(sqrt(group.spots.size())), 1.6)
+		_light.reach = 4.0 + 3.0 * sqrt(radius) + 1.5 * look.glow
 
 
 func _set_radius(value: float) -> void:
 	radius = value
 	if look:
-		look.radius = value
+		look.radius = value * (FILLS if group.how == "stand" and group.spots.size() > 1 else 1.0)
+	_shine()
 	if is_instance_valid(wall):
 		wall.resize(self)
 
@@ -426,6 +446,7 @@ func take_in(other: SpellBall) -> void:
 	ball = ball.join(other.ball)
 	power = maxf(power, other.power)
 	look.ball = ball
+	_shine()
 	grow_to(minf(pow(radius ** 3 + other.radius ** 3, 1.0 / 3.0), 4.0))
 	if group.balls.size() == 1 and is_instance_valid(cast.clock):
 		cast.clock.at_least(ball.lives(other.group.orders.stays, other.group.orders.linger))

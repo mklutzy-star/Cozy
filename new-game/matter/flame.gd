@@ -3,15 +3,12 @@ extends Node3D
 ## A flame of any size, with embers and smoke if it is big, and a warm light.
 
 const LIGHT := Color("ffb066")
-## The Compatibility renderer allows 8 lights on a mesh; keep well under it.
-const MOST_LIGHTS := 4
 ## Flames taller than this have more than one tongue, and throw embers.
 const BIG := 0.2
 
 ## Every flame that gives off heat.
 static var all: Array[Flame] = []
 
-static var _lights := 0
 static var _sheet: QuadMesh
 
 ## Height in metres.
@@ -21,8 +18,6 @@ var shines := true
 var warms := true
 var skins: Array[ShaderMaterial] = []
 
-var _light: OmniLight3D
-var _time := randf() * 10.0
 
 
 func _enter_tree() -> void:
@@ -46,20 +41,14 @@ func _ready() -> void:
 		smoke.one_shot = false
 		smoke.explosiveness = 0.0
 		add_child(smoke)
-	if _lights < MOST_LIGHTS:
-		_lights += 1
-		_light = OmniLight3D.new()
-		_light.light_color = LIGHT
-		_light.omni_range = clampf(tall * 14.0, 3.5, 7.0)
-		_light.position.y = tall
-		add_child(_light)
+	var glow := Glow.new(LIGHT, 1.3, clampf(tall * 14.0, 3.5, 7.0))
+	glow.flickers = true
+	glow.position.y = tall
+	add_child(glow)
 
 
 func _exit_tree() -> void:
 	all.erase(self)
-	if _light and is_queued_for_deletion():
-		_lights -= 1
-		_light = null
 
 
 ## How far off it is felt, in metres.
@@ -80,16 +69,10 @@ func die_down(seconds := 0.3) -> void:
 	down.tween_callback(queue_free)
 
 
-func _process(delta: float) -> void:
-	_time += delta
-	if _light:
-		_light.light_energy = 1.3 + 0.2 * sin(_time * 9.0) + 0.14 * sin(_time * 23.0)
-
-
 func _add_tongue(at: Vector3, share: float) -> void:
 	var skin := ShaderMaterial.new()
 	skin.shader = load("res://matter/flame.gdshader")
-	skin.set_shader_parameter("seed", _time + share * 7.0)
+	skin.set_shader_parameter("seed", randf() * 10.0 + share * 7.0)
 	skins.append(skin)
 	var fire := MeshInstance3D.new()
 	fire.mesh = _sheet

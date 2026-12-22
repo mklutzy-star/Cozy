@@ -436,7 +436,7 @@ func make(group: Group, hand := Vector3.INF) -> void:
 	if group.orders.pull:
 		leader.add_child(SpellPull.new(leader))
 	for way in group.beams.size():
-		leader.add_child(SpellBeam.new(leader, way))
+		leader.add_child(SpellLaser.new(leader, way))
 
 
 ## This one stays for as long as the spell does.
@@ -604,7 +604,7 @@ func _change(group: Group, those: Array[SpellBall]) -> void:
 		group.orders = _both(group.orders, orders)
 		_point_beams(group, those[0].global_position, those[0].global_position)
 		for way in group.beams.size():
-			those[0].add_child(SpellBeam.new(those[0], way))
+			those[0].add_child(SpellLaser.new(those[0], way))
 
 
 ## Two sets of orders as one, for something that stays where it is.

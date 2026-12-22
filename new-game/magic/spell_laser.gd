@@ -1,0 +1,119 @@
+class_name SpellLaser
+extends Node3D
+## What Laser does: one long line of a spell, from its ball to the first thing in the way.
+## What is solid grows into a bar that can be walked on. SpellBeam is what it looks like.
+
+const LONG := 20.0
+## Metres a second that a bar grows, and that anything else runs out.
+const GROWS := 12.0
+const RUNS := 60.0
+## A bar, across and down.
+const WIDE := 0.9
+const THICK := 0.25
+## Its top is this far above the ground where it starts: a step that needs no climbing.
+const STEP := 0.07
+const STOPS := Matter.GROUND | Matter.SMALL | Matter.BIG | Matter.BARRIER | Matter.SHELL
+
+var ball: SpellBall
+## What it ends on: {position, normal, collider}, or empty in the air.
+var hit := {}
+var length := 0.0
+
+var _which := 0
+var _look: SpellBeam
+var _is_bar := false
+var _wide := 0.0
+var _body: AnimatableBody3D
+var _box := BoxShape3D.new()
+var _part := CollisionShape3D.new()
+var _is_gone := false
+
+
+func _init(of: SpellBall = null, which := 0) -> void:
+	ball = of
+	_which = which
+	top_level = true
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+
+
+func _ready() -> void:
+	var many := ball.group.spots.size()
+	_is_bar = ball.ball.is_solid()
+	if _is_bar:
+		# Small makes it a rod, and Enlarge a road.
+		var size := ball.radius / ball.ball.radius(0)
+		_wide = maxf(WIDE * (size if size < 1.0 else 1.0 + (size - 1.0) * 0.45), 0.12)
+		_wide = maxf(_wide, minf(many * ball.radius * 1.9, 6.0) if many > 1 else 0.0)
+		_body = AnimatableBody3D.new()
+		_body.collision_layer = Matter.GROUND
+		_body.collision_mask = 0
+		_body.sync_to_physics = false
+		_part.shape = _box
+		_body.add_child(_part)
+		add_child(_body)
+	else:
+		_wide = minf(ball.radius * 1.3 * sqrt(many), 3.0)
+	_look = SpellLook.beam(ball.ball, _wide)
+	add_child(_look)
+	_reach_out(0.0)
+	reset_physics_interpolation()
+
+
+func _physics_process(delta: float) -> void:
+	if not Matter.current.paused and not _is_gone and ball.is_inside_tree():
+		_reach_out(delta)
+
+
+## Which way it points now.
+func way() -> Vector3:
+	var ahead := ball.group.beams[_which]
+	if ball.group.how == "hand":
+		var aim := Aim.from(ball.cast.player)
+		var angle := PagePlan.angle(ball.group.orders.lasers.keys()[_which])
+		return Basis(Vector3.UP, -angle) * ball.global_position.direction_to(aim.point)
+	return ahead.rotated(Vector3.UP, -TAU * ball.turned())
+
+
+func _reach_out(delta: float) -> void:
+	var from := ball.global_position
+	var ahead := way()
+	if _is_bar and ball.group.how == "stand":
+		# Level with the ground, so that it can be walked onto.
+		from.y += STEP + (ball.radius * 0.75 if not ball.group.rises else -ball.group.cell.y * 0.5)
+	var upright := Vector3.UP if absf(ahead.y) < 0.98 else Vector3.RIGHT
+	global_transform = Transform3D(Basis.looking_at(ahead, upright), from)
+	length = minf(length + (GROWS if _is_bar else RUNS) * delta, _free(from, ahead))
+	_look.length = length
+	if _is_bar and length > 0.05:
+		_box.size = Vector3(_wide, THICK, length)
+		_part.position = Vector3(0, -THICK / 2.0, -length / 2.0)
+
+
+## How far it gets. Each further Laser the same way takes it through one more thing.
+func _free(from: Vector3, ahead: Vector3) -> float:
+	var past: Array[RID] = []
+	if is_instance_valid(ball.wall):
+		past.append(ball.wall.get_rid())
+	if _body:
+		past.append(_body.get_rid())
+	# A bar feels its way just above itself, where somebody would walk.
+	var lift := global_basis.y * 0.3 if _is_bar else Vector3.ZERO
+	var start := from + lift
+	var through: int = ball.group.orders.lasers.values()[_which] - 1
+	for n in through + 1:
+		hit = Matter.current.ray(start, from + lift + ahead * LONG, Matter.GROUND | Matter.BIG if _is_bar else STOPS, past)
+		if hit.is_empty():
+			return LONG
+		past.append(hit.collider.get_rid())
+	return (from + lift).distance_to(hit.position)
+
+
+func leave() -> void:
+	if _is_gone:
+		return
+	_is_gone = true
+	reparent(ball.cast.world)
+	if _body:
+		_body.queue_free()
+	_look.leave(0.35)
+	get_tree().create_timer(0.6).timeout.connect(queue_free)

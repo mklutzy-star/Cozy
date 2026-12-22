@@ -67,6 +67,9 @@ var warm_spots: Array[Vector4] = []
 ## Where a fire spell has just struck, and how many seconds that goes on warming.
 var _struck: Array[Vector4] = []
 var _since_fire := 0.0
+## The few lamps that flames and spells share, and how long ago they were shared out.
+var _lamps := Glow.lamps()
+var _since_shared := 1.0
 @onready var _island: Island = get_node_or_null("../Island")
 
 
@@ -76,6 +79,8 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	add_child(water)
+	for lamp in _lamps:
+		add_child(lamp)
 	heated.connect(func(at: Vector3) -> void: _struck.append(Vector4(at.x, at.y, at.z, STRIKE_WARMS)))
 
 
@@ -84,6 +89,15 @@ func _exit_tree() -> void:
 	for thing in things:
 		if is_instance_valid(thing) and not thing.is_inside_tree():
 			thing.queue_free()
+
+
+func _process(delta: float) -> void:
+	Glow.follow(_lamps, delta)
+	_since_shared += delta
+	var eye := get_viewport().get_camera_3d()
+	if _since_shared > 0.15 and eye:
+		_since_shared = 0.0
+		Glow.share_out(_lamps, eye.global_position)
 
 
 func add(thing: Thing) -> void:

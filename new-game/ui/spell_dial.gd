@@ -28,6 +28,12 @@ func _draw() -> void:
 		return
 	var middle := size / 2.0
 	var color: Color = PageMarks.mixed(spell.ball) if spell.ball else SpellBook.SPELLS[spell.spell].color
+	if spell.lasts == INF and spell.ball:
+		# It never goes out, so the ring stays whole.
+		draw_circle(middle, RADIUS, Hud.NIGHT)
+		draw_arc(middle, RADIUS - 3.0, 0, TAU, 32, PageCaster.GOLD, 4.0)
+		_draw_elements(middle)
+		return
 	if spell.lasts == INF:
 		_draw_kept(middle, color)
 		return

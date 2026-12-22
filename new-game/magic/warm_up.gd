@@ -4,9 +4,9 @@ extends Node3D
 ## graphics chip only gets a shader ready when it is first drawn, and this way
 ## the first cast of a spell doesn't stutter.
 
-const FOLDERS := ["res://magic/", "res://matter/"]
+const FOLDERS := ["res://magic/", "res://magic/look/", "res://matter/"]
 ## These are also drawn as many at once, which counts as another shader.
-const AS_MANY := ["smoke", "petal", "plant", "vine_leaf", "flecks", "ice", "prints"]
+const AS_MANY := ["smoke", "petal", "plant", "vine_leaf", "flecks", "ice", "prints", "ball", "leaves", "tree", "flames", "cloud", "ray"]
 ## In front of the camera and under the ground.
 const PLACE := Vector3(0, -1.2, -5.0)
 
