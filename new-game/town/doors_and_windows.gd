@@ -27,6 +27,11 @@ class Leaf:
 	var across: Vector3
 	var tall: float
 	var turn: float
+	## How far it slides when open. Zero for one on hinges.
+	var slide: Vector3
+	## The height of a level hinge, for shutters that lift or drop.
+	var level: float
+	var is_level: bool
 	var is_open: bool
 	## 0 is shut, 1 is open.
 	var swung: float
@@ -34,10 +39,14 @@ class Leaf:
 	var box := BoxShape3D.new()
 
 	func edge() -> Vector3:
+		if is_level or slide != Vector3.ZERO:
+			return across
 		return across.rotated(Vector3.UP, turn * swung)
 
 
 var leaves: Array[Leaf] = []
+## Everyone who could reach one of them is inside this box.
+var _around := AABB()
 var _materials: Array[ShaderMaterial] = []
 ## Whoever last used one, so that it doesn't shut on them.
 var _player: Player
@@ -59,6 +68,8 @@ static func pick(aim: Aim) -> Dictionary:
 	var best := {}
 	var least := Aim.CONE
 	for body in all:
+		if not body._around.has_point(aim.feet):
+			continue
 		for leaf in body.leaves:
 			var at := body.global_transform * leaf.hinge
 			if aim.away(at) > REACH + leaf.across.length():
@@ -89,6 +100,10 @@ func _exit_tree() -> void:
 func _ready() -> void:
 	set_physics_process(false)
 	_show_turns()
+	_around = AABB(global_transform * leaves[0].hinge, Vector3.ZERO)
+	for leaf in leaves:
+		_around = _around.expand(global_transform * leaf.hinge).expand(global_transform * (leaf.hinge + leaf.across + Vector3.UP * leaf.tall))
+	_around = _around.grow(REACH + 2.0)
 
 
 ## Opens or shuts a leaf and any that move with it. False if the detective is in
@@ -140,6 +155,11 @@ func _read(notes: Array) -> void:
 		leaf.across = Vector3(note.to[0], 0, note.to[1])
 		leaf.tall = note.tall
 		leaf.turn = note.turn
+		if note.has("slide"):
+			leaf.slide = Vector3(note.slide[0], note.slide[1], note.slide[2])
+		if note.has("level"):
+			leaf.is_level = true
+			leaf.level = note.level
 		leaf.is_open = note.open
 		leaf.swung = 1.0 if leaf.is_open else 0.0
 		leaf.box.size = Vector3(leaf.across.length(), leaf.tall, THICK)
@@ -171,12 +191,22 @@ func _dress(building: Node3D) -> void:
 func _show_turns() -> void:
 	var hinges := PackedVector4Array()
 	hinges.resize(96)
+	var ways := PackedVector4Array()
+	ways.resize(96)
 	for n in leaves.size():
 		var leaf := leaves[n]
-		var turn := leaf.turn * smoothstep(0.0, 1.0, leaf.swung)
+		var share := smoothstep(0.0, 1.0, leaf.swung)
+		var turn := leaf.turn * share
 		hinges[n] = Vector4(leaf.hinge.x, leaf.hinge.z, sin(turn), cos(turn))
+		if leaf.is_level:
+			var along := leaf.across.normalized()
+			ways[n] = Vector4(along.x, leaf.level, along.z, 2.0)
+		elif leaf.slide != Vector3.ZERO:
+			var gone := leaf.slide * share
+			ways[n] = Vector4(gone.x, gone.y, gone.z, 1.0)
 	for material in _materials:
 		material.set_shader_parameter("hinges", hinges)
+		material.set_shader_parameter("ways", ways)
 
 
 ## A leaf blocks the way only when it is shut. The shape is taken out rather than

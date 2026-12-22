@@ -29,9 +29,9 @@ const BLAZE_REACH := 0.45
 const STRIKE_WARMS := 1.2
 const STRIKE_REACH := 1.5
 ## Seconds each stuff burns for. Anything not listed doesn't burn.
-const BURNS_FOR := {"paper": 3.0, "leaf": 3.0, "thread": 3.0, "feather": 3.0, "leather": 12.0, "wood": 25.0}
+const BURNS_FOR := {"paper": 3.0, "leaf": 3.0, "thread": 3.0, "feather": 3.0, "straw": 5.0, "wool": 9.0, "leather": 12.0, "wood": 25.0}
 ## Seconds beside a flame before each catches. Wood needs a big flame.
-const CATCH_AFTER := {"paper": 1.0, "leaf": 1.0, "thread": 1.0, "feather": 1.0, "leather": 4.0, "wood": 6.0}
+const CATCH_AFTER := {"paper": 1.0, "leaf": 1.0, "thread": 1.0, "feather": 1.0, "straw": 1.0, "wool": 3.0, "leather": 4.0, "wood": 6.0}
 const METALS := ["iron", "brass"]
 const STAYS_DAMP := 90.0
 const STAYS_HOT := 20.0
@@ -42,7 +42,7 @@ const FIRE_THAWS := 14.0
 ## Kilograms per cubic metre, for floating.
 const DENSITY := {
 	"feather": 300.0, "paper": 800.0, "leaf": 500.0, "thread": 900.0, "wood": 600.0, "leather": 850.0, "tallow": 900.0,
-	"clay": 1900.0, "iron": 3000.0, "brass": 8500.0,
+	"straw": 250.0, "wool": 400.0, "glass": 2500.0, "clay": 1900.0, "iron": 3000.0, "brass": 8500.0,
 }
 
 ## Something hot has touched this spot.
@@ -277,8 +277,8 @@ func heat_spot(at: Vector3, normal: Vector3, stuff: String, manner: Manner = nul
 		puff(at, Color("eef3f6"), 0.3)
 		water.melt(at, 0.8)
 		return null
-	if stuff == "vine":
-		# The beanstalk has felt it, and burns by itself.
+	if stuff in ["vine", "lamp"]:
+		# It has felt it, and burns by itself.
 		return null
 	if stuff == "water":
 		puff(at, Color("e8eef2"))
@@ -451,7 +451,7 @@ func _keep_in_world(thing: Thing, delta: float) -> void:
 	if at.y < ground - 0.3 and at.y > -20.0 and ground > 0.0:
 		thing.global_position.y = ground + 0.05
 		thing.linear_velocity = Vector3.ZERO
-	# The tide brings lost things back to the market.
+	# The tide brings lost things back to where they came from.
 	thing.adrift = thing.adrift + delta if at.y < 0.1 and ground < -0.3 else 0.0
 	if thing.adrift > 8.0 or at.y < -20.0:
 		thing.adrift = 0.0
@@ -466,6 +466,8 @@ func _keep_in_world(thing: Thing, delta: float) -> void:
 func stuff_of(body: Object, at: Vector3) -> String:
 	if body is Thing:
 		return body.facts.stuff
+	if body is Furnishings:
+		return body.stuff_at(at)
 	if body and body.has_meta("stuff"):
 		return body.get_meta("stuff")
 	if water.is_frozen(at):

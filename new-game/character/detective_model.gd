@@ -34,6 +34,8 @@ const BODIES := {
 }
 ## Length of a leg, for bending the knees.
 const LEG := 0.8
+const THIGH := 0.38
+const SHIN := 0.42
 
 ## "" walks freely. Anything else holds the arms as listed above.
 var stance := ""
@@ -108,6 +110,36 @@ func climb(moved: float, delta: float, over := 0.0) -> void:
 	_head.rotation = Vector3(0.3, sin(_idle_time * 0.5) * 0.1, 0)
 	_coat.set_shader_parameter("stride", sin(_phase) * 0.25)
 	_coat.set_shader_parameter("flap", 0.12)
+
+
+## Rests on a seat, a bed or their knees. `high` is the top of the seat.
+func settle_down(pose: String, high: float, delta: float) -> void:
+	_idle_time += delta
+	_pace = 0.0
+	var hips := _hip_height
+	var thigh := 0.0
+	var shin := 0.0
+	if pose == "sit":
+		hips = high + 0.1
+		# The knees bend as far as they must for the feet to reach the floor.
+		thigh = acos(clampf((hips - 0.02 - SHIN) / THIGH, 0.0, 1.0))
+		shin = -thigh
+	elif pose == "kneel":
+		hips = high + THIGH + 0.08
+		shin = -PI / 2.0
+	_body.position.y = hips
+	_body.rotation = Vector3(-0.12 if pose == "kneel" else 0.0, 0, 0)
+	_head.rotation = Vector3(-0.3 if pose == "kneel" else sin(_idle_time * 1.6) * 0.012, 0.0 if pose == "lie" else sin(_idle_time * 0.5) * 0.15, 0)
+	for side in 2:
+		_legs[side].rotation = Vector3(thigh, 0, 0)
+		_shins[side].rotation.x = shin
+		var out := 0.1 if side == 1 else -0.1
+		_arms[side].rotation = Vector3({"sit": 0.55, "kneel": 0.95, "lie": 0.1}[pose], 0, -out * 1.6 if pose == "kneel" else out)
+		_forearms[side].rotation.x = {"sit": 0.7, "kneel": 1.2, "lie": 0.15}[pose]
+	_coat.set_shader_parameter("stride", 0.0)
+	_coat.set_shader_parameter("flap", 0.0)
+	# Sitting down leaves the hands free to write, carry and cast.
+	_hold_arms(delta)
 
 
 ## `skidding` holds the arms out for balance.

@@ -84,6 +84,8 @@ func _act_name(held: Thing) -> String:
 
 
 func _on_act() -> void:
+	if player.seat and player.seat.pose == "lie":
+		player.get_up()
 	match hud.act.text:
 		"Wrap":
 			caster.wrap_up(Inventory.current.held())
@@ -156,7 +158,7 @@ func _point(held: Thing) -> void:
 		if seen and aim.away(seen.middle()) < ARM and not player.aiming:
 			_near = seen
 		elif not player.aiming:
-			_fixture = DoorsAndWindows.pick(aim)
+			_fixture = Furnishings.pick(aim, DoorsAndWindows.pick(aim))
 		if spell and held.facts.get("wraps", false):
 			hud.crosshair.show_target("Wrap it up", true, SpellBook.SPELLS[spell].color)
 		elif spell:
@@ -188,6 +190,8 @@ func _point(held: Thing) -> void:
 	var way_off := ""
 	if player.stalk:
 		way_off = "Let go"
+	elif player.seat and _near == null and (_fixture.is_empty() or _fixture.action in ["Sit", "Lie down", "Kneel"]):
+		way_off = "Get up"
 	elif _near == null and _fixture.is_empty():
 		if Whirlwind.current and Whirlwind.current.riding:
 			way_off = "Step off"
@@ -210,7 +214,7 @@ func _wisp_can_light(aim: Aim) -> bool:
 	if Wisp.all.is_empty() or _fixture:
 		return false
 	_target = SpellBook.target("fire", "", aim, market)
-	var burns: bool = _target.get("stuff", "") in ["wood", "soil"]
+	var burns: bool = _target.get("stuff", "") in ["wood", "soil", "lamp"] and not _target.get("lit", false)
 	for thing: Thing in _target.things:
 		burns = thing.burning < 0.0 and (Matter.BURNS_FOR.has(thing.facts.stuff) or thing.facts.has("wick")) and not thing.lit
 	if not burns:
@@ -228,6 +232,9 @@ func _on_take() -> void:
 			return
 		"Let go":
 			player.let_go()
+			return
+		"Get up":
+			player.get_up()
 			return
 		"Down":
 			var stalk := Beanstalk.under(player.global_position)
@@ -288,6 +295,9 @@ func _put_down(slot: int) -> void:
 		# These don't stand up by themselves.
 		thing.transform.basis *= Basis(Vector3.BACK, PI / 2.0)
 		thing.position.y += 0.05
+	elif thing.facts.has("limp"):
+		thing.transform.basis *= Basis(Vector3.RIGHT, -PI / 2.0)
+		thing.position.y += float(thing.facts.box.z) / 2.0
 	thing.linear_velocity = Vector3.ZERO
 	thing.angular_velocity = Vector3.ZERO
 	market.add_child(thing)

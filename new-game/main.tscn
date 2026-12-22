@@ -15,6 +15,9 @@
 [ext_resource type="Script" path="res://town/church-grounds/church_grounds.gd" id="13_grounds"]
 [ext_resource type="PackedScene" path="res://town/castle/castle.glb" id="14_castle"]
 [ext_resource type="PackedScene" path="res://town/detectives-house/detectives-house.glb" id="17_house"]
+[ext_resource type="PackedScene" path="res://town/market-buildings/guildhall.glb" id="19_guildhall"]
+[ext_resource type="PackedScene" path="res://town/market-buildings/inn.glb" id="20_inn"]
+[ext_resource type="PackedScene" path="res://town/market-buildings/watch-house.glb" id="21_watch"]
 [ext_resource type="Script" path="res://debug/debug_menu.gd" id="15_debug"]
 [ext_resource type="Script" path="res://town/church-grounds/tower_clock.gd" id="16_clock"]
 [ext_resource type="Script" path="res://island/murk.gd" id="18_murk"]
@@ -79,6 +82,18 @@ script = ExtResource("13_grounds")
 
 [node name="DetectivesHouse" parent="." instance=ExtResource("17_house")]
 position = Vector3(397.41, 0, 5.25)
+script = ExtResource("13_grounds")
+
+[node name="Guildhall" parent="." instance=ExtResource("19_guildhall")]
+position = Vector3(250.5, 0, -43)
+script = ExtResource("13_grounds")
+
+[node name="Inn" parent="." instance=ExtResource("20_inn")]
+position = Vector3(320, 0, 4.5)
+script = ExtResource("13_grounds")
+
+[node name="WatchHouse" parent="." instance=ExtResource("21_watch")]
+position = Vector3(314, 0, -61)
 script = ExtResource("13_grounds")
 
 [node name="Matter" type="Node3D" parent="."]

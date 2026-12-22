@@ -81,7 +81,7 @@ func set_up(item: String, its_facts: Dictionary) -> void:
 	physics_material_override.bounce = 0.05
 	linear_damp = 2.5 if id == "leaf" else 0.1
 	angular_damp = 1.5
-	skin = ItemModels.material()
+	skin = ItemModels.material(facts.get("paint"))
 	mesh.mesh = ItemModels.mesh(facts.get("model", id))
 	mesh.material_override = skin
 	look.add_child(mesh)

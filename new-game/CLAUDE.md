@@ -8,3 +8,6 @@
 6. **Textures have a PlayStation 1 look:** semi-realistic, 128 px or smaller, few colours, unsmoothed, and close enough in colour and shading to blend with the rest of the game.
 7. **Keep the map checked off.** Each time a build goes into the game, tell the thread "Track builds on the map" the building numbers and what was added, so it can put a check on them.
 8. **Every building needs a floor plan** before it is built.
+9. **Doors and windows are designed for their building.** Don't keep reusing the same ones. Some may be used again, but not all the time.
+10. **Furniture and props are for people.** Characters will use them in their daily routines, so design and place each one with that in mind: room to stand, a side to sit on, a reason to be there.
+11. **Jullien sees it first.** Other threads show their work to Jullien, and hand it to the main game thread only once Jullien has looked at it or says to send it.

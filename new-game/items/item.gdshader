@@ -5,6 +5,10 @@ render_mode cull_disabled, specular_disabled;
 // PlayStation game's. UV2.x picks the surface: 0 plain, 1 wood, 2 clay, 3 metal.
 
 uniform sampler2D surfaces : filter_nearest, repeat_disable;
+// Things out of a furnished room bring a picture of their own, and stay lit like
+// the furniture they came from.
+uniform sampler2D paint : source_color, filter_nearest;
+uniform bool painted = false;
 uniform float shadow_depth = 0.6;
 uniform float brightness = 0.76;
 // How brightly the lantern's panes shine.
@@ -44,7 +48,7 @@ void vertex() {
 
 void fragment() {
 	vec2 at = vec2((floor(UV2.x + 0.5) + clamp(fract(UV.x), 0.01, 0.99)) / 4.0, fract(UV.y));
-	ALBEDO = tint * texture(surfaces, at).r * brightness * 1.12 * (1.0 - 0.35 * damp);
+	ALBEDO = tint * (painted ? texture(paint, UV).rgb : texture(surfaces, at).rrr * brightness * 1.12) * (1.0 - 0.35 * damp);
 	ALBEDO *= 1.0 - 0.3 * wet;
 	if (frost > 0.0) {
 		// It shrinks in patches. What lies on top stays longest, and what faces a
@@ -73,6 +77,10 @@ void fragment() {
 }
 
 void light() {
-	float lit = smoothstep(0.02, 0.1, dot(NORMAL, LIGHT)) * ATTENUATION;
-	DIFFUSE_LIGHT += LIGHT_COLOR * 0.4 * mix(1.0 - shadow_depth, 1.0, lit) / PI;
+	if (painted) {
+		DIFFUSE_LIGHT += LIGHT_COLOR * clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION / PI;
+	} else {
+		float lit = smoothstep(0.02, 0.1, dot(NORMAL, LIGHT)) * ATTENUATION;
+		DIFFUSE_LIGHT += LIGHT_COLOR * 0.4 * mix(1.0 - shadow_depth, 1.0, lit) / PI;
+	}
 }

@@ -88,7 +88,7 @@ static func bolt(casting: Casting) -> void:
 
 static func buildings(caster: SpellCaster) -> Array[Node]:
 	var all: Array[Node] = []
-	for part: String in ["Town", "ChurchGrounds", "Castle", "DetectivesHouse"]:
+	for part: String in ["Town", "ChurchGrounds", "Castle", "DetectivesHouse", "Guildhall", "Inn", "WatchHouse"]:
 		all.append(caster.get_node("../" + part))
 	return all
 

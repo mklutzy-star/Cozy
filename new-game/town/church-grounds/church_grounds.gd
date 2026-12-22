@@ -12,6 +12,9 @@ func _ready() -> void:
 		part.visibility_range_end = ROOMS_SEEN_FROM + reach
 	DoorsAndWindows.fit(self)
 	_clear_the_view()
+	if name == &"ChurchGrounds":
+		Furnishings.hud = get_node("../Hud")
+		Furnishings.fit(self)
 
 
 ## Beams, posts and rails right in front of the camera melt away.

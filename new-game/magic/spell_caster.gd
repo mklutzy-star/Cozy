@@ -439,7 +439,7 @@ func _wait(seconds: float) -> void:
 
 func _turn_to(at: Vector3) -> void:
 	var way := at - player.global_position
-	if Vector2(way.x, way.z).length() > 0.3:
+	if Vector2(way.x, way.z).length() > 0.3 and not player.seat:
 		var turn := player.model.rotation.y
 		create_tween().tween_property(player.model, "rotation:y", turn + angle_difference(turn, atan2(-way.x, -way.z)), 0.18)
 

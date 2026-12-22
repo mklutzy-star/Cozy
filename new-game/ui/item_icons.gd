@@ -20,11 +20,11 @@ func icon(thing: Thing) -> Texture2D:
 	if thing.id == "spell_sheet":
 		model = "paper"
 	if not _made.has(model):
-		_made[model] = _picture(model)
+		_made[model] = _picture(model, thing.facts.get("paint"))
 	return _made[model]
 
 
-func _picture(model: String) -> Texture2D:
+func _picture(model: String, paint: Texture2D) -> Texture2D:
 	var room := SubViewport.new()
 	room.size = Vector2i(SIDE, SIDE)
 	room.own_world_3d = true
@@ -33,7 +33,7 @@ func _picture(model: String) -> Texture2D:
 	add_child(room)
 	var part := MeshInstance3D.new()
 	part.mesh = ItemModels.mesh(model)
-	part.material_override = ItemModels.material()
+	part.material_override = ItemModels.material(paint)
 	part.rotation = Vector3(0, 0.5, 0)
 	if model == "quill" or model == "besom":
 		part.rotation = Vector3(0, 0, -0.6)
@@ -54,6 +54,6 @@ func _picture(model: String) -> Texture2D:
 	var fill := Environment.new()
 	fill.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	fill.ambient_light_color = Color.WHITE
-	fill.ambient_light_energy = 1.5
+	fill.ambient_light_energy = 0.7 if paint else 1.5
 	camera.environment = fill
 	return room.get_texture()

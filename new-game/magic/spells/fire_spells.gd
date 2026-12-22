@@ -30,7 +30,8 @@ static func _kindle(casting: Casting) -> void:
 	var at: Vector3 = thing.flame_point() if thing else target.at
 	var normal: Vector3 = target.get("normal", Vector3.UP)
 	if thing == null or not thing.facts.has("wick"):
-		_ring_of_flames(thing.global_position if thing else at, normal, 0.42 if thing == null else clampf(thing.half_size(), 0.25, 0.7), caster)
+		var wide: float = clampf(thing.half_size(), 0.25, 0.7) if thing else (0.2 if target.get("stuff") == "lamp" else 0.42)
+		_ring_of_flames(thing.global_position if thing else at, normal, wide, caster)
 		await caster.get_tree().create_timer(0.16).timeout
 		if target.things and not is_instance_valid(thing):
 			return

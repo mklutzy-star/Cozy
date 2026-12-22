@@ -29,10 +29,13 @@ const WRAPPING := Color("dccfa8")
 static var _meshes: Dictionary[String, ArrayMesh] = {}
 
 
-static func material() -> ShaderMaterial:
+## The skin of an item. One that brings its own picture is painted with that.
+static func material(paint: Texture2D = null) -> ShaderMaterial:
 	var made := ShaderMaterial.new()
 	made.shader = SHADER
 	made.set_shader_parameter("surfaces", SURFACES)
+	made.set_shader_parameter("paint", paint)
+	made.set_shader_parameter("painted", paint != null)
 	return made
 
 

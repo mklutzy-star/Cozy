@@ -30,6 +30,8 @@ static func _at(buildings: Array[Node], spots: PackedVector3Array, normal: Vecto
 	var nearest: Dictionary[int, Dictionary] = {}
 	for building in buildings:
 		for part: MeshInstance3D in building.find_children("*", "MeshInstance3D", true, false):
+			if part.get_parent() is Furnishings:
+				continue
 			var into := part.global_transform.affine_inverse()
 			var way := into.basis * -normal * 0.6
 			var starts: Dictionary[int, Vector3] = {}

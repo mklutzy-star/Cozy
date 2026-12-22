@@ -37,6 +37,8 @@ var bubble: Bubble
 var carried := Vector3.INF
 ## The beanstalk they are climbing, if they are.
 var stalk: Beanstalk
+## Where they sit, lie or kneel, from Furnishings.spot, or empty.
+var seat := {}
 
 var _look_touches: Dictionary[int, Vector2] = {}
 var _zoom := 3.6
@@ -70,6 +72,12 @@ func _physics_process(delta: float) -> void:
 	if stalk:
 		_climb(stick, delta)
 		return
+	if seat:
+		if stick.length() > 0.4:
+			get_up()
+		else:
+			model.settle_down(seat.pose, seat.high, delta)
+			return
 	var push := stick.length()
 	var speed := RUN_SPEED if push > 0.85 else WALK_SPEED * clampf(push / 0.6, 0.0, 1.0)
 	if aiming or Input.is_action_pressed("walk_slowly"):
@@ -103,6 +111,32 @@ func _physics_process(delta: float) -> void:
 		model.animate(0.0, delta, true)
 	else:
 		model.animate(minf(travelled, speed) if sliding else travelled, delta, sliding and travelled > speed + 0.8)
+
+
+## Sits, lies or kneels at a spot. `left` is called once they get up again.
+func rest(place: Dictionary, left: Callable) -> void:
+	if seat:
+		get_up()
+	seat = place.duplicate()
+	seat.left = left
+	seat.stood = global_position
+	velocity = Vector3.ZERO
+	global_position = place.at
+	model.rotation = Vector3(0, place.facing, 0)
+	if place.pose == "lie":
+		# On their back, with their head on the pillow.
+		model.rotation.x = PI / 2.0
+		model.position = Vector3(-sin(place.facing), 0, -cos(place.facing)) * 0.8 + Vector3.UP * (place.high + 0.1)
+	reset_physics_interpolation()
+
+
+func get_up() -> void:
+	seat.left.call()
+	global_position = seat.stood
+	seat = {}
+	model.rotation.x = 0.0
+	model.position = Vector3.ZERO
+	reset_physics_interpolation()
 
 
 ## Takes hold of a beanstalk where they are. From the top, they climb over the edge

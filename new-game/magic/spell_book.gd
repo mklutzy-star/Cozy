@@ -38,6 +38,7 @@ const TOO_SMALL := ["leaf", "strip", "pulp"]
 const WALL := Vector2(2.2, 1.7)
 ## How far apart the pieces of a jug can lie.
 const PIECES_WITHIN := 2.5
+const IN_THE_WAY := {why = "Something stands there", hint = "Find a clear bit of floor for it."}
 ## Half the angle in front of the detective, in radians.
 const ASIDE := 0.9
 
@@ -60,6 +61,9 @@ static func target(spell: String, sign_name: String, aim: Aim, market: Market) -
 		gap = {at = at, turn = Basis(Vector3.UP, atan2(-way.x, -way.z)), wide = WALL.x, tall = WALL.y}
 		return {things = [] as Array[Thing], at = at, gap = gap, pane = gap, free = true, label = "Put a wall here"}
 	var thing := aim.pick(REACH, func(t: Thing) -> bool: return not t.id in TOO_SMALL and not (spell == "earth" and t.spell_on))
+	var lamp := _on_lamp(spell, aim, REACH, thing)
+	if lamp:
+		return lamp
 	if thing:
 		return _on_thing(spell, thing)
 	match spell:
@@ -103,11 +107,16 @@ static func _signed_target(both: String, aim: Aim) -> Dictionary:
 			return _to_freeze(aim)
 		"fire+push", "water+push":
 			var thing := aim.pick(BOLT_REACH, func(t: Thing) -> bool: return not t.id in TOO_SMALL)
+			var lamp := _on_lamp(both.get_slice("+", 0), aim, BOLT_REACH, thing)
+			if lamp:
+				return lamp
 			if thing:
 				var found := _on_thing(both.get_slice("+", 0), thing)
 				found.at = thing.middle()
 				return found
 			var stuff := Matter.current.stuff_of(aim.hit.collider, aim.point) if aim.hit else ""
+			if aim.hit and aim.hit.collider is Furnishings:
+				stuff = _piece_name(aim)
 			return {things = [] as Array[Thing], at = aim.point, label = "Throw it at the %s" % {"soil": "ground"}.get(stuff, stuff) if stuff else "Throw it"}
 		"wind+push":
 			return {things = [] as Array[Thing], at = aim.feet + Vector3(aim.way.x, 0, aim.way.z).normalized() * REACH, from = aim.feet, label = "Blow this way"}
@@ -128,13 +137,15 @@ static func _signed_target(both: String, aim: Aim) -> Dictionary:
 		"earth+part":
 			return _on_wall(aim)
 		"earth+rise":
-			return _on_ground(_near_feet(aim), 1.2, "Raise a pillar")
+			return _on_ground(_near_feet(aim), 1.2, "Raise a pillar") if _has_room(_near_feet(aim)) else IN_THE_WAY
 		"nature+rise":
 			var spot := _near_feet(aim)
 			if Beanstalk.under(spot):
 				return {things = [] as Array[Thing], at = spot, stuff = "vine", normal = Vector3.UP, wide = 0.9, label = "Make it grow taller"}
 			if Beanstalk.plan(spot).is_empty():
 				return {why = "There's no room for it here", hint = "A beanstalk needs open sky, or a high ceiling."}
+			if not _has_room(spot):
+				return IN_THE_WAY
 			return _on_ground(spot, 0.9, "Grow a beanstalk")
 		"wind+rise":
 			return _on_ground(_near_feet(aim), Updraft.WIDE, "Start an updraft")
@@ -152,7 +163,7 @@ static func _on_wall(aim: Aim) -> Dictionary:
 	if aim.hit.is_empty() or aim.away(aim.hit.position) > REACH or absf(aim.hit.normal.y) > 0.4:
 		return no
 	var body: Node = aim.hit.collider
-	if body is Thing or body.has_meta("stuff") or body.name == "GroundBody" or body is Mound:
+	if body is Thing or body is Furnishings or body.has_meta("stuff") or body.name == "GroundBody" or body is Mound:
 		return no
 	var out := Vector3(aim.hit.normal.x, 0, aim.hit.normal.z).normalized()
 	var foot: Vector3 = aim.hit.position + out * 0.3
@@ -190,12 +201,42 @@ static func _on_surface(spell: String, aim: Aim) -> Dictionary:
 	match spell:
 		"fire":
 			found.label = {"wood": "Set the wood alight", "vine": "Set the beanstalk alight", "soil": "Burn the grass", "water": "Boil the water", "ice": "Melt the ice"}.get(found.stuff, "Scorch the stone")
+			if aim.hit and aim.hit.collider is Furnishings and found.at == aim.hit.position:
+				found.label = ("Set the %s alight" if found.stuff == "wood" else "Scorch the %s") % _piece_name(aim)
 		"water":
 			found.label = "Pour water here"
 		"nature":
 			found.wide = 0.5
 			found.label = "Grow something here" if found.stuff != "vine" else "Make it grow taller"
 	return found
+
+
+## A lamp, candle or stove in a room, for fire, water or frost. Empty if there is
+## none, or if a loose thing is nearer the crosshair.
+static func _on_lamp(spell: String, aim: Aim, reach: float, thing: Thing) -> Dictionary:
+	var lamp := Furnishings.lamp_at(aim, reach) if spell in ["fire", "water", "frost"] else {}
+	if lamp.is_empty() or thing and (thing.middle() - aim.eye).angle_to(aim.way) < lamp.off:
+		return {}
+	var piece: Furnishings.Piece = lamp.piece
+	if spell != "fire" and not piece.lit:
+		return {}
+	var label := "Put out the %s"
+	if spell == "fire":
+		label = "The %s is already lit" if piece.lit else "Light the %s"
+	return {things = [] as Array[Thing], at = lamp.at, normal = Vector3.UP, wide = 0.2, stuff = "lamp", lit = piece.lit, label = label % piece.title.to_lower()}
+
+
+## What the furniture under the crosshair is called.
+static func _piece_name(aim: Aim) -> String:
+	var piece: Furnishings.Piece = aim.hit.collider.piece_at(aim.hit.position)
+	return piece.title.to_lower() if piece else "furniture"
+
+
+## True if no furniture stands right where something is going to come up.
+static func _has_room(at: Vector3) -> bool:
+	var head := at + Vector3.UP * 1.6
+	var under := Matter.current.ray(head, at + Vector3.UP * 0.05, Matter.BIG)
+	return under.is_empty() or not under.collider is Furnishings
 
 
 ## Where the crosshair meets the sea or the tarn, if it does: {at, open_water}.
@@ -213,7 +254,8 @@ static func _open_water(aim: Aim) -> Dictionary:
 
 static func _to_freeze(aim: Aim) -> Dictionary:
 	var thing := aim.pick(REACH, func(t: Thing) -> bool: return not t.id in TOO_SMALL)
-	if thing:
+	var lamp := _on_lamp("frost", aim, REACH, thing)
+	if thing and lamp.is_empty():
 		var label := "Frost the %s"
 		if thing.lit or thing.burning >= 0.0:
 			label = "Freeze out the fire on the %s"
@@ -222,9 +264,13 @@ static func _to_freeze(aim: Aim) -> Dictionary:
 		elif thing.damp > 0.0:
 			label = "Freeze the %s where it is"
 		return {things = [thing] as Array[Thing], at = thing.global_position, label = label % thing.facts.name.to_lower()}
+	if lamp:
+		return lamp
 	var found := _on_surface("water", aim)
 	found.wide = 1.2
 	found.label = {"water": "Freeze the puddle", "ice": "Freeze it harder"}.get(found.stuff, "Frost the %s" % {"soil": "ground"}.get(found.stuff, found.stuff))
+	if aim.hit and aim.hit.collider is Furnishings and found.at == aim.hit.position:
+		found.label = "Frost the %s" % _piece_name(aim)
 	if found.has("open_water"):
 		found.label = "Freeze the tarn" if found.at.y > 1.0 else "Freeze the sea"
 	return found

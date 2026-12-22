@@ -159,6 +159,8 @@ func _meshes_near() -> Array[MeshInstance3D]:
 	var found: Array[MeshInstance3D] = []
 	for building in buildings:
 		for part: MeshInstance3D in building.find_children("*", "MeshInstance3D", true, false):
+			if part.get_parent() is Furnishings:
+				continue
 			var here := global_transform.affine_inverse() * part.global_transform
 			if (here * part.mesh.get_aabb()).intersects(reach):
 				found.append(part)
@@ -211,6 +213,8 @@ func _shapes_near() -> Array[CollisionShape3D]:
 	var found: Array[CollisionShape3D] = []
 	for building in buildings:
 		for shape: CollisionShape3D in building.find_children("*", "CollisionShape3D", true, false):
+			if not (shape.get_parent() as CollisionObject3D).get_collision_layer_value(1):
+				continue
 			var size := INF
 			if shape.shape is BoxShape3D:
 				size = shape.shape.size.length() / 2.0

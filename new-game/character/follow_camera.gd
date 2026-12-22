@@ -97,7 +97,15 @@ func _room_behind(lift: float) -> float:
 func _cast(from: Vector3, motion: Vector3) -> float:
 	var query := _ball_at(from)
 	query.motion = motion
-	return get_world_3d().direct_space_state.cast_motion(query)[0] * motion.length()
+	var free := get_world_3d().direct_space_state.cast_motion(query)[0] * motion.length()
+	# Fixed window glass is only solid from the outside, so the ball goes out through
+	# it. Looking back in finds it.
+	for panes in 3:
+		var pane := _ray(from + motion.normalized() * free, from)
+		if pane.is_empty():
+			break
+		free = maxf(from.distance_to(pane.position) - BALL, 0.0)
+	return free
 
 
 func _ball_at(at: Vector3) -> PhysicsShapeQueryParameters3D:
@@ -112,7 +120,7 @@ func _ball_at(at: Vector3) -> PhysicsShapeQueryParameters3D:
 ## met is wider than that.
 func _past_narrow(at: Vector3, way: Vector3) -> float:
 	for side: Vector3 in [global_basis.x, global_basis.y]:
-		if not _is_open(at + side * NARROW, way) or not _is_open(at - side * NARROW, way):
+		if not _is_open(at, side * NARROW, way) or not _is_open(at, side * -NARROW, way):
 			continue
 		for past: float in [0.45, 0.6, 0.75]:
 			if get_world_3d().direct_space_state.intersect_shape(_ball_at(at + way * past), 1).is_empty():
@@ -120,8 +128,12 @@ func _past_narrow(at: Vector3, way: Vector3) -> float:
 	return 0.0
 
 
-func _is_open(at: Vector3, way: Vector3) -> bool:
-	return _ray(at - way * 0.1, at + way * 0.8).is_empty()
+## True if there is a clear view past what is at a spot, this far to one side of it.
+func _is_open(at: Vector3, aside: Vector3, way: Vector3) -> bool:
+	# Beside a beam there is air. Beside the middle of a ceiling there is only more
+	# ceiling, and looking on from there would find the attic.
+	var before := at - way * 0.1
+	return _is_clear(before, before + aside) and _is_clear(before + aside, at + aside + way * 0.8)
 
 
 func _into_wall(from: Vector3, way: Vector3, gone: float) -> float:
@@ -137,11 +149,14 @@ func _into_wall(from: Vector3, way: Vector3, gone: float) -> float:
 
 ## From inside a wall that bends, the edge of the view can slip out past it to
 ## the far side. Whatever it sees there has to be in sight of the detective too.
+## Beside a window it would look through the glass from outside.
 func _sees_only_the_room(at: Vector3, detective: Vector3) -> bool:
 	at += global_basis.x * shoulder
-	for turn: float in [-0.85, -0.4, 0.4, 0.85]:
+	for turn: float in [0.0, -0.4, 0.4, -0.85, 0.85]:
 		var way := -global_basis.z.rotated(global_basis.y, turn)
 		var seen := _ray(at, at + way * 6.0)
+		if seen and absf(turn) < 0.5 and at.distance_to(seen.position) < 0.7:
+			return false
 		var end: Vector3 = seen.position - way * 0.02 if seen else at + way * 6.0
 		# Looking back from there finds the face where the view leaves the wall.
 		var way_out := _ray(end, at)
@@ -155,6 +170,10 @@ func _room_beside() -> float:
 	var side := camera.global_basis.x
 	var hit := _ray(camera.global_position, camera.global_position + side * (shoulder + 0.25))
 	return clampf(camera.global_position.distance_to(hit.position) - 0.25, 0.0, shoulder) if hit else shoulder
+
+
+func _is_clear(one: Vector3, other: Vector3) -> bool:
+	return _ray(one, other).is_empty() and _ray(other, one).is_empty()
 
 
 ## Only what can be seen: the backs of walls don't count.
