@@ -1,0 +1,36 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://character/player.gd" id="1_player"]
+[ext_resource type="PackedScene" path="res://character/detective.scn" id="2_model"]
+
+[sub_resource type="CapsuleShape3D" id="body"]
+radius = 0.32
+height = 1.78
+
+[sub_resource type="SphereShape3D" id="camera_ball"]
+radius = 0.25
+
+[node name="Player" type="CharacterBody3D"]
+script = ExtResource("1_player")
+floor_max_angle = 0.87
+floor_snap_length = 0.5
+
+[node name="Shape" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.89, 0)
+shape = SubResource("body")
+
+[node name="Detective" parent="." instance=ExtResource("2_model")]
+
+[node name="CameraYaw" type="Node3D" parent="."]
+position = Vector3(0, 1.5, 0)
+
+[node name="Arm" type="SpringArm3D" parent="CameraYaw"]
+rotation = Vector3(-0.2, 0, 0)
+shape = SubResource("camera_ball")
+spring_length = 4.0
+margin = 0.1
+
+[node name="Camera" type="Camera3D" parent="CameraYaw/Arm"]
+current = true
+fov = 62.0
+far = 1600.0
