@@ -113,7 +113,7 @@ func melt() -> void:
 	_going = true
 	if is_instance_valid(spell):
 		spell.part(self)
-	# What Keep held frozen thaws from now on.
+	# What it held frozen thaws from now on.
 	Matter.current.water.let_thaw(global_position, reach + 0.2)
 	var melting := create_tween().set_parallel()
 	melting.tween_method(func(fade: float) -> void: _skin.set_shader_parameter("fade", fade), 1.0, 0.0, 2.0)
@@ -122,7 +122,7 @@ func melt() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if _going or Matter.current.paused or spell.manner and spell.manner.is_kept():
+	if _going or Matter.current.paused:
 		return
 	# Everywhere the same comes off, so the rim goes first, where it is thinnest.
 	var by := THICKEST / spell.lasts * delta

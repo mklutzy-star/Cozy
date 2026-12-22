@@ -70,7 +70,7 @@ static func aimed(aim: Aim, ball: Ball, player: Player) -> Scent:
 			best = one
 	if best:
 		return best
-	var struck := aim.pick(25.0, func(thing_there: Thing) -> bool: return not thing_there.id in SpellBook.TOO_SMALL)
+	var struck := aim.pick(25.0, func(thing_there: Thing) -> bool: return not thing_there.id in Aim.TOO_SMALL)
 	return Scent.new("", struck, struck.middle()) if struck else nearest(ball, aim.feet, FAR, [], player)
 
 

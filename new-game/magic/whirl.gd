@@ -3,28 +3,14 @@ extends Node3D
 ## How spinning air looks: two torn skins of dust, one in the other, and bits
 ## that ride round in them. The shaders do the moving.
 
-## Pale, middle and dark for each thing it can be made of.
-const TONES := {
-	"air": [Color("f7f4e8"), Color("dcd9c6"), Color("b3b29c")],
-	"stone": [Color("fbf0d3"), Color("d9c598"), Color("a08c66")],
-	"soil": [Color("f4f2cd"), Color("c4c08a"), Color("7f8557")],
-	"fire": [Color("fff3b0"), Color("ff9f33"), Color("c23a1a")],
-	"water": [Color("f4fcff"), Color("a6daf0"), Color("5b9cc3")],
-	"ice": [Color("ffffff"), Color("d8ecfb"), Color("9dbfe0")],
-}
+## Pale, middle and dark.
+const TONES: Array[Color] = [Color("f7f4e8"), Color("dcd9c6"), Color("b3b29c")]
 
 var tall := 2.5
 var wide := 0.95
 var flecks := 46
 ## Higher is thinner air.
 var torn := 0.6
-var tones: Array[Color] = []
-
-var _skins: Array[ShaderMaterial] = []
-
-
-func _init(made_of := "stone") -> void:
-	tones.assign(TONES.get(made_of, TONES.stone))
 
 
 func _ready() -> void:
@@ -40,28 +26,6 @@ func _ready() -> void:
 	var bits := MultiMeshInstance3D.new()
 	bits.multimesh = many
 	_show(bits, _new_skin("flecks", 1.0, 1.1))
-	paint()
-
-
-## Slides its colours towards something else, a little at a time.
-func turn_into(made_of: String, share: float) -> void:
-	var to: Array = TONES.get(made_of, TONES.stone)
-	for n in 3:
-		tones[n] = tones[n].lerp(to[n], share)
-	paint()
-
-
-func paint() -> void:
-	for skin in _skins:
-		skin.set_shader_parameter("pale", tones[0])
-		skin.set_shader_parameter("tone", tones[1])
-		skin.set_shader_parameter("dark", tones[2])
-
-
-## Bends its top back from the way it is going.
-func bend(speed: Vector3) -> void:
-	for skin in _skins:
-		skin.set_shader_parameter("lean", Vector2(speed.x, speed.z) * 0.09)
 
 
 ## From nothing (0) to its full size (1).
@@ -98,7 +62,9 @@ func _new_skin(shader: String, share: float, spin: float) -> ShaderMaterial:
 	skin.set_shader_parameter("spin", spin)
 	# A big one has more pixels, not bigger ones.
 	skin.set_shader_parameter("cells", Vector2(maxf(52.0, roundf(TAU * wide * share / 0.09)), maxf(34.0, roundf(tall / 0.075))))
-	_skins.append(skin)
+	skin.set_shader_parameter("pale", TONES[0])
+	skin.set_shader_parameter("tone", TONES[1])
+	skin.set_shader_parameter("dark", TONES[2])
 	return skin
 
 

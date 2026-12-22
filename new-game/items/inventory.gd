@@ -22,10 +22,10 @@ func held() -> Thing:
 	return slots[selected] if selected >= 0 else null
 
 
-## The first thing carried with this id, or that helps this spell.
+## The first thing carried with this id.
 func find(id: String) -> Thing:
 	for thing in slots:
-		if thing and (thing.id == id or thing.facts.get("helps", "") == id):
+		if thing and thing.id == id:
 			return thing
 	return null
 

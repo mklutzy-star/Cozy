@@ -1,9 +1,9 @@
 class_name Ice
 extends StaticBody3D
 ## Ice on the sea or the tarn, made of plates that fit together. It spreads from
-## where Freeze lands, and while the spell goes on it keeps forming under the
-## detective's feet, so they can walk across. It melts from its rim inwards, and
-## anywhere a fire comes near.
+## where water with wind in it lands, and while the spell goes on it keeps forming
+## under the detective's feet, so they can walk across. It melts from its rim
+## inwards, and anywhere a fire comes near.
 
 const STAYS := 40.0
 ## From one plate's middle to the next.
@@ -108,8 +108,6 @@ func spread(at: Vector3, reach: float) -> void:
 
 ## Fire melts the ice round it.
 func melt_near(at: Vector3, reach: float) -> void:
-	if _is_kept():
-		return
 	for cell: Vector2i in _plates:
 		var plate := _plates[cell]
 		if _middle(cell).distance_to(Vector2(at.x, at.z)) < reach and absf(plate.level - at.y) < 1.0:
@@ -233,10 +231,6 @@ func _melt_old() -> void:
 		_melt_oldest()
 
 
-func _is_kept() -> bool:
-	return is_instance_valid(spell) and spell.manner and spell.manner.is_kept()
-
-
 ## How far a plate's middle is from the detective, over the ice.
 func _from_feet(cell: Vector2i) -> float:
 	return _middle(cell).distance_to(Vector2(player.global_position.x, player.global_position.z))
@@ -244,8 +238,6 @@ func _from_feet(cell: Vector2i) -> float:
 
 ## Beside a fire it goes soft, and then it melts.
 func _feel_warmth(delta: float) -> void:
-	if _is_kept():
-		return
 	for spot in Matter.current.warm_spots:
 		var at := Vector3(spot.x, spot.y, spot.z)
 		var steps := ceili(spot.w / APART)

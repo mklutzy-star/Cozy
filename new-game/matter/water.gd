@@ -401,9 +401,8 @@ func _move_drops(delta: float) -> void:
 		var tint := _drop_tint[n]
 		_remove_drop(n)
 		if hit and hit.collider is Ward:
-			hit.collider.touched(hit.position, 0.3)
-		if hit and (hit.collider is Bubble or hit.collider is SpellField):
 			# It runs off to the side.
+			hit.collider.touched(hit.position, 0.3)
 			add_drop(hit.position + hit.normal * 0.03, speed.slide(hit.normal) * 0.6 + hit.normal * 0.8, litres, tint)
 		elif hit and hit.normal.y < 0.3 and to.y > -1.0:
 			# It struck a wall, so it runs down it.
@@ -449,7 +448,7 @@ func _land(at: Vector3, litres: float, tint: Vector2) -> void:
 
 func _land_on(body: Object, at: Vector3, litres: float, tint: Vector2) -> void:
 	if body is Thing:
-		var left := Matter.current.catch_water(body, litres, null, tint)
+		var left := Matter.current.catch_water(body, litres, tint)
 		if left > 0.0:
 			# It runs off the thing, onto whatever is below.
 			var under := Matter.current.ray(at + Vector3.UP * 0.01, at + Vector3.DOWN * 3.0, Matter.GROUND)

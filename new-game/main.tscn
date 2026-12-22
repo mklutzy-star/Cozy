@@ -9,7 +9,6 @@
 [ext_resource type="Script" path="res://items/inventory.gd" id="7_inventory"]
 [ext_resource type="Script" path="res://ui/hud.gd" id="8_hud"]
 [ext_resource type="Script" path="res://character/hands.gd" id="9_hands"]
-[ext_resource type="Script" path="res://magic/spell_caster.gd" id="10_caster"]
 [ext_resource type="Script" path="res://magic/page_caster.gd" id="20_pages"]
 [ext_resource type="Script" path="res://ui/item_icons.gd" id="11_icons"]
 [ext_resource type="PackedScene" path="res://town/church-grounds/church-grounds.glb" id="12_church"]
@@ -135,29 +134,22 @@ script = ExtResource("8_hud")
 walk_stick = NodePath("../Controls/WalkStick")
 player = NodePath("../Player")
 
-[node name="SpellCaster" type="Node3D" parent="." node_paths=PackedStringArray("player", "hud", "market")]
-script = ExtResource("10_caster")
-player = NodePath("../Player")
-hud = NodePath("../Hud")
-market = NodePath("../Market")
-
 [node name="PageCaster" type="Node3D" parent="." node_paths=PackedStringArray("player", "hud", "market")]
 script = ExtResource("20_pages")
 player = NodePath("../Player")
 hud = NodePath("../Hud")
 market = NodePath("../Market")
 
-[node name="Hands" type="Node" parent="." node_paths=PackedStringArray("player", "hud", "market", "caster", "pages")]
+[node name="Hands" type="Node" parent="." node_paths=PackedStringArray("player", "hud", "market", "pages")]
 script = ExtResource("9_hands")
 player = NodePath("../Player")
 hud = NodePath("../Hud")
 market = NodePath("../Market")
-caster = NodePath("../SpellCaster")
 pages = NodePath("../PageCaster")
 
-[node name="DebugMenu" type="Node" parent="." node_paths=PackedStringArray("player", "hud", "market", "caster")]
+[node name="DebugMenu" type="Node" parent="." node_paths=PackedStringArray("player", "hud", "market", "pages")]
 script = ExtResource("15_debug")
 player = NodePath("../Player")
 hud = NodePath("../Hud")
 market = NodePath("../Market")
-caster = NodePath("../SpellCaster")
+pages = NodePath("../PageCaster")

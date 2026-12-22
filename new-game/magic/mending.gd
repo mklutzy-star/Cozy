@@ -14,7 +14,7 @@ static func mend(pieces: Array[Thing], world: Node3D, hud: Hud) -> void:
 	if pieces.size() < LEAST:
 		return
 	var whole := pieces.size() >= WHOLE
-	var slip := Inventory.current.find("slip")
+	var slip := _slip()
 	var patched := not whole and slip != null
 	var spot := pieces[0].global_position
 	var rest := Matter.current.ray(spot + Vector3.UP * 0.25, spot + Vector3.DOWN * 2.0, Matter.GROUND | Matter.BIG)
@@ -55,6 +55,14 @@ static func mend(pieces: Array[Thing], world: Node3D, hud: Hud) -> void:
 		hud.say("The jug is whole", "You can still see the cracks.")
 	else:
 		hud.say("The jug holds together", "One piece is missing, so it leaks. A pot of slip would fill the hole.")
+
+
+## A pot of slip that they carry, if a fire hasn't baked it hard.
+static func _slip() -> Thing:
+	for thing in Inventory.current.slots:
+		if thing and thing.id == "slip" and not thing.facts.has("baked"):
+			return thing
+	return null
 
 
 ## The other way round: a jug goes to pieces, and what was in it runs out. False for anything

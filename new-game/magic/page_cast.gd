@@ -148,7 +148,7 @@ func look(aim: Aim) -> Dictionary:
 		_send_after(scent, orders, found, hand, turn, aim.feet)
 	elif orders.goes():
 		var far := 25.0 if orders.bolts or orders.zaps else 14.0
-		var struck := aim.pick(far, func(thing: Thing) -> bool: return not thing.id in SpellBook.TOO_SMALL)
+		var struck := aim.pick(far, func(thing: Thing) -> bool: return not thing.id in Aim.TOO_SMALL)
 		if struck:
 			found.things.append(struck)
 			found.at = struck.middle()

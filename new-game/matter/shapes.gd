@@ -8,7 +8,6 @@ static var _outline: ShaderMaterial
 static var _smoke: ShaderMaterial
 static var _square: QuadMesh
 static var _chip: BoxMesh
-static var _stone: ArrayMesh
 
 
 static func flat(color: Color, alpha := 1.0, shaded := false) -> StandardMaterial3D:
@@ -49,28 +48,6 @@ static func leaf() -> ArrayMesh:
 		_leaf = _fan(PackedVector2Array([Vector2(0, 0), Vector2(0.2, 0.14), Vector2(0.24, 0.32), Vector2(0.13, 0.62), Vector2(0.03, 1), Vector2(-0.12, 0.6), Vector2(-0.24, 0.3), Vector2(-0.18, 0.12)]),
 			func(p: Vector2) -> Vector3: return Vector3(p.x, p.y, 0), Vector3.BACK)
 	return _leaf
-
-
-## A rough stone, half a metre across, for ItemModels' material.
-static func stone() -> ArrayMesh:
-	if _stone == null:
-		var ball := SphereMesh.new()
-		ball.radius = 0.25
-		ball.height = 0.42
-		ball.radial_segments = 6
-		ball.rings = 3
-		var tool := SurfaceTool.new()
-		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-		tool.set_smooth_group(-1)
-		for point in ball.get_faces():
-			var rough := 0.88 + 0.24 * absf(fmod(sin(point.dot(Vector3(12.99, 78.23, 37.72)) * 10.0) * 43.7, 1.0))
-			tool.set_color(Color("9b9080"))
-			tool.set_uv(Vector2(point.x + point.z, point.y) * 4.0)
-			tool.set_uv2(Vector2(ItemModels.CLAY, 0))
-			tool.add_vertex(point * rough)
-		tool.generate_normals()
-		_stone = tool.commit()
-	return _stone
 
 
 ## Joins pairs of points into a flat strip. UV.x runs from 0 to 1 along it.

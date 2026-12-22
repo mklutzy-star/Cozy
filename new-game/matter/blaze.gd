@@ -16,8 +16,6 @@ var kind := ""
 var is_kept := false
 ## How many more times it can creep to dry ground beside it.
 var creeps := 2
-## How the spell that lit it was cast.
-var manner: Manner
 
 var _flame := Flame.new()
 var _mark := MeshInstance3D.new()
@@ -27,8 +25,6 @@ var _left := 0.0
 
 func _ready() -> void:
 	_left = BURNS_FOR.get(stuff, 1.6)
-	if manner:
-		size = clampf(sqrt(manner.strength), 0.7, 2.2)
 	_burnt.shader = load("res://matter/scorch.gdshader")
 	_burnt.set_shader_parameter("seed", randf() * 50.0)
 	_mark.mesh = Shapes.drape(global_position, normal, 0.34, 4)
@@ -83,7 +79,7 @@ func _creep(by: Vector3, more: int) -> void:
 		return
 	var there := Matter.current.stuff_of(hit.collider, hit.position)
 	if there in ["soil", "wood"] and Matter.current.water.depth_at(hit.position) < 0.001:
-		var blaze := Matter.current.heat_spot(hit.position, hit.normal, there, manner)
+		var blaze := Matter.current.heat_spot(hit.position, hit.normal, there)
 		if blaze:
 			blaze.creeps = more
 
@@ -98,7 +94,7 @@ func keep_going(spell: LastingSpell) -> void:
 
 
 func put_out() -> void:
-	if _flame == null or is_kept and _left > 0.0 or manner and manner.is_kept():
+	if _flame == null or is_kept and _left > 0.0:
 		return
 	_flame.die_down(0.2)
 	_flame = null
@@ -120,7 +116,7 @@ func heal() -> void:
 func _physics_process(delta: float) -> void:
 	if _flame == null or Matter.current.paused:
 		return
-	_left -= delta * (manner.pace if manner else 1.0)
+	_left -= delta
 	if creeps > 0 and stuff == "soil" and _left < 3.5:
 		_creep(Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * 0.75, creeps - 1)
 		creeps = 0

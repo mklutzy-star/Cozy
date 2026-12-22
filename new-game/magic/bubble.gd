@@ -1,11 +1,9 @@
 class_name Bubble
 extends Ward
-## A bubble of air round the detective. The sea, wind, fire and loose things stay
-## outside, so they can walk along the bottom of the harbour or the tarn. In the
-## open air it lets them down gently from any height.
+## The air inside a force field that goes along with the detective. The sea, wind, fire
+## and loose things stay outside, so they can walk along the bottom of the harbour or the
+## tarn. In the open air it lets them down gently from any height.
 
-const STAYS := 45.0
-const WIDE := 1.25
 ## How high its middle is above their feet.
 const MIDDLE := 0.95
 ## The deepest bed it can stand, in metres above the sea.
@@ -16,10 +14,9 @@ const SINKS := 1.4
 
 var player: Player
 var spell: LastingSpell
-var wide := WIDE
-## The skin of the spell that made it, if that has one. Otherwise it is a soap bubble.
+var wide := 1.25
+## The skin round it.
 var field: SpellField
-var film := Film.new()
 
 var _bubbles: CPUParticles3D
 var _drop := 0.0
@@ -28,7 +25,6 @@ var _deep := 0.0
 var _since_look := 0.0
 
 
-## Blows it up from between the hands.
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	collision_layer = Matter.SHELL
@@ -37,16 +33,6 @@ func _ready() -> void:
 	var shape := CollisionShape3D.new()
 	shape.shape = ball
 	add_child(shape)
-	add_child(film)
-	film.visible = field == null
-	if field:
-		film.wide = wide
-	else:
-		skins.append(film.paint)
-		film.blow_up(wide, 0.9)
-		var hands := (player.model.right_hand.global_position + player.model.left_hand.global_position) / 2.0
-		film.position = hands - global_position
-		create_tween().tween_property(film, "position", Vector3.ZERO, 0.3).set_trans(Tween.TRANS_SINE)
 	_bubbles = Shapes.sparks(Vector3(0, 0.15, 0), Color("e6f6fa"), 20, 0.3, 1.6, 0.036, -2.4)
 	_bubbles.one_shot = false
 	_bubbles.explosiveness = 0.0
@@ -72,8 +58,6 @@ func _exit_tree() -> void:
 func touched(at: Vector3, force := 0.6) -> void:
 	if is_instance_valid(field):
 		field.touched(at, force)
-	else:
-		super(at, force)
 
 
 ## How fast they can walk in it. Water is hard to push aside.
@@ -84,15 +68,13 @@ func pace() -> float:
 func _process(delta: float) -> void:
 	super(delta)
 	if player.bubble == self:
-		Matter.current.keep_dry(get_global_transform_interpolated().origin, film.wide)
+		Matter.current.keep_dry(get_global_transform_interpolated().origin, wide)
 
 
 func _physics_process(delta: float) -> void:
 	if Matter.current.paused or player.bubble != self:
 		return
 	global_position = player.global_position + Vector3.UP * MIDDLE
-	film.wear(spell.left())
-	film.trail_behind(player.velocity)
 	var level := Matter.current.water_top(player.global_position)
 	var deep := maxf(level - player.global_position.y, 0.0)
 	if (deep > 0.35) != (_deep > 0.35):
@@ -152,8 +134,6 @@ func _pop() -> void:
 	var under := _deep > Player.WADING_DEPTH
 	collision_layer = 0
 	_bubbles.emitting = false
-	if field == null:
-		film.pop()
 	if under:
 		# The air rushes up.
 		var rush := Shapes.sparks(Vector3.ZERO, Color("e6f6fa"), 60, 1.2, 1.4, 0.09, -4.0)

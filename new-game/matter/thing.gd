@@ -27,10 +27,6 @@ var wet_for := 0.0
 var soil_water := 0.0
 ## Water on its way out, until there is enough for a drop.
 var dribble := 0.0
-## The bubble round it, which keeps everything off it.
-var afloat: Afloat
-## True while this is the paper of a spell that is still going.
-var spell_on := false
 ## Words that replace the usual description.
 var note := ""
 ## A picture for its slot, if it isn't one of the usual things.
@@ -44,7 +40,7 @@ var flame_kind := ""
 ## Seconds that neither wind nor water can put its fire out.
 var fire_kept := 0.0
 var adrift := 0.0
-## Seconds left of being wet, red-hot, or held fast by Mend.
+## Seconds left of being wet, red-hot, or stuck fast.
 var damp := 0.0
 var hot := 0.0
 var stuck := 0.0
@@ -57,10 +53,7 @@ var fire_near := Vector3.ZERO
 var cold_for := Matter.STAYS_FROZEN
 ## Seconds left of looking wet, once the frost has gone.
 var sheen := 0.0
-## How the last spell that touched it was cast, which says how fast all this wears
-## off.
-var manner: Manner
-## Where it was last picked up, and what happened there, for Keep company.
+## Where it was last picked up, and what happened there, for whoever asks its memory.
 var came_from := Vector3.INF
 var story := ""
 
@@ -133,11 +126,6 @@ func badge() -> String:
 		return "%.1f L" % litres
 	if facts.has("page"):
 		return "p. %d" % (BookPages.all.find(facts.page) + 1)
-	if facts.has("inside"):
-		return SpellBook.SPELLS[facts.inside.spell].element
-	if facts.has("spell"):
-		var casts: int = facts.get("casts", 1) - facts.get("used", 0)
-		return SpellBook.SPELLS[facts.spell].element + (" ×%d" % casts if facts.has("casts") else "")
 	return "lit" if lit else ""
 
 
@@ -266,28 +254,14 @@ func dry_out() -> void:
 	_paint(_soil, Color("5a4634"))
 
 
-## A spell with Keep holds it as it is, and nothing else can change that.
-func is_kept() -> bool:
-	return manner != null and manner.is_kept()
-
-
-func pace() -> float:
-	return manner.pace if manner else 1.0
-
-
 func light_up() -> void:
 	lit = true
-	_show_flame(facts.wick, facts.get("flame", 0.055) * _flare())
+	_show_flame(facts.wick, facts.get("flame", 0.055))
 	skin.set_shader_parameter("glow", 0.9 if facts.has("sheltered") else 0.0)
 
 
-## A stronger spell makes a larger flame.
-func _flare() -> float:
-	return clampf(sqrt(manner.strength), 0.7, 2.0) if manner else 1.0
-
-
 func put_out() -> void:
-	if is_kept() or fire_kept > 0.0:
+	if fire_kept > 0.0:
 		return
 	lit = false
 	burning = -1.0
@@ -301,20 +275,13 @@ func put_out() -> void:
 func catch_fire() -> void:
 	burning = 0.0
 	if facts.stuff == "wood":
-		_show_flame(Vector3(0, mesh.mesh.get_aabb().size.y * 0.45, 0), 0.4 * _flare())
+		_show_flame(Vector3(0, mesh.mesh.get_aabb().size.y * 0.45, 0), 0.4)
 	else:
-		_show_flame(Vector3(0, 0.01, 0), 0.12 * _flare())
+		_show_flame(Vector3(0, 0.01, 0), 0.12)
 
 
 func flame_point() -> Vector3:
 	return _flame.global_position if _flame and not lit else look.global_transform * (facts.get("wick", Vector3(0, 0.05, 0)) as Vector3)
-
-
-## The spell on this paper stops, and the sheet falls.
-func end_spell() -> void:
-	spell_on = false
-	freeze = false
-	sleeping = false
 
 
 func wet() -> void:
@@ -328,14 +295,7 @@ func heat_up() -> void:
 	skin.set_shader_parameter("heat", 0.8)
 
 
-## A spell pulls it out of the ground it stood in.
-func uproot() -> void:
-	if facts.erase("rooted"):
-		Matter.current.add_child(Shapes.clods(global_position + Vector3.UP * 0.05, Color("7d6a4c"), 14, 0.2, 3.0))
-		Matter.current.puff(global_position + Vector3.UP * 0.1, Color("b8a888"), 0.3)
-
-
-## Mend holds it to whatever it stands on.
+## It is held to whatever it stands on.
 func stick() -> void:
 	stuck = Matter.STAYS_STUCK
 	freeze = true
@@ -343,7 +303,6 @@ func stick() -> void:
 
 ## Drying, cooling and coming loose.
 func settle(delta: float) -> void:
-	delta *= pace()
 	fire_kept = maxf(fire_kept - delta, 0.0)
 	if damp > 0.0:
 		damp -= delta

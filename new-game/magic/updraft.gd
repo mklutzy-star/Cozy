@@ -16,19 +16,17 @@ var spell: LastingSpell
 
 var _time := 0.0
 var _since_ribbon := 1.0
-var _shape := Whirl.new("air")
+var _shape := Whirl.new()
 
 
 func _ready() -> void:
-	if spell.manner:
-		strong = spell.manner.strength
 	_shape.tall = tall
 	_shape.wide = wide
 	_shape.torn = 1.12
 	_shape.flecks = 40
 	add_child(_shape)
 	_shape.grow(0.0)
-	add_child(Shapes.dust_ring(Vector3.UP * 0.1, _shape.tones[1], wide * 1.1, 16))
+	add_child(Shapes.dust_ring(Vector3.UP * 0.1, Whirl.TONES[1], wide * 1.1, 16))
 	spell.join(self)
 	spell.ended.connect(queue_free)
 
@@ -46,9 +44,9 @@ func _physics_process(delta: float) -> void:
 	if Vector2(way.x, way.z).length() < wide and way.y > -0.6 and way.y < tall:
 		# It weakens towards the top, so they hang there.
 		player.lift(5.5 * clampf((tall - way.y) / 1.2, 0.0, 1.0) + 0.3)
-	Matter.current.blow(global_position + Vector3.UP * 0.3, wide, global_position + Vector3.UP * 0.3, 6.0, spell.manner)
+	Matter.current.blow(global_position + Vector3.UP * 0.3, wide, global_position + Vector3.UP * 0.3, 6.0)
 	for thing in Matter.current.things:
-		if thing.is_inside_tree() and not thing.freeze and (thing.mass < LIFTS * strong or thing.afloat):
+		if thing.is_inside_tree() and not thing.freeze and thing.mass < LIFTS * strong:
 			var off := thing.global_position - global_position
 			if Vector2(off.x, off.z).length() < wide and off.y < tall:
 				thing.sleeping = false

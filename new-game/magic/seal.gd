@@ -1,25 +1,15 @@
 class_name Seal
 extends MeshInstance3D
-## The player's own drawing as lines of light. It lifts off the paper, hangs in
-## the air for a moment, and goes to where the spell lands.
+## What is on a page, as lines of light. It lifts off the book, hangs in the air for a
+## moment, and goes to where the spell begins.
 
 ## Across, in metres, while it hangs before the detective.
 const HANGS := 1.25
-
-## How far out the ring lies, as a share of the sheet's width.
-const RING := 0.5 / SpellPaper.EDGE
-
-## Set on the ink of a drawing that has symbols in the corners of its sheet.
-const CORNERS := "corners"
+## How much larger than the page the mesh on the ground is, so that symbols in the corners
+## still fit on it when the drawing is turned.
+const ROOM := sqrt(2.0)
 
 var paint := ShaderMaterial.new()
-
-var _turn := 0.0
-## How it lies, and how wide its sheet is, once it has come down.
-var _lie := Basis.IDENTITY
-var _wide := 1.0
-## The end that burns, while its ring is a fuse.
-var _end: Flame
 
 
 func _init(ink: Texture2D, words: Dictionary) -> void:
@@ -56,53 +46,16 @@ func go(to: Transform3D, seconds: float, ease_type := Tween.EASE_OUT, trans := T
 
 
 ## Lies down over whatever is there, `reach` metres from the middle to the ring.
-## The top of the drawing points along `top`. On water it floats. It lies under
-## the bodies in `past`, not over them.
-func lie_down(at: Vector3, normal: Vector3, reach: float, top: Vector3, floats := false, past: Array[RID] = []) -> void:
-	var room := sqrt(2.0) if paint.get_shader_parameter("ink").has_meta(CORNERS) else 1.0
-	paint.set_shader_parameter("room", room)
-	if floats:
-		mesh = PlaneMesh.new()
-		(mesh as PlaneMesh).size = Vector2.ONE * reach * 2.0 * SpellPaper.EDGE * room
-		at += Vector3.UP * 0.09
-	else:
-		mesh = Shapes.drape(at, normal, reach * SpellPaper.EDGE * room, clampi(int(reach * 7.0 * room), 4, 14), past)
+## The top of the drawing points along `top`.
+func lie_down(at: Vector3, normal: Vector3, reach: float, top: Vector3) -> void:
+	paint.set_shader_parameter("room", ROOM)
+	mesh = Shapes.drape(at, normal, reach * PagePlan.EDGE * ROOM, clampi(int(reach * 7.0 * ROOM), 4, 14))
 	global_transform = Transform3D(Basis.IDENTITY, at)
 	var along := Shapes.upright_on(normal).inverse() * top
-	_turn = atan2(-along.x, -along.z)
-	_lie = Shapes.upright_on(normal)
-	_wide = reach * 2.0 * SpellPaper.EDGE
-	paint.set_shader_parameter("turn", _turn)
-
-
-## Its ring burns down as a fuse does. `left` is the share that is still to go.
-func burn_down(left: float) -> void:
-	paint.set_shader_parameter("fuse", left)
-	paint.set_shader_parameter("shade", 0.12)
-	if _end == null:
-		_end = Flame.new()
-		_end.tall = 0.17
-		_end.shines = false
-		_end.warms = false
-		add_child(_end)
-		var sparks := Shapes.sparks(Vector3.UP * 0.05, Color("ffe08a"), 12, 1.3, 0.5, 0.03, 4.0)
-		sparks.one_shot = false
-		sparks.explosiveness = 0.0
-		sparks.emission_sphere_radius = 0.01
-		_end.add_child(sparks)
-	# Where on the sheet the flame has got to. The sheet's y goes down.
-	var end := Vector2.from_angle(TAU * (1.0 - left) - PI / 2.0).rotated(-_turn) * RING
-	if mesh is QuadMesh:
-		_end.position = Vector3(end.x, -end.y, 0.02)
-		_end.scale = Vector3.ONE / maxf(global_basis.get_scale().x, 0.01)
-	else:
-		_end.position = _lie * Vector3(end.x, 0.02, end.y) * _wide
+	paint.set_shader_parameter("turn", atan2(-along.x, -along.z))
 
 
 func leave(seconds: float, after := 0.0) -> void:
-	if _end:
-		_end.die_down()
-		_end = null
 	var fade := create_tween()
 	fade.tween_interval(maxf(after, 0.01))
 	fade.tween_method(func(value: float) -> void: paint.set_shader_parameter("fade", value), 1.0, 0.0, seconds)

@@ -14,26 +14,21 @@ const STANCES := {
 	# The open book is in the left hand, and the right one is free.
 	"read": [null, null, null, 0.56, 0.12, 0.95],
 	"point": [1.35, 0.14, 0.12, 0.56, 0.12, 0.95],
-	"spell": [0.35, 0.2, 1.25],
-	"cast": [1.35, 0.14, 0.12],
-	# Casting. The left hand draws the seal off the sheet, then both let it go.
+	# Casting. The seal comes off the page, and then the right hand lets it go.
 	"ready": [1.15, -0.12, 0.55, 1.05, -0.18, 0.7],
 	"wound": [0.95, -0.05, 1.05, 0.55, 0.3, 1.5],
 	"thrust": [1.52, 0.02, 0.02, -0.55, 0.3, 0.5],
-	"press": [0.72, 0.1, 0.08, 0.72, 0.1, 0.08],
 	"low": [0.5, 0.3, 0.3, 0.5, 0.3, 0.3],
 	"raise": [2.45, 0.16, 0.12, 2.45, 0.16, 0.12],
 	"cup": [0.85, -0.24, 0.95, 0.85, -0.24, 0.95],
 	"halt": [1.5, 0.05, 0.05, 1.5, 0.05, 0.05],
-	"shut": [1.3, -0.3, 0.55, 1.3, -0.3, 0.55],
-	"wide": [1.25, 1.05, 0.1, 1.25, 1.05, 0.1],
 	"across": [1.15, -0.75, 0.5, 0.2, 0.5, 0.6],
 	"swept": [1.3, 1.1, 0.1, -0.3, 0.5, 0.4],
 }
 ## How the body follows the arms: [lean back, crouch in metres].
 const BODIES := {
-	"ready": [0.04, 0.02], "wound": [0.1, 0.05], "thrust": [-0.24, 0.07], "press": [-0.36, 0.13], "low": [-0.2, 0.1], "raise": [0.12, 0.0],
-	"cup": [-0.06, 0.03], "halt": [-0.16, 0.06], "shut": [-0.08, 0.04], "wide": [0.1, 0.02], "across": [-0.04, 0.05], "swept": [-0.1, 0.05],
+	"ready": [0.04, 0.02], "wound": [0.1, 0.05], "thrust": [-0.24, 0.07], "low": [-0.2, 0.1], "raise": [0.12, 0.0],
+	"cup": [-0.06, 0.03], "halt": [-0.16, 0.06], "across": [-0.04, 0.05], "swept": [-0.1, 0.05],
 }
 ## Length of a leg, for bending the knees.
 const LEG := 0.8
@@ -53,7 +48,7 @@ var haste := 9.0
 var stir := 0.0
 ## Tips what the right hand holds forward, to pour.
 var tilt := 0.0
-## Moves the writing hand over the sheet, from -1 to 1 each way.
+## Moves the writing hand over the page, from -1 to 1 each way.
 var pen := Vector2.ZERO
 
 var _held_arms: Array = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]

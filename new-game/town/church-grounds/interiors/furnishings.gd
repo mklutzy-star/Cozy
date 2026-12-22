@@ -197,22 +197,6 @@ static func find(id: String) -> Dictionary:
 
 # --- For spells ------------------------------------------------------------------------
 
-## The lamp, candle or stove that is under the crosshair or nearest to it, as
-## {piece, at, off}, or empty. `off` is how far off it is, in radians.
-static func lamp_at(aim: Aim, reach: float) -> Dictionary:
-	var best := {}
-	var under: Piece = aim.hit.collider.piece_at(aim.hit.position) if aim.hit and aim.hit.collider is Furnishings else null
-	for body in all:
-		if not body._around.has_point(aim.feet):
-			continue
-		for piece in body._lights:
-			var at := piece.wick()
-			var off := 0.0 if piece == under else (at - aim.eye).angle_to(aim.way)
-			if off < best.get("off", Aim.CONE) and aim.away(at) < reach and (piece == under or body._is_clear(aim.feet + Vector3.UP * 1.2, at)):
-				best = {"piece": piece, "at": at, "off": off}
-	return best
-
-
 ## Every flame that a fire here would light, by where its wick is, or every one that is
 ## `lit`. A fire is as big as its reach, so that something as large as a ball doesn't have
 ## to hit the wick.

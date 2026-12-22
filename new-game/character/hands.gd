@@ -5,7 +5,6 @@ extends Node
 @export var player: Player
 @export var hud: Hud
 @export var market: Market
-@export var caster: SpellCaster
 @export var pages: PageCaster
 
 const ARM := 2.5
@@ -13,6 +12,9 @@ const ARM := 2.5
 const SEEN := 6.0
 ## How far ahead of the feet things are put down and poured.
 const AHEAD := 0.7
+## They pour into a vessel this near, and no further to the side than this, in radians.
+const POURS_TO := 1.4
+const ASIDE := 0.9
 ## A pool with this much ink in it is good to write with.
 const INKY := 0.3
 
@@ -21,9 +23,8 @@ var _near: Thing
 ## The door or window in reach, from DoorsAndWindows.pick.
 var _fixture := {}
 var _outlined: Array[Thing] = []
-## What the held spell would act on, from SpellBook.target.
+## What the page in hand would do here, from PageCaster.aim_at.
 var _target := {}
-var _aim_mark := AimMark.new()
 var _pouring := false
 var _stream: MeshInstance3D
 
@@ -36,7 +37,6 @@ func _ready() -> void:
 		if player.aiming and not player.busy:
 			player.look(by))
 	hud.cancel.pressed.connect(_stop_aiming)
-	add_child(_aim_mark)
 	hud.take_pressed.connect(_on_take)
 	hud.put_down.connect(_put_down)
 	_stream = MeshInstance3D.new()
@@ -61,29 +61,17 @@ func _stance(held: Thing) -> String:
 	if held == null or player.stalk:
 		return ""
 	if player.aiming or player.pointing:
-		return "point" if held.facts.has("page") else "cast"
+		return "point"
 	return "pour" if _pouring else held.facts.get("stance", "carry")
 
 
 func _act_name(held: Thing) -> String:
-	if player.busy or player.stalk:
+	if player.busy or player.stalk or held == null:
 		return ""
-	if held == null:
-		if _target.has("label") and not Wisp.all.is_empty():
-			return "Send"
-		if Whirlwind.current and Whirlwind.current.can_be_ridden():
-			return "Ride"
-		return "Untie" if market.thread_tied and market.near_posts(player.global_position) else ""
-	if held.facts.has("inside"):
-		return "Throw"
 	if held.facts.has("page"):
 		return "Stop" if player.pointing else "Cast"
-	if held.facts.has("spell"):
-		return "Wrap" if held.facts.wraps else "Cast"
 	if held.id == "quill" or held.id == "book":
 		return "Draw"
-	if held.id == "thread" and market.near_posts(player.global_position) and not market.thread_tied:
-		return "Tie"
 	if held.facts.has("litres") and (held.litres > 0.02 or _pouring) and held.frozen <= 0.0:
 		return "Pour"
 	if held.id == "ink" and held.dips < int(held.facts.dips) and _is_by_ink():
@@ -104,34 +92,13 @@ func _on_act() -> void:
 	if player.seat and player.seat.pose == "lie":
 		player.get_up()
 	match hud.act.text:
-		"Wrap":
-			caster.wrap_up(Inventory.current.held())
-		"Cast", "Throw":
+		"Cast":
 			player.aiming = true
 			hud.cancel.visible = true
 		"Stop":
 			pages.in_hand().cast.stop()
 		"Draw":
 			pages.begin()
-		"Send":
-			var errand := _target.duplicate()
-			if _target.things:
-				errand.thing = _target.things[0]
-			Wisp.all[0].send(errand)
-		"Ride":
-			Whirlwind.current.fetch()
-		"Tie":
-			var thread := Inventory.current.held()
-			Inventory.current.lose(thread)
-			market.tie_thread()
-			hud.say("The thread is tied", "Now there's a gap that Threshold can shut.")
-		"Untie":
-			market.untie_thread()
-			var thread := Items.make("thread")
-			thread.position = player.global_position + Vector3.UP
-			thread.home = thread.position
-			market.add_child(thread)
-			Inventory.current.take(thread)
 		"Pour":
 			_pouring = true
 		"Fill":
@@ -147,16 +114,8 @@ func _on_act_released() -> void:
 		return
 	var kept := hud.cancel.get_global_rect().has_point(hud.act.finger())
 	_stop_aiming()
-	if kept or player.busy:
-		return
-	if _target.has("why"):
-		hud.say(_target.why, _target.hint)
-	elif _target.has("casting"):
+	if _target and not kept and not player.busy:
 		pages.cast(Inventory.current.held(), _target)
-	elif Inventory.current.held().facts.has("inside"):
-		caster.throw(Inventory.current.held(), _target)
-	else:
-		caster.cast(Inventory.current.held(), _target)
 
 
 func _stop_aiming() -> void:
@@ -166,14 +125,12 @@ func _stop_aiming() -> void:
 
 # --- The crosshair -----------------------------------------------------------------
 
-## Works out what the crosshair is on, for the hand and for a held spell.
+## Works out what the crosshair is on, for the hand and for a page of the book.
 func _point(held: Thing) -> void:
 	_near = null
 	_fixture = {}
 	_target = {}
 	var marked: Array[Thing] = []
-	var spell: String = held.facts.get("spell", held.facts.get("inside", {}).get("spell", "")) if held else ""
-	var outlines := {}
 	hud.crosshair.visible = not player.casting and not hud.panel_open()
 	if player.busy or player.stalk or hud.panel_open():
 		hud.crosshair.show_target("", false)
@@ -187,18 +144,7 @@ func _point(held: Thing) -> void:
 		if player.aiming and held and held.facts.has("page"):
 			_target = pages.aim_at(held, aim)
 			marked.assign(_target.things)
-			outlines = _target
 			hud.crosshair.show_target(_target.label, true, _target.color)
-		elif spell and held.facts.get("wraps", false):
-			hud.crosshair.show_target("Wrap it up", true, SpellBook.SPELLS[spell].color)
-		elif spell:
-			_target = SpellBook.target(spell, held.facts.sign, aim, market) if held.facts.has("sign") else _where_to_throw(aim)
-			marked.assign(_target.get("things", []))
-			hud.crosshair.show_target(_target.get("label", _target.get("why", "")), _target.has("label"), SpellBook.SPELLS[spell].color)
-		elif held == null and _wisp_can_light(aim):
-			spell = "fire"
-			marked.assign(_target.things)
-			hud.crosshair.show_target(_target.label, true, SpellBook.SPELLS.fire.color)
 		elif _near:
 			marked.append(_near)
 			hud.crosshair.show_target(_near.facts.name, true)
@@ -206,11 +152,7 @@ func _point(held: Thing) -> void:
 			hud.crosshair.show_target(_fixture.name, true)
 		else:
 			hud.crosshair.show_target(seen.facts.name + ", too far to reach" if seen else "", false)
-	pages.show_outlines(outlines)
-	if spell and _target.has("label"):
-		_aim_mark.show_for(_target, SpellBook.SPELLS[spell].color)
-	else:
-		_aim_mark.clear()
+	pages.show_outlines(_target)
 	for thing in _outlined:
 		if is_instance_valid(thing) and not marked.has(thing):
 			thing.outline(false)
@@ -223,44 +165,16 @@ func _point(held: Thing) -> void:
 		way_off = "Let go"
 	elif player.seat and _near == null and (_fixture.is_empty() or _fixture.action in ["Sit", "Lie down", "Kneel"]):
 		way_off = "Get up"
-	elif _near == null and _fixture.is_empty():
-		if Whirlwind.current and Whirlwind.current.riding:
-			way_off = "Step off"
-		elif Beanstalk.under(player.global_position):
-			way_off = "Down"
+	elif _near == null and _fixture.is_empty() and Beanstalk.under(player.global_position):
+		way_off = "Down"
 	hud.take.visible = _near != null or not _fixture.is_empty() or way_off != ""
 	hud.take.text = way_off if way_off else _fixture.get("action", "Take")
-
-
-func _where_to_throw(aim: Aim) -> Dictionary:
-	var struck := aim.pick(Parcel.FAR, func(t: Thing) -> bool: return not t.id in SpellBook.TOO_SMALL)
-	if struck:
-		return {things = [struck] as Array[Thing], at = struck.middle(), label = "Throw it at the %s" % struck.facts.name.to_lower()}
-	var there := aim.feet + (aim.point - aim.feet).limit_length(Parcel.FAR)
-	return {things = [] as Array[Thing], at = there, normal = aim.hit.normal if aim.hit else Vector3.UP, wide = 0.4, label = "Throw it here"}
-
-
-## With a wisp and empty hands: something it could be sent to set alight.
-func _wisp_can_light(aim: Aim) -> bool:
-	if Wisp.all.is_empty() or _fixture:
-		return false
-	_target = SpellBook.target("fire", "", aim, market)
-	var burns: bool = _target.get("stuff", "") in ["wood", "soil", "lamp"] and not _target.get("lit", false)
-	for thing: Thing in _target.things:
-		burns = thing.burning < 0.0 and (Matter.BURNS_FOR.has(thing.facts.stuff) or thing.facts.has("wick")) and not thing.lit
-	if not burns:
-		_target = {}
-	return burns
 
 
 # --- Picking up ------------------------------------------------------------------
 
 func _on_take() -> void:
 	match hud.take.text:
-		"Step off":
-			if Whirlwind.current:
-				Whirlwind.current.step_off()
-			return
 		"Let go":
 			player.let_go()
 			return
@@ -282,10 +196,7 @@ func _on_take() -> void:
 	thing.outline(false)
 	var title: String = thing.facts.name
 	var words := thing.about()
-	if thing.spell_on:
-		thing.end_spell()
-		hud.say("The spell ends", "You pulled its paper away.")
-	elif Inventory.current.take(thing):
+	if Inventory.current.take(thing):
 		hud.say(title, words)
 	else:
 		hud.say("Your bag is full")
@@ -329,9 +240,6 @@ func _put_down(slot: int) -> void:
 		# These don't stand up by themselves.
 		thing.transform.basis *= Basis(Vector3.BACK, PI / 2.0)
 		thing.position.y += 0.05
-	elif thing.facts.has("limp"):
-		thing.transform.basis *= Basis(Vector3.RIGHT, -PI / 2.0)
-		thing.position.y += float(thing.facts.box.z) / 2.0
 	thing.linear_velocity = Vector3.ZERO
 	thing.angular_velocity = Vector3.ZERO
 	market.add_child(thing)
@@ -353,8 +261,7 @@ func _pour(held: Thing, delta: float) -> void:
 	var lip := held.look.global_transform * Vector3(0, held.facts.drum.y, 0)
 	var goal := player.global_position + player.facing() * AHEAD
 	# Aims for whatever in front could use the water.
-	var thirsty := SpellBook.nearest(player.global_position, player.facing(), 1.4, func(t: Thing) -> bool:
-		return (t.facts.has("litres") and t.litres < t.facts.litres) or (t.facts.has("soil") and t.soil_water < t.facts.soil) or t.lit or t.burning >= 0.0)
+	var thirsty := _nearest_thirsty()
 	if thirsty:
 		goal = thirsty.global_position + Vector3.UP * 0.12
 	held.dribble += amount
@@ -364,6 +271,25 @@ func _pour(held: Thing, delta: float) -> void:
 	_stream.mesh = _arc(lip, goal)
 	if held.litres <= 0.0:
 		_pouring = false
+
+
+## Whatever is close in front of them, and can hold water or be put out by it.
+func _nearest_thirsty() -> Thing:
+	var best: Thing = null
+	var least := INF
+	for thing in Matter.current.things:
+		if not thing.is_inside_tree() or not (thing.facts.has("litres") and thing.litres < thing.facts.litres or thing.facts.has("soil") and thing.soil_water < thing.facts.soil or thing.lit or thing.burning >= 0.0):
+			continue
+		var way := thing.global_position - player.global_position
+		if absf(way.y) > 2.0:
+			continue
+		way.y = 0.0
+		var aside := way.angle_to(player.facing()) if way.length() > 0.35 else 0.0
+		var score := way.length() + aside * 1.5
+		if way.length() < POURS_TO and aside < ASIDE and score < least:
+			least = score
+			best = thing
+	return best
 
 
 ## A stream of water falling in a curve, always facing the camera.

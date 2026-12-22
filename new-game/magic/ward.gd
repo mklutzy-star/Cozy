@@ -3,6 +3,7 @@ extends AnimatableBody3D
 ## Something made of light that nothing gets through. Rings run over it from
 ## wherever it is touched.
 
+const SPARKS := Color("e9f1ff")
 ## How many rings can run at once, and for how many seconds.
 const RINGS := 4
 const RINGS_FOR := 1.2
@@ -34,7 +35,7 @@ func touched(at: Vector3, force := 0.6) -> void:
 	_force[_next] = force
 	_next = (_next + 1) % RINGS
 	if force > 0.4:
-		get_parent().add_child(Shapes.sparks(at, SpellBook.SPELLS.barrier.pale, int(12 * force), 2.2 * force, 0.45, 0.026, 2.0))
+		get_parent().add_child(Shapes.sparks(at, SPARKS, int(12 * force), 2.2 * force, 0.45, 0.026, 2.0))
 
 
 func _process(delta: float) -> void:

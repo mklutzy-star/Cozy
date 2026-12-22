@@ -213,7 +213,7 @@ func _settle() -> void:
 		return
 	if ball.can("burn"):
 		for n in FIRES:
-			_leave((n + randf_range(-0.3, 0.3)) / FIRES, randf_range(0.45, 0.9), func(there: Touch) -> void: Matter.current.heat_spot(there.at, there.normal, there.stuff, null, 1.0, touch.fire_kind()))
+			_leave((n + randf_range(-0.3, 0.3)) / FIRES, randf_range(0.45, 0.9), func(there: Touch) -> void: Matter.current.heat_spot(there.at, there.normal, there.stuff, 1.0, touch.fire_kind()))
 	if ball.can("mud"):
 		for n in Touch.PATCHES:
 			_leave(float(n) / Touch.PATCHES, 0.45 if n % 2 else 0.85, func(there: Touch) -> void: there.slop(Touch.PATCH))

@@ -30,7 +30,7 @@ const MAX_ZOOM := 7.0
 const SHOULDER := 0.5
 const AIM_ZOOM := 2.2
 
-## True while drawing or casting: the detective stands still.
+## True while the book is open and while casting: the detective stands still.
 var busy := false
 ## True while aiming a spell: they face where the camera looks, and walk.
 var aiming := false
@@ -38,10 +38,8 @@ var aiming := false
 var pointing := false
 ## True while casting, which keeps the camera close.
 var casting := false
-## The bubble of air round them, if there is one.
+## The air that goes along with them, if there is any.
 var bubble: Bubble
-## Set at each moment by whatever is carrying them: its speed over the ground.
-var carried := Vector3.INF
 ## True while they are on their way through a door in space.
 var passing := false
 ## The beanstalk they are climbing, if they are.
@@ -105,12 +103,10 @@ func _physics_process(delta: float) -> void:
 	elif is_on_floor() and Matter.current.water.is_mud(global_position):
 		speed *= WADES
 	var direction := way_of(stick)
-	var riding := carried != Vector3.INF
 
 	var sliding := is_on_floor() and (Ice.holds(global_position) or Frost.slippery(global_position))
 	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(direction * speed, (GRIP_ON_ICE if sliding else ACCELERATION) * delta)
-	flat = carried if riding else _keep_out_of_the_sea(flat)
-	carried = Vector3.INF
+	flat = _keep_out_of_the_sea(flat)
 	velocity = Vector3(flat.x, maxf(velocity.y - GRAVITY * delta, -0.8 if _sinking else -INF), flat.z)
 	if _swims:
 		velocity.y = move_toward(velocity.y, SWIMS_UP, GRAVITY * 1.5 * delta)
@@ -129,13 +125,10 @@ func _physics_process(delta: float) -> void:
 	var travelled := Vector2(gone.x, gone.z).length()
 	if aiming or pointing:
 		model.rotation.y = lerp_angle(model.rotation.y, _yaw.rotation.y, minf(TURN_SPEED * delta, 1.0))
-	elif flat.length() > 0.2 and (not riding or push > 0.1):
+	elif flat.length() > 0.2:
 		model.rotation.y = lerp_angle(model.rotation.y, atan2(-flat.x, -flat.z), minf(TURN_SPEED * delta, 1.0))
 	# On ice the legs do what the thumb asks, not what the ground does.
-	if riding:
-		model.animate(0.0, delta, true)
-	else:
-		model.animate(minf(travelled, speed) if sliding else travelled, delta, sliding and travelled > speed + 0.8)
+	model.animate(minf(travelled, speed) if sliding else travelled, delta, sliding and travelled > speed + 0.8)
 
 
 ## Sits, lies or kneels at a spot. `left` is called once they get up again.

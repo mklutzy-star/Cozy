@@ -27,26 +27,17 @@ func _draw() -> void:
 	if not is_instance_valid(spell):
 		return
 	var middle := size / 2.0
-	var color: Color = PageMarks.mixed(spell.ball) if spell.ball else SpellBook.SPELLS[spell.spell].color
-	if spell.lasts == INF and spell.ball:
-		# It never goes out, so the ring stays whole.
-		draw_circle(middle, RADIUS, Hud.NIGHT)
-		draw_arc(middle, RADIUS - 3.0, 0, TAU, 32, PageCaster.GOLD, 4.0)
-		_draw_elements(middle)
-		return
+	draw_circle(middle, RADIUS, Hud.NIGHT)
+	_draw_elements(middle)
 	if spell.lasts == INF:
-		_draw_kept(middle, color)
+		# It never goes out, so the ring stays whole.
+		draw_arc(middle, RADIUS - 3.0, 0, TAU, 32, PageCaster.GOLD, 4.0)
 		return
 	var left := spell.left()
 	# It blinks for the last few seconds.
 	var faint := left < 6.0 and fmod(left, 0.6) < 0.3
-	draw_circle(middle, RADIUS, Hud.NIGHT)
 	draw_arc(middle, RADIUS - 3.0, 0, TAU, 32, Color(Hud.CREAM, 0.18), 4.0)
-	draw_arc(middle, RADIUS - 3.0, -PI / 2.0, -PI / 2.0 + TAU * left / spell.lasts, 32, Color(color, 0.4 if faint else 1.0), 4.0)
-	if spell.ball:
-		_draw_elements(middle)
-	else:
-		SpellPaper.draw_mark(self, spell.spell, middle, 11.0, color, 2.5)
+	draw_arc(middle, RADIUS - 3.0, -PI / 2.0, -PI / 2.0 + TAU * left / spell.lasts, 32, Color(PageMarks.mixed(spell.ball), 0.4 if faint else 1.0), 4.0)
 
 
 ## The mark of everything that is in it, as they sit in the middle of the page.
@@ -57,12 +48,3 @@ func _draw_elements(middle: Vector2) -> void:
 		var spot: Vector2 = middle + places.spots[n] * 30.0
 		for stroke in PageMarks.strokes(kinds[n]):
 			draw_polyline(Transform2D(0.0, Vector2.ONE * places.half * (42.0 if kinds.size() == 1 else 31.0), 0.0, spot) * stroke, PageMarks.color(kinds[n], "pale"), 2.0 if kinds.size() < 4 else 1.4)
-
-
-## It has no time to show, only the paper it hangs on.
-func _draw_kept(middle: Vector2, color: Color) -> void:
-	draw_circle(middle, RADIUS, Hud.NIGHT)
-	draw_rect(Rect2(middle - Vector2(14, 17), Vector2(28, 34)), Color("e6dcc0"))
-	draw_rect(Rect2(middle - Vector2(14, 17), Vector2(28, 34)), color, false, 2.0)
-	SpellPaper.draw_mark(self, spell.spell, middle - Vector2(0, 5), 8.0, Hud.INK, 2.0)
-	BookPrint.strokes(self, Symbols.strokes("keep"), middle + Vector2(0, 10), 5.0, BookPrint.RED, 1.8)

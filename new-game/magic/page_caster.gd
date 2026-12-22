@@ -35,6 +35,7 @@ func _ready() -> void:
 	_open_book.visible = false
 	player.model.left_hand.add_child(_open_book)
 	add_child(_outlines)
+	player.camera().add_child(WarmUp.new())
 	# The walls have to be there first.
 	await get_tree().physics_frame
 	await get_tree().physics_frame

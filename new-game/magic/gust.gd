@@ -64,7 +64,7 @@ func _physics_process(delta: float) -> void:
 
 ## A cone of torn air that lies on its side, with lines in it.
 func _show_along() -> void:
-	var cone := Whirl.new("air")
+	var cone := Whirl.new()
 	cone.tall = _reach
 	cone.wide = minf(0.5 + speed * 0.05, 1.3)
 	cone.torn = 0.8
@@ -101,20 +101,6 @@ static func _torn_air() -> ShaderMaterial:
 	made.set_shader_parameter("speed", 0.5)
 	made.set_shader_parameter("torn", 0.62)
 	return made
-
-
-## The two edges of a line that winds in to the middle, from this far out.
-static func curl(start: float, wide: float, high: float) -> Array[PackedVector3Array]:
-	var lefts := PackedVector3Array()
-	var rights := PackedVector3Array()
-	for n in 41:
-		var t := n / 40.0
-		var out := Vector3(cos(start + t * 5.0), 0, sin(start + t * 5.0)) * wide * (1.0 - t * 0.93)
-		var up := high + 0.25 * t * t + 0.05 * sin(t * 9.0)
-		var half := 0.045 * sin(PI * clampf(t * 0.95 + 0.03, 0.0, 1.0))
-		lefts.append(out + Vector3.UP * (up - half))
-		rights.append(out + Vector3.UP * (up + half))
-	return [lefts, rights]
 
 
 ## Lines of wind side by side, that run straight ahead.

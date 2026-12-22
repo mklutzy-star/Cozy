@@ -249,7 +249,7 @@ func _soak() -> void:
 	if stuff == "vine" and Beanstalk.at_spot(at):
 		Beanstalk.at_spot(at).drink(minf(litres, 12.0))
 		return
-	var left := matter.catch_water(body, litres, null, tint()) if body is Thing else litres
+	var left := matter.catch_water(body, litres, tint()) if body is Thing else litres
 	if left <= 0.0:
 		return
 	if gentle and body == null and stuff == "":
@@ -667,9 +667,8 @@ func _burn() -> void:
 	var hot := much("burn")
 	var kind := fire_kind()
 	for thing in _things(radius + (0.06 if gentle else 0.3)):
-		if thing.afloat == null:
-			thing.flame_kind = kind
-			thing.fire_kept = KEEPS * power if ball.can("kept_fire") else 0.0
+		thing.flame_kind = kind
+		thing.fire_kept = KEEPS * power if ball.can("kept_fire") else 0.0
 		# The hotter it is, the less it minds frost and damp.
 		for n in clampi(roundi(hot), 1, 3):
 			if thing.lit or thing.burning >= 0.0 or thing.is_queued_for_deletion():
@@ -691,7 +690,7 @@ func _burn() -> void:
 		if off != Vector2.ZERO:
 			under = matter.ray(there + normal * 0.4, there - normal * 0.6, Matter.GROUND | Matter.BIG)
 		if under and not under.collider is Mound:
-			var blaze := matter.heat_spot(under.position, under.normal, stuff if off == Vector2.ZERO else matter.stuff_of(under.collider, under.position), null, clampf(0.8 + 0.2 * hot, 0.7, 1.7) * (0.6 if size < 0 else 1.0), kind)
+			var blaze := matter.heat_spot(under.position, under.normal, stuff if off == Vector2.ZERO else matter.stuff_of(under.collider, under.position), clampf(0.8 + 0.2 * hot, 0.7, 1.7) * (0.6 if size < 0 else 1.0), kind)
 			if blaze and ball.can("kept_fire"):
 				blaze.keep_going(cast.clock if gentle and is_instance_valid(cast.clock) else null)
 	if kind == "flare" and not gentle:
