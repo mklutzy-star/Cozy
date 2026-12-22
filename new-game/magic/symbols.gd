@@ -22,7 +22,7 @@ const OUT := 0.77
 const UNIT := 0.158
 
 ## The modifiers that do something so far. The book prints the others pale.
-const READY: Array[String] = []
+const READY: Array[String] = ["linger", "flash", "keep", "knot", "parcel", "leap"]
 
 static var _modifiers: Dictionary = {}
 static var _strokes: Dictionary[String, Array] = {}

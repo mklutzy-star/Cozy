@@ -2,7 +2,8 @@ class_name Items
 extends RefCounted
 ## Every item: its real weight, what it is made of, its shape and how it is held.
 ## `area` is the face it shows to the wind in square metres. `grip` is the point
-## the hand holds. `helps` is the spell it makes stronger.
+## the hand holds. `helps` is the spell it makes stronger. What is `fixed` can't be
+## picked up, and what is `rooted` stands fast in the ground.
 
 const ITEMS := {
 	"book": {name = "Book of marks", kg = 0.9, stuff = "leather", area = 0.02, box = Vector3(0.22, 0.046, 0.28), grip = Vector3(-0.1, 0.02, 0.07), hold = Vector3(1.3, 0.3, PI),
@@ -38,8 +39,10 @@ const ITEMS := {
 	"leaf": {name = "Dry leaf", kg = 0.001, stuff = "leaf", area = 0.0012, box = Vector3(0.05, 0.01, 0.026), fixed = true},
 	"spell_sheet": {name = "Spell paper", kg = 0.005, stuff = "paper", area = 0.02, box = Vector3(0.2, 0.25, 0.01), low = -0.125, model = "leaf", grip = Vector3(0, -0.1, 0)},
 	"spell": {name = "Spell", kg = 0.005, stuff = "paper", area = 0.02, box = Vector3(0.2, 0.25, 0.01), low = -0.125, model = "leaf", stance = "spell", grip = Vector3(-0.03, -0.09, 0.02)},
+	"parcel": {name = "Parcel", kg = 0.3, stuff = "paper", area = 0.012, box = Vector3(0.17, 0.11, 0.13), model = "parcel_fire", grip = Vector3(0, 0.02, 0.05)},
 	"strip": {name = "Torn strip", kg = 0.001, stuff = "paper", area = 0.004, box = Vector3(0.036, 0.01, 0.24), model = "leaf", fixed = true},
 	"pulp": {name = "Wet pulp", kg = 0.02, stuff = "pulp", area = 0.002, box = Vector3(0.09, 0.03, 0.08), model = "leaf", fixed = true},
+	"fire_basket": {name = "Fire basket", kg = 40.0, stuff = "iron", area = 0.1, drum = Vector2(0.08, 2.34), wick = Vector3(0, 2.2, 0), flame = 0.5, big = true, fixed = true, rooted = true},
 	"chair": {name = "Chair", kg = 4.0, stuff = "wood", area = 0.2, seat = true, big = true, fixed = true},
 }
 

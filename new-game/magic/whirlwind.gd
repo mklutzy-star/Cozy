@@ -23,6 +23,8 @@ static var current: Whirlwind
 
 var player: Player
 var spell: LastingSpell
+## A stronger spell makes a larger one.
+var size := 1.0
 ## True while the detective is up in it.
 var riding := false
 
@@ -63,8 +65,8 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	_look_below()
 	_shape = Whirl.new(_has if _has else _stuff)
-	_shape.tall = TALL
-	_shape.wide = WIDE
+	_shape.tall = TALL * size
+	_shape.wide = WIDE * size
 	add_child(_shape)
 	_dust = Shapes.smoke(Vector3.UP * 0.12, Color.WHITE, 14, 0.42, 0.35, 0.9)
 	_dust.emission_sphere_radius = 0.35
@@ -233,26 +235,30 @@ func _on_blown(centre: Vector3, reach: float, wind: Vector3) -> void:
 		_speed = (_speed + wind * 0.05).limit_length(9.0)
 
 
+func _manner() -> Manner:
+	return spell.manner if is_instance_valid(spell) else null
+
+
 ## What it does to the places it passes.
 func _work() -> void:
 	match _has:
 		"fire":
 			if _since_fire > 1.5 and _stuff in ["soil", "wood"]:
 				_since_fire = 0.0
-				var blaze := Matter.current.heat_spot(global_position, _slope, _stuff)
+				var blaze := Matter.current.heat_spot(global_position, _slope, _stuff, _manner())
 				if blaze:
 					blaze.creeps = 0
 			for thing: Variant in _held.keys():
 				if is_instance_valid(thing) and thing.is_inside_tree() and not _held[thing].has("heated"):
 					_held[thing].heated = true
-					Matter.current.heat(thing)
+					Matter.current.heat(thing, _manner())
 		"water":
-			Matter.current.douse_near(global_position + Vector3.UP * 0.4, 1.3)
+			Matter.current.douse_near(global_position + Vector3.UP * 0.4, 1.3 * size, _manner())
 			for n in 2:
 				var out := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
 				Matter.current.water.add_drop(global_position + out * 0.9 + Vector3.UP * randf_range(0.8, 2.0), out * 1.6 + Vector3.UP, 0.012)
 		"ice":
-			Matter.current.freeze_near(global_position, 0.8)
+			Matter.current.freeze_near(global_position, 0.8 * size, _manner())
 
 
 # --- What it carries -----------------------------------------------------------------
@@ -261,17 +267,19 @@ func _gather() -> void:
 	for thing in Matter.current.things:
 		if _held.size() >= MOST:
 			return
-		if _held.has(thing) or not thing.is_inside_tree() or thing.freeze or thing.mass > LIFTS and thing.afloat == null:
+		if _held.has(thing) or not thing.is_inside_tree() or thing.freeze or thing.mass > LIFTS * size * size and thing.afloat == null:
 			continue
 		var off := thing.global_position - global_position
-		if Vector2(off.x, off.z).length() > WIDE * 1.4 or off.y < -0.5 or off.y > TALL:
+		if Vector2(off.x, off.z).length() > WIDE * 1.4 * size or off.y < -0.5 or off.y > TALL * size:
+			continue
+		if _manner() and not _manner().touches(thing):
 			continue
 		if thing.lit and not thing.facts.has("sheltered") and _has != "fire":
 			thing.put_out()
 			Matter.current.puff(thing.middle(), Color("c9ccd0"))
 		var heavy := clampf(thing.mass / LIFTS, 0.0, 1.0)
-		_held[thing] = {turn = atan2(off.z, off.x), up = maxf(off.y, 0.1), high = randf_range(0.7, 2.1) * (1.0 - heavy * 0.55),
-			out = randf_range(0.55, 0.95), fast = randf_range(5.0, 7.0) / (1.0 + heavy * 1.2), layer = thing.collision_layer, mask = thing.collision_mask}
+		_held[thing] = {turn = atan2(off.z, off.x), up = maxf(off.y, 0.1), high = randf_range(0.7, 2.1) * (1.0 - heavy * 0.55) * size,
+			out = randf_range(0.55, 0.95) * size, fast = randf_range(5.0, 7.0) / (1.0 + heavy * 1.2), layer = thing.collision_layer, mask = thing.collision_mask}
 		# They pass each other, and the detective, without knocking.
 		thing.collision_layer = 0
 		thing.collision_mask = Matter.GROUND | Matter.BARRIER

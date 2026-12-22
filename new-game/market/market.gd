@@ -23,6 +23,12 @@ const STOOD_OUT := [
 	["chair", Vector2(290, -15.75), Vector3.ZERO], ["pail", Vector2(291.1, -15.9), Vector3(0, 0.4, 0)],
 	["besom", Vector2(289.42, -15.72), Vector3(-0.42, 0, 0)],
 ]
+## Fire baskets round the square and down Harbour Hill. They stand less than ten
+## metres apart, so that a spell can leap from each to the next.
+const FIRE_BASKETS: Array[Vector2] = [
+	Vector2(297.5, -12.5), Vector2(304, -19.5), Vector2(305, -28.5), Vector2(300, -36.5), Vector2(291.5, -40.5), Vector2(282.5, -38), Vector2(276.5, -31),
+	Vector2(276, -22), Vector2(281.5, -14.5), Vector2(283.6, -5.6), Vector2(288.4, 2.4), Vector2(293.8, 9.4), Vector2(289.0, 17.0), Vector2(295.4, 24.0), Vector2(292.6, 32.0),
+]
 ## Anything else that was burnt or used up comes back once nobody is looking.
 const AWAY := 40.0
 
@@ -31,6 +37,7 @@ const AWAY := 40.0
 
 var thread_tied := false
 var _thread_line: MeshInstance3D
+var _baskets: Array[Thing] = []
 var _gaps: Array[Dictionary] = []
 var _since_check := 0.0
 
@@ -53,6 +60,8 @@ func _ready() -> void:
 		_lay_out(item)
 	for item: Array in STOOD_OUT:
 		_stand_out(item)
+	for spot in FIRE_BASKETS:
+		_baskets.append(_stand_basket(spot))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	for n in 20:
@@ -73,6 +82,17 @@ func _physics_process(delta: float) -> void:
 		for item: Array in STOOD_OUT:
 			if away and Matter.current.total(item[0]) == 0:
 				_stand_out(item)
+		for n in FIRE_BASKETS.size():
+			var there := _on_ground(FIRE_BASKETS[n])
+			var stands := is_instance_valid(_baskets[n]) and _baskets[n].facts.has("rooted")
+			if not stands and player.global_position.distance_to(there) > AWAY:
+				if is_instance_valid(_baskets[n]):
+					Matter.current.remove(_baskets[n])
+				_baskets[n] = _stand_basket(FIRE_BASKETS[n])
+
+
+func _stand_basket(spot: Vector2) -> Thing:
+	return _place("fire_basket", _on_ground(spot), Vector3(0, spot.x * 1.7, 0))
 
 
 func _stand_out(item: Array) -> void:

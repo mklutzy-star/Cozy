@@ -151,7 +151,7 @@ func middle(high: float) -> Vector3:
 func _ready() -> void:
 	all.append(self)
 	if all.size() > MOST:
-		all[0].spell.stop()
+		all[0]._sink()
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_build()
 	var goal := full
@@ -166,6 +166,7 @@ func _ready() -> void:
 	Matter.current.heated.connect(_on_heated)
 	Matter.current.doused.connect(_on_doused)
 	Matter.current.blown.connect(_on_blown)
+	spell.join(self)
 	spell.ended.connect(_sink)
 	_show_growth()
 
@@ -204,7 +205,7 @@ func _physics_process(delta: float) -> void:
 	_swinging += (-_swing * 26.0 - _swinging * 2.4) * delta
 	_swing += _swinging * delta
 	if not going:
-		_wither = clampf(1.0 - spell.left() / WITHERS_FOR, 0.0, 1.0)
+		_wither = clampf(1.0 - spell.left() / WITHERS_FOR, 0.0, 1.0) if is_instance_valid(spell) else 1.0
 	_add_joints()
 	var top := global_position + middle(up)
 	var moved := top - _crown.global_position

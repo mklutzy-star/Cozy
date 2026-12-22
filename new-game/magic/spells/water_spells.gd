@@ -6,21 +6,25 @@ extends RefCounted
 const DRENCH := 3.0
 
 
-static func cast(sign_name: String, power: int, target: Dictionary, thing: Thing, caster: SpellCaster, hand: Vector3) -> void:
-	match sign_name:
+static func cast(casting: Casting) -> void:
+	var thing := casting.thing
+	match casting.sign_name:
 		"":
 			if thing and thing.facts.has("litres") and thing.litres < thing.facts.litres - 0.05 and thing.burning < 0.0 and thing.frozen <= 0.0:
-				_fill(thing, caster)
+				_fill(casting)
 			else:
-				_drench(target.at, thing, caster)
+				_drench(casting)
 		"rest":
-			_freeze(target, power, caster)
+			_freeze(casting)
 		"push":
-			SpellEffects.bolt("water", power, target, hand, caster)
+			SpellEffects.bolt(casting)
 
 
 ## Water gathers over a vessel and runs down into it.
-static func _fill(thing: Thing, caster: SpellCaster) -> void:
+static func _fill(casting: Casting) -> void:
+	var thing := casting.thing
+	var caster := casting.caster
+	thing.manner = casting.manner
 	var ball := WaterBall.new()
 	ball.litres = thing.facts.litres - thing.litres
 	caster.add_child(ball)
@@ -31,29 +35,57 @@ static func _fill(thing: Thing, caster: SpellCaster) -> void:
 		if is_instance_valid(thing) and thing.is_seen():
 			caster.add_child(Shapes.sparks(Matter.current.at_top(thing) + Vector3.UP * 0.05, SpellBook.SPELLS.water.pale, 12, 1.3, 0.5, 0.024, 6.0))
 	ball.queue_free()
+	if casting.manner.needs_clock():
+		# It fills up again by itself for as long as this goes on.
+		casting.last(Matter.STAYS_DAMP).work.append(func(delta: float) -> void:
+			if is_instance_valid(thing):
+				thing.add_water(minf(0.6 * delta, float(thing.facts.litres) - thing.litres)))
 
 
 ## Water gathers over a spot and drops. A thing there takes in what it can, and
 ## the water engine has the rest.
-static func _drench(at: Vector3, thing: Thing, caster: SpellCaster) -> void:
+static func _drench(casting: Casting) -> void:
+	var thing := casting.thing
+	# On a lamp it falls on the flame, however high that is.
+	var at := thing.flame_point() if thing and thing.facts.has("wick") else casting.at
+	var caster := casting.caster
+	var litres := DRENCH * casting.strength
 	var water := Matter.current.water
 	var ball := WaterBall.new()
-	ball.litres = DRENCH
+	ball.litres = litres
 	caster.add_child(ball)
 	ball.global_position = _room_above(at, 1.35)
 	await ball.gather(at, 0.6)
 	await ball.fall(at + Vector3.UP * 0.12)
 	ball.queue_free()
-	Matter.current.douse_near(at, 0.75)
+	Matter.current.douse_near(at, 0.75 * sqrt(casting.strength), casting.manner)
 	caster.player.arm().shake(0.04)
 	_crown(at + Vector3.UP * 0.02, caster)
-	var left := DRENCH
+	var left := litres
 	if is_instance_valid(thing) and thing.is_seen():
-		left = Matter.current.catch_water(thing, DRENCH)
+		left = Matter.current.catch_water(thing, litres, casting.manner)
 	for n in 60:
 		var out := Vector2.from_angle(randf() * TAU)
 		var fast := randf_range(0.2, 1.7)
 		water.add_drop(at + Vector3(out.x * 0.12, 0.08 + randf() * 0.12, out.y * 0.12), Vector3(out.x * fast, randf_range(0.6, 2.6), out.y * fast), left / 60.0)
+	if casting.manner.needs_clock():
+		_spring_up(at, casting)
+
+
+## The pool stays as it is, and a spring in the middle makes up for what is lost.
+static func _spring_up(at: Vector3, casting: Casting) -> void:
+	var water := Matter.current.water
+	var wait := [2.0]
+	var spell := casting.last(Matter.STAYS_DAMP)
+	var pool := water.hold(at, 2.2 * maxf(sqrt(casting.strength), 1.0))
+	spell.ended.connect(water.let_go.bind(pool))
+	spell.work.append(func(delta: float) -> void:
+		wait[0] -= delta
+		if wait[0] <= 0.0:
+			wait[0] = 0.2
+			if water.depth_at(at) < 0.0006:
+				var out := Vector2.from_angle(randf() * TAU) * 0.35
+				water.add_drop(at + Vector3.UP * 0.06, Vector3(out.x, randf_range(1.0, 1.7), out.y), 0.014))
 
 
 ## The ring of water that a splash throws up.
@@ -85,23 +117,31 @@ static func _room_above(at: Vector3, high: float) -> Vector3:
 
 
 ## On open water it makes ice to walk on. Anywhere else it makes frost.
-static func _freeze(target: Dictionary, power: int, caster: SpellCaster) -> void:
-	var at: Vector3 = target.at
+static func _freeze(casting: Casting) -> void:
+	var target := casting.target
+	var power := casting.power
+	var caster := casting.caster
+	var at := casting.at
+	var wide := clampf(sqrt(casting.strength), 0.6, 2.0)
 	caster.add_child(Shapes.dust_ring(at + Vector3.UP * 0.12, Color("e8f4fa"), 1.3, 14))
 	caster.add_child(Shapes.sparks(at + Vector3.UP * 0.15, Color("ffffff"), 22, 2.8, 0.7, 0.03, 3.0))
 	if target.has("open_water"):
+		if casting.first and Ice.current:
+			Ice.current.spread(at, 3.0 * wide)
+			return
 		var ice := Ice.new()
 		ice.player = caster.player
-		ice.spell = SpellEffects.last("water", "rest", Ice.STAYS + 10.0 * (mini(power, 4) - 1), caster)
+		ice.spell = casting.last(Ice.STAYS + 10.0 * (mini(power, 4) - 1))
 		caster.add_child(ice)
-		ice.spread(at, 2.4 + 0.6 * mini(power, 4))
-		caster.hud.say("The water sets hard", "Ice keeps forming under your feet for as long as the spell lasts. It's slippery.")
+		ice.spread(at, (2.4 + 0.6 * mini(power, 4)) * wide)
+		casting.say("The water sets hard", "Ice keeps forming under your feet for as long as the spell lasts. It's slippery.")
 		return
-	var reach := 1.1 + 0.3 * mini(power, 4)
-	Matter.current.freeze_near(at, reach)
+	var reach := (1.1 + 0.3 * mini(power, 4)) * wide
+	Matter.current.freeze_near(at, reach, casting.manner)
 	if target.get("stuff", "") != "ice":
 		var frost := Frost.new()
 		frost.normal = target.get("normal", Vector3.UP)
 		frost.reach = reach
+		frost.spell = casting.last(Frost.STAYS)
 		frost.position = at
 		caster.add_child(frost)

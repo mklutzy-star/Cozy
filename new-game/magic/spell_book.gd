@@ -58,7 +58,7 @@ static func target(spell: String, sign_name: String, aim: Aim, market: Market) -
 		var at := aim.spot(REACH, 1.0)
 		var way := at - aim.feet
 		gap = {at = at, turn = Basis(Vector3.UP, atan2(-way.x, -way.z)), wide = WALL.x, tall = WALL.y}
-		return {things = [] as Array[Thing], at = at, gap = gap, pane = gap, label = "Put a wall here"}
+		return {things = [] as Array[Thing], at = at, gap = gap, pane = gap, free = true, label = "Put a wall here"}
 	var thing := aim.pick(REACH, func(t: Thing) -> bool: return not t.id in TOO_SMALL and not (spell == "earth" and t.spell_on))
 	if thing:
 		return _on_thing(spell, thing)
@@ -110,7 +110,7 @@ static func _signed_target(both: String, aim: Aim) -> Dictionary:
 			var stuff := Matter.current.stuff_of(aim.hit.collider, aim.point) if aim.hit else ""
 			return {things = [] as Array[Thing], at = aim.point, label = "Throw it at the %s" % {"soil": "ground"}.get(stuff, stuff) if stuff else "Throw it"}
 		"wind+push":
-			return {things = [] as Array[Thing], at = aim.feet + Vector3(aim.way.x, 0, aim.way.z).normalized() * REACH, label = "Blow this way"}
+			return {things = [] as Array[Thing], at = aim.feet + Vector3(aim.way.x, 0, aim.way.z).normalized() * REACH, from = aim.feet, label = "Blow this way"}
 		"spirit+join":
 			var sleeper := aim.pick(REACH, func(t: Thing) -> bool: return not t.id in TOO_SMALL and not t.spell_on and not Awake.in_thing(t))
 			if sleeper == null:
@@ -128,7 +128,7 @@ static func _signed_target(both: String, aim: Aim) -> Dictionary:
 		"earth+part":
 			return _on_wall(aim)
 		"earth+rise":
-			return _on_ground(_near_feet(aim), 0.8, "Raise a pillar")
+			return _on_ground(_near_feet(aim), 1.2, "Raise a pillar")
 		"nature+rise":
 			var spot := _near_feet(aim)
 			if Beanstalk.under(spot):

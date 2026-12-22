@@ -44,6 +44,8 @@ var host: Thing
 var ash := false
 var lush := false
 var open_water := false
+## How the spell was cast. Kept by its paper, it can't burn.
+var manner: Manner
 
 var _skin := ShaderMaterial.new()
 var _moss: ShaderMaterial
@@ -120,6 +122,12 @@ func refresh() -> void:
 	_wither = 0.0
 	create_tween().tween_property(self, "_size", minf(_size + 0.3, 1.7), 0.9).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_shed(12)
+
+
+## Its flowers burst, and it is gone as fast as it came.
+func go_over() -> void:
+	_shed(40)
+	die_back(0.8)
 
 
 func die_back(seconds := 3.0) -> void:
@@ -323,7 +331,7 @@ static func petals(at: Vector3, count: int, wide: float, cell := PETALS, rise :=
 
 ## It dries, goes black and crumbles, and sets fire to the flowers beside it.
 func _on_heated(at: Vector3) -> void:
-	if _going or open_water or not is_inside_tree() or at.distance_to(global_position) > reach + 0.3:
+	if _going or open_water or not is_inside_tree() or at.distance_to(global_position) > reach + 0.3 or manner and manner.is_kept():
 		return
 	_going = true
 	_all.erase(self)

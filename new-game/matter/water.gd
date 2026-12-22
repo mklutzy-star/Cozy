@@ -45,6 +45,9 @@ var _links: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array(), P
 var _spill: Dictionary[int, float] = {}
 ## Squares that are ice, and how many seconds they stay so.
 var _frozen: Dictionary[int, float] = {}
+## Spots round which nothing soaks away: [middle, reach]. And the squares there.
+var _held: Array[Array] = []
+var _staying: Dictionary[int, bool] = {}
 
 var _drop_at := PackedVector3Array()
 var _drop_speed := PackedVector3Array()
@@ -164,6 +167,18 @@ func _thaw(delta: float) -> void:
 				var other: int = _index.get(_where[n] + Vector3i(WAYS[way].x, 0, WAYS[way].y), -1)
 				if other >= 0:
 					_links[way ^ 1][other] = UNKNOWN
+
+
+## Nothing soaks away round this spot until it is let go again.
+func hold(at: Vector3, reach: float) -> Array:
+	var spot := [at, reach]
+	_held.append(spot)
+	return spot
+
+
+func let_go(spot: Array) -> void:
+	_held.erase(spot)
+	_staying.clear()
 
 
 ## Which way the water runs here, in metres a second.
@@ -378,7 +393,7 @@ func _flow(delta: float) -> void:
 		if north[n] >= 0:
 			gain += _flow_s[north[n]]
 		var depth := maxf(_depth[n] + gain * delta / AREA, 0.0)
-		if depth > 0.0 and not _frozen.has(n):
+		if depth > 0.0 and not _frozen.has(n) and not _staying.has(n):
 			var gone := minf(depth, SOAK * delta)
 			soaked += gone * AREA * 1000.0
 			depth -= gone
@@ -465,6 +480,11 @@ func _new_square(where: Vector3i, ground: float) -> int:
 
 ## Forgets squares that have dried out.
 func _tidy() -> void:
+	_staying.clear()
+	for spot in _held:
+		for where: Vector3i in _index:
+			if _middle(_index[where]).distance_to(spot[0]) < float(spot[1]):
+				_staying[_index[where]] = true
 	for where: Vector3i in _index.keys():
 		var n := _index[where]
 		if _depth[n] > 0.0:

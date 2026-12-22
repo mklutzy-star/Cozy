@@ -16,6 +16,10 @@ var point: Vector3
 ## What the ray hit: {position, normal, collider}, or empty.
 var hit: Dictionary
 
+## Nobody is taking this aim, so it can only pick the thing it was made for.
+var _made_up := false
+var _only: Thing
+
 
 static func from(player: Player) -> Aim:
 	var aim := Aim.new()
@@ -30,9 +34,25 @@ static func from(player: Player) -> Aim:
 	return aim
 
 
+## An aim that nobody takes, for a spell that goes off somewhere else: at this
+## place, as if from over there. The bodies in `past` are not in the way.
+static func at(place: Vector3, over_there: Vector3, thing: Thing = null, past: Array[RID] = []) -> Aim:
+	var aim := Aim.new()
+	aim._made_up = true
+	aim._only = thing
+	aim.feet = over_there
+	aim.eye = aim._chest()
+	aim.way = aim.eye.direction_to(place)
+	aim.hit = Matter.current.ray(aim.eye, place + aim.way * 0.3, Matter.GROUND | Matter.BIG, past)
+	aim.point = aim.hit.position if aim.hit else place
+	return aim
+
+
 ## The thing nearest the crosshair that fits and is this close to the detective.
 ## A spent paper that is rotting away doesn't count.
 func pick(reach: float, fits: Callable, cone := CONE) -> Thing:
+	if _made_up:
+		return _only if _only and fits.call(_only) else null
 	var best: Thing = null
 	var least := INF
 	for thing in Matter.current.things:

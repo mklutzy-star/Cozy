@@ -18,13 +18,15 @@ uniform int element = 0;
 uniform float burn = 0.0;
 // For papers that last: how much of the drawing has gone, leaving holes.
 uniform float spent = 0.0;
+// Only the lines burn, whatever the element, and the paper stays whole.
+uniform bool keeps = false;
 
 float hash(vec2 at) {
 	return fract(sin(dot(floor(at), vec2(12.9898, 78.233))) * 43758.5453);
 }
 
 void vertex() {
-	if (element == WATER) {
+	if (element == WATER && !keeps) {
 		// The sheet goes limp.
 		VERTEX.z -= burn * burn * (0.125 - VERTEX.y) * abs(VERTEX.x) * 4.0;
 		VERTEX.x *= 1.0 - 0.25 * burn;
@@ -38,7 +40,7 @@ void fragment() {
 	float lit = smoothstep(0.0, 0.2, burn);
 	vec3 line = mix(vec3(0.1, 0.13, 0.21), glow.rgb, lit);
 
-	if (element == WATER) {
+	if (element == WATER && !keeps) {
 		for (int n = 1; n < 6; n++) {
 			drawn.r = max(drawn.r, texture(ink, UV - vec2(0.012 * sin(UV.y * 40.0), float(n) * 0.05 * burn)).r);
 		}
@@ -56,7 +58,7 @@ void fragment() {
 		if (element == EARTH && burn > 0.35 && hash(UV * 20.0) > 0.7) {
 			color *= 0.55;
 		}
-		if (element == WIND && burn > 0.55) {
+		if (element == WIND && burn > 0.55 && !keeps) {
 			discard;
 		}
 		if (spent > 0.0 && drawn.b < spent) {
@@ -64,7 +66,12 @@ void fragment() {
 		}
 	}
 
-	if (element == FIRE && burn > 0.2) {
+	if (keeps) {
+		// The paper browns, or bleaches, beside the lines.
+		if (drawn.r <= 0.5 && drawn.g > 0.3 && speck > 0.35) {
+			color = mix(color, glow.rgb * 0.55, 0.5 * lit);
+		}
+	} else if (element == FIRE && burn > 0.2) {
 		// From the middle outward.
 		float front = (burn - 0.2) * 1.45 - length(UV - 0.5) - speck * 0.14;
 		if (front > 0.0) {

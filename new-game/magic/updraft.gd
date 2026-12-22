@@ -7,6 +7,7 @@ const STAYS := 7.0
 
 var tall := 5.0
 var player: Player
+var spell: LastingSpell
 
 var _time := 0.0
 var _since_ribbon := 1.0
@@ -21,27 +22,26 @@ func _ready() -> void:
 	add_child(_shape)
 	_shape.grow(0.0)
 	add_child(Shapes.dust_ring(Vector3.UP * 0.1, _shape.tones[1], 1.2, 16))
+	spell.join(self)
+	spell.ended.connect(queue_free)
 
 
 func _physics_process(delta: float) -> void:
-	if Matter.current.paused:
+	if Matter.current.paused or not is_instance_valid(spell):
 		return
 	_time += delta
-	_shape.grow(minf(_time / 0.4, (STAYS - _time) / 0.7))
+	_shape.grow(minf(_time / 0.4, spell.left() / 0.7))
 	_since_ribbon += delta
-	if _since_ribbon > 0.35 and _time < STAYS - 0.8:
+	if _since_ribbon > 0.35 and spell.left() > 0.8:
 		_since_ribbon = 0.0
 		_add_ribbon()
-	if _time > STAYS:
-		queue_free()
-		return
 	var way := player.global_position - global_position
 	if Vector2(way.x, way.z).length() < WIDE and way.y > -0.6 and way.y < tall:
 		# It weakens towards the top, so they hang there.
 		player.lift(5.5 * clampf((tall - way.y) / 1.2, 0.0, 1.0) + 0.3)
-	Matter.current.blow(global_position + Vector3.UP * 0.3, WIDE, global_position + Vector3.UP * 0.3, 6.0)
+	Matter.current.blow(global_position + Vector3.UP * 0.3, WIDE, global_position + Vector3.UP * 0.3, 6.0, spell.manner)
 	for thing in Matter.current.things:
-		if thing.is_inside_tree() and not thing.freeze and (thing.mass < 0.3 or thing.afloat):
+		if thing.is_inside_tree() and not thing.freeze and (thing.mass < 0.3 * spell.manner.strength or thing.afloat):
 			var off := thing.global_position - global_position
 			if Vector2(off.x, off.z).length() < WIDE and off.y < tall:
 				thing.sleeping = false

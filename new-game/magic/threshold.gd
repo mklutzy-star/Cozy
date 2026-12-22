@@ -8,6 +8,8 @@ const LINE := 0.055
 
 var wide := 2.0
 var tall := 2.0
+## How many times as fast as it came something flies back. Below 1.1 it only stops.
+var throws_back := 1.0
 
 var _lines := ShaderMaterial.new()
 var _veil := ShaderMaterial.new()
@@ -84,6 +86,8 @@ func _physics_process(delta: float) -> void:
 		var speed := absf(thing.linear_velocity.dot(global_basis.z))
 		if _coming.get(thing, 0.0) - speed > 0.5:
 			touched(global_transform * Vector3(at.x, at.y, 0.0), clampf(_coming[thing] * 0.25, 0.25, 1.0))
+			if throws_back > 1.1:
+				thing.linear_velocity = global_basis.z * signf(at.z) * _coming[thing] * throws_back + Vector3.UP * 1.2
 		_coming[thing] = speed
 
 

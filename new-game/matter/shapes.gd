@@ -85,6 +85,27 @@ static func strip(lefts: PackedVector3Array, rights: PackedVector3Array, tool: S
 			tool.add_vertex(corner[0])
 
 
+## Pen strokes as a flat shape that stands upright, facing +z. The strokes run
+## from -1 to 1, and y goes down, as on paper.
+static func glyph(lines: Array[PackedVector2Array], size: float, wide: float) -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for stroke in lines:
+		var lefts := PackedVector3Array()
+		var rights := PackedVector3Array()
+		var last := stroke.size() - 1
+		for n in stroke.size():
+			var along := (stroke[mini(n + 1, last)] - stroke[maxi(n - 1, 0)]).normalized()
+			var side := along.orthogonal() * wide / 2.0
+			# The ends run on by half the width, so that corners have no gaps.
+			var end := -along * wide / 2.0 if n == 0 else (along * wide / 2.0 if n == last else Vector2.ZERO)
+			var spot := stroke[n] * size + end
+			lefts.append(Vector3(spot.x + side.x, -spot.y - side.y, 0))
+			rights.append(Vector3(spot.x - side.x, -spot.y + side.y, 0))
+		strip(lefts, rights, tool)
+	return tool.commit()
+
+
 ## A one-off scatter of flat flecks that frees itself.
 static func burst(at: Vector3, color: Color, amount: int, size: float, rise: float, life: float, spread := 1.0, gravity := 0.0) -> CPUParticles3D:
 	var flecks := CPUParticles3D.new()

@@ -28,6 +28,7 @@ var _slab := ConvexPolygonShape3D.new()
 var _time := 0.0
 var _from := Vector3.ZERO
 var _reach := 0.0
+var _began := 0.0
 var _since_look := 0.0
 var _carrying := false
 
@@ -78,6 +79,7 @@ func _ready() -> void:
 func spread(at: Vector3, reach: float) -> void:
 	_from = at
 	_reach = reach
+	_began = _time
 
 
 ## Fire melts the ice round it.
@@ -99,8 +101,9 @@ func _physics_process(delta: float) -> void:
 	_time += delta
 	_skin.set_shader_parameter("now", _time)
 	var going := is_instance_valid(spell)
-	if going and _time * SPREADS < _reach + 1.0:
-		_freeze_round(_from, minf(_time * SPREADS, _reach), 4)
+	var far := (_time - _began) * SPREADS
+	if going and far < _reach + 1.0:
+		_freeze_round(_from, minf(far, _reach), 4)
 	_since_look += delta
 	if going and _since_look > 0.05:
 		_since_look = 0.0

@@ -51,6 +51,7 @@ func _ready() -> void:
 	player.bubble = self
 	if before:
 		before.spell.stop()
+	spell.join(self)
 	spell.ended.connect(_pop)
 	reset_physics_interpolation()
 

@@ -42,6 +42,8 @@ static var all: Array[Awake] = []
 var thing: Thing
 var player: Player
 var spell: LastingSpell
+## How much faster than usual it goes about.
+var quick := 1.0
 ## The paper, which sticks to its back.
 var sheet: Thing
 
@@ -94,6 +96,7 @@ func _ready() -> void:
 	# Nothing it bumps into, the detective included, is knocked over.
 	thing.collision_layer = Matter.SMALL
 	thing.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	thing.uproot()
 	thing.freeze = true
 	_from = thing.global_position
 	_heap = _from
@@ -109,6 +112,7 @@ func _ready() -> void:
 		_line.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		get_parent().add_child(_line)
 	get_parent().add_child(Shapes.gathering(thing.middle(), Color("dfeaff"), 18, 0.6, 0.4))
+	spell.join(self)
 	spell.ended.connect(_fall_asleep)
 
 
@@ -120,7 +124,7 @@ func _physics_process(delta: float) -> void:
 	if Matter.current.paused or not is_instance_valid(spell):
 		return
 	if not is_instance_valid(thing) or not thing.is_inside_tree():
-		spell.stop()
+		go_to_sleep()
 		return
 	_time += delta
 	thing.freeze = true
@@ -165,7 +169,15 @@ func _wake_up(delta: float) -> void:
 		_happy = 0.9
 
 
+func go_to_sleep() -> void:
+	spell.part(self)
+	if spell.count_pieces() > 0:
+		_fall_asleep()
+
+
 func _fall_asleep() -> void:
+	if not all.has(self):
+		return
 	all.erase(self)
 	set_physics_process(false)
 	_end_line()
@@ -277,7 +289,7 @@ func _walk(delta: float) -> void:
 		if _rest <= 0.0:
 			_think()
 		return
-	_hop = minf(_hop + delta * _hurry / _kind.beat, 1.0)
+	_hop = minf(_hop + delta * _hurry * quick / _kind.beat, 1.0)
 	var arc := 4.0 * _hop * (1.0 - _hop)
 	var tilt := Vector3.ZERO
 	match _kind.way:

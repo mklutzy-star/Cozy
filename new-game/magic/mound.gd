@@ -5,6 +5,7 @@ extends AnimatableBody3D
 
 const WIDE := 1.25
 const STAYS := 60.0
+const MOST := 14
 
 static var _all: Array[Mound] = []
 
@@ -13,8 +14,11 @@ var skin: Material
 var tall := 0.45
 ## A pillar has steep sides and a flat top to stand on.
 var pillar := false
+var spell: LastingSpell
 ## Whoever may be standing where it comes up.
 var rider: Player
+## How high up its top ends.
+var top := 0.0
 
 var _rising := true
 
@@ -56,17 +60,19 @@ func _ready() -> void:
 	shape.shape = hull
 	add_child(shape)
 	_all.append(self)
-	if _all.size() > 6:
+	if _all.size() > MOST:
 		_all[0].sink()
-	var top := position.y
-	position.y = top - tall - 0.1
+	var foot := position.y
+	top = foot + tall
+	position.y = foot - tall - 0.1
 	if rider:
 		add_collision_exception_with(rider)
-	_move(top, 0.7).tween_callback(func() -> void:
+	_move(foot, 0.7).tween_callback(func() -> void:
 		_rising = false
 		if rider:
 			remove_collision_exception_with(rider))
-	get_tree().create_timer(STAYS).timeout.connect(sink)
+	spell.join(self)
+	spell.ended.connect(sink)
 
 
 ## Lifts whoever stands on it. The physics alone would push them aside.
@@ -93,6 +99,8 @@ func sink() -> void:
 	if not _all.has(self):
 		return
 	_all.erase(self)
+	if is_instance_valid(spell):
+		spell.part(self)
 	_move(position.y - tall - 0.3, 1.5).tween_callback(queue_free)
 
 

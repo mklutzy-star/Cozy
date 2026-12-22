@@ -3,54 +3,82 @@ extends RefCounted
 ## Sweep and Whirlwind, and the gust and the updraft.
 
 
-static func cast(sign_name: String, power: int, target: Dictionary, caster: SpellCaster) -> void:
-	var words: Dictionary = SpellBook.SPELLS.wind
-	match sign_name:
+static func cast(casting: Casting) -> void:
+	var target := casting.target
+	var power := casting.power
+	var caster := casting.caster
+	match casting.sign_name:
 		"":
-			_sweep(target.at, words, caster)
+			_sweep(casting)
 		"pull":
 			var whirl := Whirlwind.new()
 			whirl.player = caster.player
-			whirl.spell = SpellEffects.last("wind", "pull", Whirlwind.STAYS + 6.0 * (mini(power, 4) - 1), caster)
+			whirl.spell = casting.last(Whirlwind.STAYS + 6.0 * (mini(power, 4) - 1))
+			whirl.size = clampf(sqrt(casting.strength), 0.7, 1.8)
 			whirl.position = target.at
 			caster.add_child(whirl)
 			caster.add_child(Shapes.dust_ring(target.at + Vector3.UP * 0.1, Opening.DUST, 1.3, 18))
-			caster.hud.say("The whirlwind goes where you look", "With empty hands, tap Ride. It takes up fire, water and frost.")
+			casting.say("The whirlwind goes where you look", "With empty hands, tap Ride. It takes up fire, water and frost.")
 		"push":
-			_gust((target.at - caster.player.global_position).normalized(), power, words, caster)
+			_gust((target.at - target.from).normalized(), casting)
 		"rise":
 			var draft := Updraft.new()
-			draft.tall = 3.5 + 1.5 * mini(power, 4)
+			draft.tall = (3.5 + 1.5 * mini(power, 4)) * clampf(casting.strength, 0.5, 2.5)
+			draft.spell = casting.last(Updraft.STAYS)
 			draft.player = caster.player
 			draft.position = target.at
 			caster.add_child(draft)
 
 
-static func _sweep(heap: Vector3, words: Dictionary, caster: SpellCaster) -> void:
+static func _sweep(casting: Casting) -> void:
+	var heap := casting.at
+	var caster := casting.caster
+	var manner := casting.manner
 	var reach := 6.0 if Inventory.current.find("besom") else 3.0
+	var hard := 7.0 * clampf(casting.strength, 0.4, 2.5)
 	# It draws in whatever lies around the spot, a little more from their side.
 	var centre := heap + (caster.player.global_position - heap).limit_length(reach * 0.4)
 	var under := Matter.current.stuff_of(Matter.current.ground_body(), heap)
 	_draw_in_dust(heap, reach, under, caster)
-	for n in 6:
-		var band := SpellEffects.ribbon(_curl(TAU * n / 6.0, reach * (0.6 if n % 2 else 0.45), 0.1 + 0.11 * n), words.color)
-		caster.add_child(band)
-		band.global_position = heap
-		var skin: ShaderMaterial = band.material_override
-		var draw := caster.create_tween()
-		draw.tween_method(func(t: float) -> void:
-			skin.set_shader_parameter("head", t)
-			skin.set_shader_parameter("tail", t - 0.4), 0.0, 1.4, 1.3).set_delay(n * 0.09)
-		draw.tween_callback(band.queue_free)
+	_draw_curls(heap, reach, caster)
 	for blaze: Blaze in Matter.current.blazes.duplicate():
 		if blaze.is_burning() and blaze.global_position.distance_to(centre) < reach:
 			blaze.fan()
+	if manner.needs_clock():
+		# A draught that goes on, a little softer than the first breath.
+		var since := [0.0]
+		casting.last(1.5).work.append(func(delta: float) -> void:
+			Matter.current.blow(centre, reach, heap, hard * 0.7, manner)
+			since[0] += delta
+			if since[0] > 1.4:
+				since[0] = 0.0
+				_draw_curls(heap, reach, caster))
+		return
 	var ticks := 0
-	while ticks < 90:
+	while ticks < manner.lasts(1.5) * 60.0:
 		await caster.get_tree().physics_frame
 		if not Matter.current.paused:
-			Matter.current.blow(centre, reach, heap, 7.0)
+			Matter.current.blow(centre, reach, heap, hard, manner)
 			ticks += 1
+
+
+## Lines of wind that wind inwards.
+static func _draw_curls(heap: Vector3, reach: float, caster: SpellCaster) -> void:
+	for n in 6:
+		var band := SpellEffects.ribbon(_curl(TAU * n / 6.0, reach * (0.6 if n % 2 else 0.45), 0.1 + 0.11 * n), SpellBook.SPELLS.wind.color)
+		caster.add_child(band)
+		band.global_position = heap
+		_draw_along(band, 1.3, n * 0.09, caster)
+
+
+## The line is drawn from one end to the other, and leaves the same way.
+static func _draw_along(band: MeshInstance3D, seconds: float, after: float, caster: SpellCaster) -> void:
+	var skin: ShaderMaterial = band.material_override
+	var draw := caster.create_tween()
+	draw.tween_method(func(t: float) -> void:
+		skin.set_shader_parameter("head", t)
+		skin.set_shader_parameter("tail", t - 0.4), 0.0, 1.4, seconds).set_delay(after)
+	draw.tween_callback(band.queue_free)
 
 
 ## Dust runs in along the ground from all round, and spins up where it meets.
@@ -108,9 +136,12 @@ static func _curl(start: float, wide: float, high: float) -> Array[PackedVector3
 
 
 ## Hard wind in a straight line. Fires on the way go out, or run with it.
-static func _gust(way: Vector3, power: int, words: Dictionary, caster: SpellCaster) -> void:
-	var from := caster.player.global_position
-	var reach := 7.0 + 1.5 * power
+static func _gust(way: Vector3, casting: Casting) -> void:
+	var caster := casting.caster
+	var manner := casting.manner
+	var from: Vector3 = casting.target.from
+	var reach := (7.0 + 1.5 * casting.power) * clampf(sqrt(casting.strength), 0.6, 1.7)
+	var hard := (11.0 + casting.power) * clampf(casting.strength, 0.4, 2.5)
 	# A cone of torn air, lying on its side.
 	var cone := Whirl.new("air")
 	cone.tall = reach
@@ -121,6 +152,26 @@ static func _gust(way: Vector3, power: int, words: Dictionary, caster: SpellCast
 	caster.add_child(cone)
 	cone.pass_by(0.3)
 	_raise_dust(from, way, reach, caster)
+	_draw_streaks(from, way, reach, caster)
+	for blaze: Blaze in Matter.current.blazes.duplicate():
+		var to := blaze.global_position - from
+		if blaze.is_burning() and to.length() < reach and Vector3(to.x, 0, to.z).angle_to(way) < 0.7:
+			blaze.gust(way)
+	if manner.needs_clock():
+		var since := [0.0]
+		casting.last(1.0).work.append(func(delta: float) -> void:
+			Matter.current.blow(from + way * reach * 0.5, reach * 0.55, from + way * reach * 1.6, hard * 0.6, manner)
+			since[0] += delta
+			if since[0] > 0.7:
+				since[0] = 0.0
+				_draw_streaks(from, way, reach, caster))
+		return
+	for ticks in ceili(manner.lasts(1.0) * 60.0):
+		await caster.get_tree().physics_frame
+		Matter.current.blow(from + way * reach * 0.5, reach * 0.55, from + way * reach * 1.6, hard, manner)
+
+
+static func _draw_streaks(from: Vector3, way: Vector3, reach: float, caster: SpellCaster) -> void:
 	for n in 5:
 		var side := way.cross(Vector3.UP) * (n - 2) * 0.35 + Vector3.UP * (0.3 + 0.28 * ((n * 2) % 5))
 		var lefts := PackedVector3Array()
@@ -131,19 +182,7 @@ static func _gust(way: Vector3, power: int, words: Dictionary, caster: SpellCast
 			var half := 0.045 * sin(PI * t)
 			lefts.append(at - Vector3.UP * half)
 			rights.append(at + Vector3.UP * half)
-		var band := SpellEffects.ribbon([lefts, rights], words.color)
+		var band := SpellEffects.ribbon([lefts, rights], SpellBook.SPELLS.wind.color)
 		caster.add_child(band)
 		band.global_position = from
-		var skin: ShaderMaterial = band.material_override
-		var draw := caster.create_tween()
-		draw.tween_method(func(t: float) -> void:
-			skin.set_shader_parameter("head", t)
-			skin.set_shader_parameter("tail", t - 0.4), 0.0, 1.4, 0.7).set_delay(n * 0.06)
-		draw.tween_callback(band.queue_free)
-	for blaze: Blaze in Matter.current.blazes.duplicate():
-		var to := blaze.global_position - from
-		if blaze.is_burning() and to.length() < reach and Vector3(to.x, 0, to.z).angle_to(way) < 0.7:
-			blaze.gust(way)
-	for ticks in 60:
-		await caster.get_tree().physics_frame
-		Matter.current.blow(from + way * reach * 0.5, reach * 0.55, from + way * reach * 1.6, 11.0 + power)
+		_draw_along(band, 0.7, n * 0.06, caster)

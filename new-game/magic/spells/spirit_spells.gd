@@ -3,6 +3,7 @@ extends RefCounted
 ## Keep company and Wake.
 
 const COMPANY_STAYS := 20.0
+const MEMORY_STAYS := 12.0
 const PALE := Color("dfeaff")
 ## How near someone must have passed for the place to remember them.
 const NEAR := 1.6
@@ -14,19 +15,20 @@ const WALK := 260
 const STRIDE := 0.66
 
 
-static func cast(sign_name: String, power: int, target: Dictionary, thing: Thing, caster: SpellCaster, sheet: Thing) -> void:
-	match sign_name:
+static func cast(casting: Casting) -> void:
+	var thing := casting.thing
+	match casting.sign_name:
 		"":
 			var seat := thing != null and thing.facts.has("seat") and thing.global_basis.y.y > 0.8
-			var moment := caster.steps.find(target.at, NEAR)
+			var moment := casting.caster.steps.find(casting.at, NEAR)
 			if thing and not seat:
-				_remember(thing, caster, sheet)
+				_remember(casting)
 			elif thing == null and moment >= 0 and Inventory.current.find("locket") == null:
-				_retrace(moment, caster, sheet)
+				_retrace(moment, casting)
 			else:
-				_keep_company(thing, target.at, caster, sheet)
+				_keep_company(casting)
 		"join":
-			_wake(thing, power, caster, sheet)
+			_wake(casting)
 
 
 static func _new_skin() -> ShaderMaterial:
@@ -50,18 +52,13 @@ static func _motes(at: Vector3, high: float) -> CPUParticles3D:
 	return motes
 
 
-## The paper hangs in the air here, turned to the detective.
-static func _hang(sheet: Thing, at: Vector3, caster: SpellCaster) -> void:
-	var away := (at - caster.player.global_position) * Vector3(1, 0, 1)
-	if away.length() < 0.1:
-		away = caster.player.facing()
-	SpellEffects.float_to(sheet, Transform3D(Basis.looking_at(away), at), caster)
-
-
 # --- Keep company --------------------------------------------------------------------
 
 ## Someone faceless comes and stays a while, sitting or standing.
-static func _keep_company(chair: Thing, at: Vector3, caster: SpellCaster, sheet: Thing) -> void:
+static func _keep_company(casting: Casting) -> void:
+	var chair := casting.thing
+	var at := casting.at
+	var caster := casting.caster
 	var skin := _new_skin()
 	var figure := MeshInstance3D.new()
 	# With the locket it is the locket's owner; otherwise whoever was here last.
@@ -82,12 +79,12 @@ static func _keep_company(chair: Thing, at: Vector3, caster: SpellCaster, sheet:
 	skin.set_shader_parameter("rise", 0.0)
 	var motes := _motes(figure.global_position, 0.7)
 	caster.add_child(motes)
-	caster.hud.say("Someone is here", "They have no face, and they do not speak." + (" The locket was theirs." if owner_shown else ""))
+	casting.say("Someone is here", "They have no face, and they do not speak." + (" The locket was theirs." if owner_shown else ""))
 	var show := caster.create_tween()
 	show.tween_method(func(high: float) -> void: skin.set_shader_parameter("rise", high), 0.0, 1.9, 1.6)
 	var to_player := caster.player.global_position - figure.global_position
-	_hang(sheet, figure.global_position + to_player.normalized().cross(Vector3.UP) * 0.55 + Vector3.UP * 1.25, caster)
-	var spell := SpellEffects.last("spirit", "", COMPANY_STAYS, caster, sheet, COMPANY_STAYS)
+	casting.hang(figure.global_position + to_player.normalized().cross(Vector3.UP) * 0.55 + Vector3.UP * 1.25)
+	var spell := casting.last(COMPANY_STAYS, COMPANY_STAYS)
 	await spell.ended
 	motes.emitting = false
 	show.kill()
@@ -98,7 +95,8 @@ static func _keep_company(chair: Thing, at: Vector3, caster: SpellCaster, sheet:
 
 
 ## Whoever passed here walks by again, and their footprints light up.
-static func _retrace(moment: int, caster: SpellCaster, sheet: Thing) -> void:
+static func _retrace(moment: int, casting: Casting) -> void:
+	var caster := casting.caster
 	var steps := caster.steps
 	var first := maxi(moment - BEFORE, 0)
 	var last := mini(moment + AFTER, steps.spots.size() - 5)
@@ -114,11 +112,11 @@ static func _retrace(moment: int, caster: SpellCaster, sheet: Thing) -> void:
 	var footprints := _footprints(moment, steps)
 	caster.add_child(footprints)
 	var ago := steps.seconds_ago(moment)
-	caster.hud.say("The ground remembers you", "You passed here %s ago. No one else has since." % ("%d seconds" % ago if ago < 90 else "%d minutes" % roundi(ago / 60.0)))
-	_hang(sheet, steps.spots[moment] + Vector3.UP * 1.9, caster)
+	casting.say("The ground remembers you", "You passed here %s ago. No one else has since." % ("%d seconds" % ago if ago < 90 else "%d minutes" % roundi(ago / 60.0)))
+	casting.hang(steps.spots[moment] + Vector3.UP * 1.9)
 	var ink: ShaderMaterial = footprints.material_override
 	caster.create_tween().tween_method(func(shown: float) -> void: ink.set_shader_parameter("shown", shown), 0.0, 1.0, 2.5)
-	var spell := SpellEffects.last("spirit", "", COMPANY_STAYS, caster, sheet, COMPANY_STAYS)
+	var spell := casting.last(COMPANY_STAYS, COMPANY_STAYS)
 	var walk := caster.create_tween().set_loops()
 	var before := [0.0]
 	walk.tween_method(func(at: float) -> void:
@@ -178,7 +176,9 @@ static func _footprints(moment: int, steps: PastSteps) -> MultiMeshInstance3D:
 
 
 ## A thing's pale copy goes back to where it was last picked up, and returns.
-static func _remember(thing: Thing, caster: SpellCaster, sheet: Thing) -> void:
+static func _remember(casting: Casting) -> void:
+	var thing := casting.thing
+	var caster := casting.caster
 	var skin := _new_skin()
 	skin.set_shader_parameter("alpha", 0.0)
 	var ghost := MeshInstance3D.new()
@@ -197,14 +197,14 @@ static func _remember(thing: Thing, caster: SpellCaster, sheet: Thing) -> void:
 	var motes := _motes(then.origin, 0.1)
 	motes.emission_sphere_radius = 0.25
 	caster.add_child(motes)
-	caster.hud.say("The %s remembers" % thing.facts.name.to_lower(), thing.story if moved else "Nobody has moved it.")
-	var go := caster.create_tween().set_loops(3)
+	casting.say("The %s remembers" % thing.facts.name.to_lower(), thing.story if moved else "Nobody has moved it.")
+	var go := caster.create_tween().set_loops()
 	go.tween_method(func(t: float) -> void:
 		var on := smoothstep(0.35, 0.85, t)
 		ghost.global_transform = then.interpolate_with(now, on).translated(Vector3.UP * (0.02 + 0.25 * sin(PI * on)))
 		skin.set_shader_parameter("alpha", 0.62 * smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.92, 1.0, t))), 0.0, 1.0, 4.0)
-	_hang(sheet, then.origin + Vector3.UP * 0.7, caster)
-	var spell := SpellEffects.last("spirit", "", 12.0, caster, sheet, 12.0)
+	casting.hang(then.origin + Vector3.UP * 0.7)
+	var spell := casting.last(MEMORY_STAYS, MEMORY_STAYS)
 	await spell.ended
 	go.kill()
 	ghost.queue_free()
@@ -213,14 +213,20 @@ static func _remember(thing: Thing, caster: SpellCaster, sheet: Thing) -> void:
 
 # --- Wake --------------------------------------------------------------------------------
 
-static func _wake(thing: Thing, power: int, caster: SpellCaster, sheet: Thing) -> void:
+static func _wake(casting: Casting) -> void:
+	var thing := casting.thing
+	var caster := casting.caster
+	if Awake.in_thing(thing):
+		return
 	if Awake.all.size() >= Awake.MOST:
-		Awake.all[0].spell.stop()
+		Awake.all[0].go_to_sleep()
 	var life := Awake.new()
 	life.thing = thing
 	life.player = caster.player
-	life.sheet = sheet
-	life.spell = SpellEffects.last("spirit", "join", Awake.STAYS + 20.0 * (mini(power, 4) - 1), caster, sheet, 12.0)
+	life.sheet = casting.sheet
+	casting.is_pinned = true
+	life.quick = clampf(sqrt(casting.strength), 0.7, 1.8)
+	life.spell = casting.last(Awake.STAYS + 20.0 * (mini(casting.power, 4) - 1), 12.0)
 	caster.add_child(life)
 	var words: Dictionary = Awake.USUAL.merged(Awake.KINDS.get(thing.id, {}), true)
-	caster.hud.say("The %s wakes up" % thing.facts.name.to_lower(), words.words)
+	casting.say("The %s wakes up" % thing.facts.name.to_lower(), words.words)

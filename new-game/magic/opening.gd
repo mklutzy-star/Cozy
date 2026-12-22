@@ -20,13 +20,17 @@ const SHIVERS := 0.42
 const WARNS := 5.0
 const DUST := Color("c2b59c")
 
-static var current: Opening
+## All that are open, the oldest first. Each holds a copy of its wall from before
+## it was cut, so they have to close in turn, the last one first.
+static var all: Array[Opening] = []
 
 ## The solid parts of the world that can be opened.
 var buildings: Array[Node] = []
 var player: Player
 var spell: LastingSpell
 var wide := 1.3
+## The stone has been cut, and there is a way to the other side.
+var is_through := false
 
 var _deep := 0.6
 var _far_floor := 0.0
@@ -37,7 +41,6 @@ var _swapped: Array = []
 var _shapes: Array[CollisionShape3D] = []
 ## The stones that move aside: {part, middle, side, wait}.
 var _blocks: Array[Dictionary] = []
-var _time := 0.0
 var _since_dust := 0.0
 var _skin: StandardMaterial3D
 var _closing := false
@@ -51,7 +54,7 @@ func open() -> bool:
 	if _deep < 0.0:
 		return false
 	_find_far_floor()
-	current = self
+	all.append(self)
 	collision_layer = Matter.GROUND
 	collision_mask = 0
 	_cut(meshes)
@@ -81,27 +84,30 @@ func _cut(meshes: Array[MeshInstance3D]) -> void:
 	_add_blocks()
 	_part_stones()
 	Matter.current.water.recheck()
+	is_through = true
 	set_physics_process(true)
 
 
 func _physics_process(delta: float) -> void:
 	if Matter.current.paused or _closing:
 		return
-	_time += delta
 	_since_dust += delta
-	if _time > STAYS - WARNS and _since_dust > 0.5:
+	if (not is_instance_valid(spell) or spell.left() < WARNS) and _since_dust > 0.5:
 		# Grit runs down from the top: it is about to close.
 		_since_dust = 0.0
 		add_child(Shapes.clods(Vector3(randf_range(-0.4, 0.4) * wide, _top() - 0.05, randf_range(0.0, _deep)), DUST.darkened(0.2), 6, 0.035, 0.3))
-	if (_time > STAYS or not is_instance_valid(spell)) and not _is_someone_inside():
+	if not is_instance_valid(spell) and all.back() == self and not _is_someone_inside():
 		close()
+
+
+## The floor just past the other side.
+func far_side() -> Vector3:
+	return global_transform * Vector3(0, _far_floor, _deep + 0.4)
 
 
 ## The stones come back, last out first in, and land with a thud.
 func close() -> void:
 	_closing = true
-	if is_instance_valid(spell):
-		spell.stop()
 	var shut := create_tween().set_parallel()
 	for block in _blocks:
 		block.part.visible = true
@@ -140,8 +146,8 @@ func _restore() -> void:
 		if is_instance_valid(shape):
 			shape.disabled = false
 	_shapes.clear()
-	if current == self:
-		current = null
+	if all.has(self):
+		all.erase(self)
 		if Matter.current and Matter.current.is_inside_tree():
 			Matter.current.water.recheck()
 

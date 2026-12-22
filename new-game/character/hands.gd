@@ -70,8 +70,10 @@ func _act_name(held: Thing) -> String:
 		if Whirlwind.current and Whirlwind.current.can_be_ridden():
 			return "Ride"
 		return "Untie" if market.thread_tied and market.near_posts(player.global_position) else ""
+	if held.facts.has("inside"):
+		return "Throw"
 	if held.facts.has("spell"):
-		return "Cast"
+		return "Wrap" if held.facts.wraps else "Cast"
 	if held.id == "quill" or held.id == "book":
 		return "Draw"
 	if held.id == "thread" and market.near_posts(player.global_position) and not market.thread_tied:
@@ -83,7 +85,9 @@ func _act_name(held: Thing) -> String:
 
 func _on_act() -> void:
 	match hud.act.text:
-		"Cast":
+		"Wrap":
+			caster.wrap_up(Inventory.current.held())
+		"Cast", "Throw":
 			player.aiming = true
 			hud.cancel.visible = true
 		"Draw":
@@ -123,6 +127,8 @@ func _on_act_released() -> void:
 		return
 	if _target.has("why"):
 		hud.say(_target.why, _target.hint)
+	elif Inventory.current.held().facts.has("inside"):
+		caster.throw(Inventory.current.held(), _target)
 	else:
 		caster.cast(Inventory.current.held(), _target)
 
@@ -140,7 +146,7 @@ func _point(held: Thing) -> void:
 	_fixture = {}
 	_target = {}
 	var marked: Array[Thing] = []
-	var spell: String = held.facts.get("spell", "") if held else ""
+	var spell: String = held.facts.get("spell", held.facts.get("inside", {}).get("spell", "")) if held else ""
 	hud.crosshair.visible = not player.casting and not hud.panel_open()
 	if player.busy or player.stalk or hud.panel_open():
 		hud.crosshair.show_target("", false)
@@ -151,8 +157,10 @@ func _point(held: Thing) -> void:
 			_near = seen
 		elif not player.aiming:
 			_fixture = DoorsAndWindows.pick(aim)
-		if spell:
-			_target = SpellBook.target(spell, held.facts.sign, aim, market)
+		if spell and held.facts.get("wraps", false):
+			hud.crosshair.show_target("Wrap it up", true, SpellBook.SPELLS[spell].color)
+		elif spell:
+			_target = SpellBook.target(spell, held.facts.sign, aim, market) if held.facts.has("sign") else _where_to_throw(aim)
 			marked.assign(_target.get("things", []))
 			hud.crosshair.show_target(_target.get("label", _target.get("why", "")), _target.has("label"), SpellBook.SPELLS[spell].color)
 		elif held == null and _wisp_can_light(aim):
@@ -187,6 +195,14 @@ func _point(held: Thing) -> void:
 			way_off = "Down"
 	hud.take.visible = _near != null or not _fixture.is_empty() or way_off != ""
 	hud.take.text = way_off if way_off else _fixture.get("action", "Take")
+
+
+func _where_to_throw(aim: Aim) -> Dictionary:
+	var struck := aim.pick(Parcel.FAR, func(t: Thing) -> bool: return not t.id in SpellBook.TOO_SMALL)
+	if struck:
+		return {things = [struck] as Array[Thing], at = struck.middle(), label = "Throw it at the %s" % struck.facts.name.to_lower()}
+	var there := aim.feet + (aim.point - aim.feet).limit_length(Parcel.FAR)
+	return {things = [] as Array[Thing], at = there, normal = aim.hit.normal if aim.hit else Vector3.UP, wide = 0.4, label = "Throw it here"}
 
 
 ## With a wisp and empty hands: something it could be sent to set alight.

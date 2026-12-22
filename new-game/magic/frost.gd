@@ -9,10 +9,10 @@ static var all: Array[Frost] = []
 
 var normal := Vector3.UP
 var reach := 1.3
+var spell: LastingSpell
 
 var _skin := ShaderMaterial.new()
 var _spikes := MeshInstance3D.new()
-var _left := STAYS
 var _going := false
 
 
@@ -41,6 +41,8 @@ func _ready() -> void:
 	var grow := create_tween().set_parallel()
 	grow.tween_method(func(grown: float) -> void: _skin.set_shader_parameter("grown", grown), 0.0, 1.0, 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	grow.tween_property(_spikes, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.12)
+	spell.join(self)
+	spell.ended.connect(melt)
 	Matter.current.heated.connect(func(at: Vector3) -> void:
 		if at.distance_to(global_position) < reach + 0.3:
 			melt())
@@ -50,18 +52,14 @@ func _exit_tree() -> void:
 	all.erase(self)
 
 
-func _physics_process(delta: float) -> void:
-	if Matter.current.paused:
-		return
-	_left -= delta
-	if _left <= 0.0:
-		melt()
-
-
 func melt() -> void:
 	if _going:
 		return
 	_going = true
+	if is_instance_valid(spell):
+		spell.part(self)
+	if spell == null or spell.lasts > Matter.STAYS_FROZEN:
+		Matter.current.water.melt(global_position, reach)
 	var melting := create_tween().set_parallel()
 	melting.tween_method(func(fade: float) -> void: _skin.set_shader_parameter("fade", fade), 1.0, 0.0, 2.5)
 	melting.tween_property(_spikes, "scale", Vector3(0.6, 0.01, 0.6), 1.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)

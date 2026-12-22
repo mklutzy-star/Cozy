@@ -24,6 +24,7 @@ const PAGE := Color("e6d9b2")
 const PRINT := Color("8a7757")
 const BRASS := Color("c7a357")
 const SILK := Color("b0333b")
+const WRAPPING := Color("dccfa8")
 
 static var _meshes: Dictionary[String, ArrayMesh] = {}
 
@@ -44,6 +45,10 @@ static func mesh(id: String) -> ArrayMesh:
 			arrays = _book().surface_get_arrays(0)
 		elif id == "book_open":
 			arrays = _open_book().surface_get_arrays(0)
+		elif id == "fire_basket":
+			arrays = _fire_basket().surface_get_arrays(0)
+		elif id.begins_with("parcel_"):
+			arrays = _parcel(id.trim_prefix("parcel_")).surface_get_arrays(0)
 		else:
 			var scene: Node = (load("res://items/models/%s.glb" % id) as PackedScene).instantiate()
 			var part: MeshInstance3D = scene.find_children("*", "MeshInstance3D", true, false)[0]
@@ -193,7 +198,90 @@ static func _six_sides(kit: MeshKit, corners: Array, color: Color, top := color)
 		kit.indices.append_array([first, first + 1, first + 2, first, first + 2, first + 3])
 
 
+## A spell folded up in its own paper, with its mark showing on the front, and tied
+## off the middle with string in the colour of its element.
+static func _parcel(spell: String) -> ArrayMesh:
+	var kit := MeshKit.new()
+	var string: Color = SpellBook.SPELLS[spell].wash
+	var fold := WRAPPING.darkened(0.16)
+	# Paper gives: the top is a little smaller, and sags towards the back.
+	_six_sides(kit, [Vector3(-0.085, 0, -0.065), Vector3(0.085, 0, -0.063), Vector3(0.085, 0, 0.065), Vector3(-0.084, 0, 0.064),
+		Vector3(-0.08, 0.105, -0.06), Vector3(0.081, 0.102, -0.061), Vector3(0.08, 0.109, 0.061), Vector3(-0.081, 0.11, 0.06)], WRAPPING, WRAPPING.lightened(0.12))
+	# The ends are folded in to a point.
+	for way: float in [-1.0, 1.0]:
+		var first := kit.vertices.size()
+		for corner: Vector3 in [Vector3(0.0862 * way, 0.004, -0.058), Vector3(0.0862 * way, 0.004, 0.058), Vector3(0.0842 * way, 0.072, 0.0)]:
+			kit.vertices.append(corner)
+			kit.colors.append(fold)
+		kit.indices.append_array([first, first + 1, first + 2] if way > 0.0 else [first, first + 2, first + 1])
+	_box(kit, Vector3(-0.046, -0.001, -0.068), Vector3(-0.037, 0.1125, 0.068), string)
+	_box(kit, Vector3(-0.0885, 0.05, -0.068), Vector3(0.0885, 0.058, 0.068), string)
+	# A bow on top, where the string is tied.
+	for turn: float in [0.35, PI - 0.35]:
+		var loop := []
+		var thick := []
+		for n in 7:
+			var along := PI * n / 6.0
+			loop.append(Vector3(-0.0415, 0.114, 0.0) + Vector3(cos(turn), 0, sin(turn)) * 0.034 * sin(along) + Vector3.UP * 0.018 * sin(along * 2.0) * (1.0 if n < 4 else 0.4))
+			thick.append(0.0042)
+		kit.tube(loop, thick, 4, string)
+	_box(kit, Vector3(-0.049, 0.11, -0.007), Vector3(-0.034, 0.122, 0.007), string.darkened(0.2))
+	for line: PackedVector2Array in MarkReader.marks[spell]:
+		for n in line.size() - 1:
+			_ink_line(kit, line[n], line[n + 1])
+	return kit.commit(null, null)
+
+
+## A line of ink on the front of a parcel, from a mark's own places.
+static func _ink_line(kit: MeshKit, from: Vector2, to: Vector2) -> void:
+	var side := (to - from).orthogonal().normalized() * 0.09
+	var first := kit.vertices.size()
+	for corner: Vector2 in [from - side, from + side, to + side, to - side]:
+		var high := 0.028 - corner.y * 0.021
+		kit.vertices.append(Vector3(0.022 + corner.x * 0.021, high, 0.0662 - high * 0.03))
+		kit.colors.append(Hud.INK)
+	kit.indices.append_array([first, first + 1, first + 2, first, first + 2, first + 3])
+
+
 ## A plain square wooden post.
+## A cresset: a flared iron basket of pitch and old rope on a post.
+static func _fire_basket() -> ArrayMesh:
+	var kit := MeshKit.new()
+	var wood := Color("6f543c")
+	var iron := Color("3b3d45")
+	kit.loft([[Vector3(0, -0.25, 0), 0.17, 0.17], [Vector3(0, 0.13, 0), 0.16, 0.16], [Vector3(0, 0.19, 0), 0.11, 0.11]], 4, Color("7d7466"))
+	kit.loft([[Vector3(0, 0.1, 0), 0.085, 0.085], [Vector3(0, 1.9, 0), 0.066, 0.066]], 4, wood)
+	for high: float in [0.32, 1.78]:
+		kit.loft([[Vector3(0, high, 0), 0.094, 0.094], [Vector3(0, high + 0.05, 0), 0.094, 0.094]], 4, iron)
+	kit.loft([[Vector3(0, 1.86, 0), 0.05, 0.05], [Vector3(0, 1.97, 0), 0.03, 0.03], [Vector3(0, 2.0, 0), 0.12, 0.12], [Vector3(0, 2.015, 0), 0.12, 0.12]], 8, iron)
+	# Bars that lean outwards and curl over at the top, held by three hoops.
+	for n in 8:
+		var out := Vector3(cos(TAU * n / 8.0), 0, sin(TAU * n / 8.0))
+		var bar: Array[Vector3] = [out * 0.11 + Vector3.UP * 2.0, out * 0.165 + Vector3.UP * 2.12, out * 0.2 + Vector3.UP * 2.27, out * 0.235 + Vector3.UP * 2.33, out * 0.262 + Vector3.UP * 2.3]
+		kit.tube(bar, [0.011, 0.011, 0.01, 0.009, 0.006], 4, iron)
+	for hoop: Vector2 in [Vector2(0.142, 2.07), Vector2(0.18, 2.17), Vector2(0.203, 2.27)]:
+		var ring: Array[Vector3] = []
+		var thick: Array[float] = []
+		for n in 13:
+			ring.append(Vector3(cos(TAU * n / 12.0) * hoop.x, hoop.y, sin(TAU * n / 12.0) * hoop.x))
+			thick.append(0.01)
+		kit.tube(ring, thick, 4, iron)
+	# Pitch, split logs and a coil of old rope.
+	kit.loft([[Vector3(0, 2.0, 0), 0.1, 0.1], [Vector3(0.01, 2.1, 0), 0.14, 0.135], [Vector3(-0.01, 2.18, 0.01), 0.1, 0.11]], 7, Color("1d1817"))
+	for n in 5:
+		var turn := TAU * n / 5.0 + 0.4
+		var foot := Vector3(cos(turn) * 0.13, 2.09, sin(turn) * 0.13)
+		var tip := Vector3(-cos(turn + 0.5) * 0.05, 2.25 + 0.03 * (n % 2), -sin(turn + 0.5) * 0.05)
+		kit.tube([foot, tip], [0.028, 0.022], 4, Color("3a2a20") if n % 2 else Color("2a211c"))
+	var coil: Array[Vector3] = []
+	var strands: Array[float] = []
+	for n in 15:
+		coil.append(Vector3(cos(n * 0.9) * 0.125, 2.13 + 0.004 * n, sin(n * 0.9) * 0.125))
+		strands.append(0.014)
+	kit.tube(coil, strands, 4, Color("8a7757"))
+	return kit.commit(null, null)
+
+
 static func post(tall: float) -> ArrayMesh:
 	var kit := MeshKit.new()
 	var wood := Color("6f543c")

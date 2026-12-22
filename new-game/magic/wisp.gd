@@ -19,6 +19,8 @@ var player: Player
 var spell: LastingSpell
 ## Which of several it is, so that they keep apart.
 var place := 0
+## A stronger spell hatches a larger one.
+var size := 1.0
 
 var _flame := Flame.new()
 var _light := OmniLight3D.new()
@@ -38,20 +40,21 @@ var _out := false
 func _ready() -> void:
 	all.append(self)
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
-	_flame.tall = TALL
+	_flame.tall = TALL * size
 	_flame.shines = false
-	_flame.position.y = -TALL * 0.45
+	_flame.position.y = -TALL * size * 0.45
 	add_child(_flame)
 	_flame.skins[0].set_shader_parameter("eyes", true)
 	_flame.flare(0.5)
 	_light.light_color = Flame.LIGHT
-	_light.omni_range = 8.0
+	_light.omni_range = 8.0 * size
 	_light.light_energy = 1.2
 	add_child(_light)
 	add_child(_trail)
 	reset_physics_interpolation()
 	Matter.current.doused.connect(_on_doused)
 	Matter.current.blown.connect(_on_blown)
+	spell.join(self)
 	spell.ended.connect(go_out)
 
 
@@ -69,6 +72,8 @@ func go_out() -> void:
 		return
 	_out = true
 	all.erase(self)
+	if is_instance_valid(spell):
+		spell.part(self)
 	_trail.emitting = false
 	_flame.die_down(0.25)
 	Matter.current.puff(global_position, Color("6b6663"), 0.2)
@@ -145,9 +150,9 @@ func _do_errand() -> void:
 	var words: Dictionary = SpellBook.SPELLS.fire
 	get_parent().add_child(Shapes.sparks(global_position, words.pale, 14, 2.2, 0.6, 0.028, 0.5))
 	if _errand.has("thing"):
-		Matter.current.heat(_errand.thing)
+		Matter.current.heat(_errand.thing, spell.manner)
 	else:
-		Matter.current.heat_spot(_errand.at, _errand.normal, _errand.stuff)
+		Matter.current.heat_spot(_errand.at, _errand.normal, _errand.stuff, spell.manner)
 	_errand = {}
 	_speed = Vector3.UP * 4.0
 
@@ -164,8 +169,6 @@ func _on_doused(at: Vector3, reach: float) -> void:
 	if not _out and global_position.distance_to(at) < reach + 0.3:
 		Matter.current.puff(global_position, Color("eef3f6"), 0.3)
 		go_out()
-		if all.is_empty() and is_instance_valid(spell):
-			spell.stop()
 
 
 ## Wind throws it about.

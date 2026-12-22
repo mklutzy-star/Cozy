@@ -16,8 +16,9 @@ _Last updated 22 December 2026._
 - **Detective:** from a drawing by Jullien's friend. They wear a tilted top hat with a teal bow and lace ribbon over one eye, ash-green hair in a low knot, a navy coat with teal cord and a patterned hem, a lace jabot with a blue brooch, and tall boots. The coat's length, the boots and the back were guessed, because the drawing stops at the waist. They can walk, run, look around and zoom. The earlier look, with a bowler hat and cape, is kept in the shared folder under `new-game/old-detective/`.
 - **Magic:** two basic spells for each of the seven elements, drawn in a book with a quill. The first is the element's mark alone, and the second is the mark with one symbol. The table below says what they do. Five more spells with a symbol go with them: Fire bolt, Water bolt, Pillar, Gust and Updraft. They work on anything, and what happens depends on what it is made of. A drawn spell is kept as an item until it is cast. Each burns its paper differently, and some keep their paper while they last.
 - **Crosshair:** in the middle of the screen. It names and outlines what Take would pick up (within 2.5 m) or what a held spell would act on (within 8 m). Holding Cast aims, letting go casts.
-- **Drawing book:** drawing takes the book of marks, a quill, ink and paper, all on the market table. The screen is the book lying open. The right page is the sheet to draw on. The left page lists an element's spells, picked with the seven tabs on its edge, and tapping one puts it on the sheet to trace. A red ribbon on the top left corner turns the left page to the six symbols, which show what each would make of the chosen element. A symbol can be tapped, or dragged to any free place between the mark and the ring, where it stays in red to trace. A knob beside it slides it round, and off the page it goes back in the book. Up to four of the same (two for Part and Join) make the spell stronger. Where a symbol sits doesn't change the spell. Shaky lines are read as what they were most likely meant to be.
-- **Words:** players see "mark" for an element's drawing and "symbol" for what changes it. The code calls a symbol a sign.
+- **Drawing book:** drawing takes the book of marks, a quill, ink and paper, all on the market table. The screen is the book lying open. The right page is the sheet to draw on. The left page lists an element's spells, picked with the seven tabs on its edge, and tapping one puts it on the sheet to trace. A red ribbon on the top left corner turns the left page to the six symbols, which show what each would make of the chosen element. A symbol can be tapped, or dragged to any free place between the mark and the ring, where it stays in red to trace. A knob beside it slides it round, and off the page it goes back in the book. Up to ten symbols fit on one ring, in any mix, and Undo takes back the last one. The six symbols choose the spell. After them come three pages of modifiers, which change how any spell is cast. The book reads the ring back as a sentence, such as "A bolt of fire that lasts twice as long." Where a symbol sits doesn't change the spell yet. Shaky lines are read as what they were most likely meant to be.
+- **Words:** players see "mark" for an element's drawing and "symbol" for everything on the ring. The code calls the six that choose a spell signs, and the rest modifiers.
+- **Fire baskets:** 15 iron baskets on posts round the market square and down Harbour Hill, less than ten metres apart. They can be lit, put out, blown out, woken or floated away, and come back once nobody is looking.
 - **Roofs** are solid now. The detective can walk on them, and get up there with a beanstalk or a whirlwind.
 - **Debug menu:** a Debug button at the top left gives any item or ready-drawn spell, sorted by kind. The fourteen basic spells are on its first tab. It is for testing and is left out of release builds. New items need adding to the list in `debug/debug_menu.gd`.
 - **Items:** a writing table in the market with the book, quill, ink, paper, one helper item for each spell, a broken jug and a candle. 8 hotbar slots and 24 in the bag.
@@ -37,6 +38,21 @@ _Last updated 22 December 2026._
 | Nature | **Quicken** grows what suits the place: meadows, fireweed on burnt ground, toadflax on walls, lilies on water, snowdrops through frost, blossom on old wood | **Beanstalk** can be climbed, or carries up whoever stands on it. Water makes it taller, and fire runs up it |
 
 The spells act on each other: water puts out fire, wind drives it, frost holds water, and flowers grow when watered and burn when lit.
+
+## Modifiers
+
+They work on all nineteen spells, and any number can be piled up. The same one twice counts twice. The plan for all 28 is in the shared folder, `magic-system/MODIFIERS.md`. In the game so far:
+
+| Symbol | What it does |
+|---|---|
+| **Linger** | Lasts twice as long for each one. The ring stays on the ground and burns down like a fuse |
+| **Flash** | Over in a blink, at twice the strength |
+| **Keep** | Lasts for as long as its paper hangs there. Nothing else can change what it holds. Twelve at once |
+| **Knot** | One paper, three casts, each stronger than the last |
+| **Parcel** | Wraps the spell up to carry and throw. It opens where it lands, or when it burns |
+| **Leap** | Goes on to the nearest thing of the same name within 10 m, and so on, up to 24 times. On open ground it hops ahead |
+
+The others can be read off the page but say that the ink doesn't know them yet. `Symbols.READY` lists the ones that work.
 
 ## Not in the game yet
 
@@ -71,11 +87,15 @@ The game's name, every place name, the name "waking ink", and the late Victorian
 | What the crosshair is on | `character/aim.gd`, `ui/crosshair.gd` |
 | Spells: names, what each can be aimed at, which are basic | `magic/spell_book.gd` |
 | What each element's spells do | `magic/spells/` |
+| Every symbol's shape, name and words | `magic/modifiers.json`, `magic/symbols.gd` |
+| What the modifiers on a ring add up to | `magic/manner.gd` |
+| One casting of a spell, and the clock it runs on | `magic/casting.gd`, `magic/lasting_spell.gd` |
+| Where most modifiers do their part | `landed` in `magic/spell_effects.gd`, `magic/leap.gd`, `parcel.gd`, `wind_knots.gd`, `blink.gd`, `anchor.gd` |
 | Casting: drawing, aiming, the seal, letting go | `magic/spell_caster.gd`, `magic/seal.gd` |
 | The drawing book: its cover, tabs, ribbon and what it says | `magic/spell_page.gd`, `magic/mark_card.gd`, `magic/bookmark.gd` |
 | Its left page: spells, symbols, and how it turns | `magic/spells_leaf.gd`, `magic/symbols_leaf.gd`, `magic/page_turn.gd` |
 | Its letters, paper and other pictures | `magic/book_print.gd`, `magic/book/` |
-| The sheet, the red symbols to trace, and reading what is drawn | `magic/spell_paper.gd`, `magic/symbol_guides.gd`, `magic/mark_reader.gd`, `magic/sign_reader.gd` |
+| The sheet, the red symbols to trace, and reading what is drawn | `magic/spell_paper.gd`, `magic/symbol_guides.gd`, `magic/mark_reader.gd`, `magic/symbol_reader.gd`, `magic/point_cloud.gd` |
 | Things a spell leaves in the world | `magic/wisp.gd`, `ice.gd`, `opening.gd`, `mound.gd`, `whirlwind.gd`, `awake.gd`, `threshold.gd`, `bubble.gd`, `growth.gd`, `butterfly.gd`, `beanstalk.gd`, `bolt.gd`, `updraft.gd` |
 | Shared effect shapes: smoke, sparks, dust, trails | `matter/shapes.gd`, `magic/fx.gdshaderinc` |
 | Getting every effect ready at the start | `magic/warm_up.gd` |

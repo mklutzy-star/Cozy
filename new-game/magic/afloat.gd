@@ -21,6 +21,7 @@ var _shape := CollisionShape3D.new()
 var _before := {}
 var _speed := Vector3.ZERO
 var _time := 0.0
+var _popped := false
 
 
 func _ready() -> void:
@@ -40,6 +41,7 @@ func _ready() -> void:
 	thing.can_sleep = false
 	thing.sleeping = false
 	thing.stuck = 0.0
+	thing.uproot()
 	thing.freeze = false
 	thing.facts.area = PI * _wide * _wide * 0.5
 	# It grows, so that it lifts itself off the ground and doesn't jump.
@@ -51,17 +53,22 @@ func _ready() -> void:
 	if (thing.lit or thing.burning >= 0.0) and not thing.facts.has("sheltered"):
 		Matter.current.puff(thing.flame_point(), Color("8b8783"), 0.12)
 		thing.put_out()
-	spell.still_there = func() -> bool: return is_instance_valid(thing) and thing.is_inside_tree()
+	spell.join(self)
 	spell.ended.connect(_pop)
 	reset_physics_interpolation()
 
 
 func burst() -> void:
-	spell.stop()
+	if is_instance_valid(spell):
+		spell.part(self)
+	_pop()
 
 
 func _physics_process(delta: float) -> void:
-	if Matter.current.paused or not is_instance_valid(spell) or not is_instance_valid(thing) or not thing.is_inside_tree():
+	if Matter.current.paused or _popped or not is_instance_valid(spell):
+		return
+	if not is_instance_valid(thing) or not thing.is_inside_tree():
+		burst()
 		return
 	_time += delta
 	var at := thing.global_transform * _middle
@@ -86,8 +93,12 @@ func _physics_process(delta: float) -> void:
 
 
 func _pop() -> void:
+	if _popped:
+		return
+	_popped = true
 	film.pop()
-	_shape.queue_free()
+	if is_instance_valid(_shape):
+		_shape.queue_free()
 	if is_instance_valid(thing):
 		for what: String in _before:
 			if what == "area":

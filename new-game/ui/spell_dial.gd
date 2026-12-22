@@ -28,6 +28,9 @@ func _draw() -> void:
 		return
 	var middle := size / 2.0
 	var color: Color = SpellBook.SPELLS[spell.spell].color
+	if spell.lasts == INF:
+		_draw_kept(middle, color)
+		return
 	var left := spell.left()
 	# It blinks for the last few seconds.
 	var faint := left < 6.0 and fmod(left, 0.6) < 0.3
@@ -35,3 +38,12 @@ func _draw() -> void:
 	draw_arc(middle, RADIUS - 3.0, 0, TAU, 32, Color(Hud.CREAM, 0.18), 4.0)
 	draw_arc(middle, RADIUS - 3.0, -PI / 2.0, -PI / 2.0 + TAU * left / spell.lasts, 32, Color(color, 0.4 if faint else 1.0), 4.0)
 	SpellPaper.draw_mark(self, spell.spell, middle, 11.0, color, 2.5)
+
+
+## It has no time to show, only the paper it hangs on.
+func _draw_kept(middle: Vector2, color: Color) -> void:
+	draw_circle(middle, RADIUS, Hud.NIGHT)
+	draw_rect(Rect2(middle - Vector2(14, 17), Vector2(28, 34)), Color("e6dcc0"))
+	draw_rect(Rect2(middle - Vector2(14, 17), Vector2(28, 34)), color, false, 2.0)
+	SpellPaper.draw_mark(self, spell.spell, middle - Vector2(0, 5), 8.0, Hud.INK, 2.0)
+	BookPrint.symbol(self, middle + Vector2(0, 10), "keep", BookPrint.RED, 5.0, 1.8)
