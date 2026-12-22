@@ -55,41 +55,35 @@ class Shape:
 			+ (SymbolReader.HAND if hand * other.hand < 0 else 0.0)
 
 
-## The symbol that these strokes on the sheet are most like. `meant` is what a
-## guide showed there.
-static func read(strokes: Array[PackedVector2Array], spell := "", meant := "") -> String:
-	var turned: Array[PackedVector2Array] = []
-	var place := Vector2.UP.angle_to(Symbols.middle(strokes))
-	for stroke in strokes:
-		turned.append(Transform2D(-place, Vector2.ZERO) * stroke)
-	turned = _steadied(turned)
-	var drawn := shape(turned)
+## The symbol that these strokes on the sheet are most like, and how unlike it they
+## are: [id, gap]. `meant` is what a guide showed there.
+static func look(strokes: Array[PackedVector2Array], spell := "", meant := "") -> Array:
+	var level := steadied(strokes)
+	var drawn := shape(level)
 	# Lines whose ends meet may be one line that was drawn in several goes.
-	var joined := shape(_joined(turned, JOINS * Symbols.extent(turned)))
+	var in_one := shape(joined(level, JOINS * Symbols.extent(level)))
 	if drawn.scribbled:
-		return "whim"
+		return ["whim", 0.0]
 	var likeliest: Array[Array] = []
-	for known in _all():
-		var off := minf(drawn.plain_gap(known), joined.plain_gap(known))
+	for known in load_symbols():
+		var off := minf(drawn.plain_gap(known), in_one.plain_gap(known))
 		if known.id == meant:
 			off -= LIKELIER
 		if SpellBook.SIGNED.has(spell + "+" + known.id):
 			off -= LIKELIER
 		likeliest.append([off, known])
 	likeliest.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-	var best := "whim"
-	var least := TOO_FAR
+	var best := ["whim", TOO_FAR]
 	for n in CLOSELY:
 		var off: float = likeliest[n][0]
-		if off < least:
-			var all := off + PointCloud.gap(drawn.cloud, likeliest[n][1].cloud, least - off)
-			if all < least:
-				least = all
-				best = likeliest[n][1].id
+		if off < best[1]:
+			var all := off + PointCloud.gap(drawn.cloud, likeliest[n][1].cloud, best[1] - off)
+			if all < best[1]:
+				best = [likeliest[n][1].id, all]
 	return best
 
 
-## What is plain about these strokes. Up means out from the middle of the ring.
+## What is plain about these strokes.
 static func shape(strokes: Array[PackedVector2Array]) -> Shape:
 	var found := Shape.new()
 	var span := maxf(Symbols.extent(strokes), 0.001)
@@ -115,7 +109,8 @@ static func shape(strokes: Array[PackedVector2Array]) -> Shape:
 	return found
 
 
-static func _all() -> Array[Shape]:
+## Every symbol, ready to be set beside a drawing.
+static func load_symbols() -> Array[Shape]:
 	if _known.is_empty():
 		for id: String in Symbols.SIGNS.keys() + Symbols.modifiers().keys():
 			if id == "whim":
@@ -125,14 +120,14 @@ static func _all() -> Array[Shape]:
 					var small: Array[PackedVector2Array] = []
 					for stroke in Symbols.strokes(id, other):
 						small.append(Transform2D(0.0, Vector2.ONE * Symbols.UNIT, 0.0, Vector2.ZERO) * stroke)
-					var one := shape(_steadied(small))
+					var one := shape(steadied(small))
 					one.id = id
 					_known.append(one)
 	return _known
 
 
 ## Lines whose ends meet are one line that was drawn in several goes.
-static func _joined(lines: Array[PackedVector2Array], near: float) -> Array[PackedVector2Array]:
+static func joined(lines: Array[PackedVector2Array], near: float) -> Array[PackedVector2Array]:
 	var out: Array[PackedVector2Array] = lines.duplicate()
 	var n := 0
 	while n < out.size():
@@ -223,7 +218,7 @@ static func _even(line: PackedVector2Array, points: int) -> PackedVector2Array:
 
 ## The same strokes with the tremble taken out: each point goes to the middle of
 ## those just before and after it.
-static func _steadied(strokes: Array[PackedVector2Array]) -> Array[PackedVector2Array]:
+static func steadied(strokes: Array[PackedVector2Array]) -> Array[PackedVector2Array]:
 	var out: Array[PackedVector2Array] = []
 	for stroke in strokes:
 		var length := 0.0

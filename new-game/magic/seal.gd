@@ -9,6 +9,9 @@ const HANGS := 1.25
 ## How far out the ring lies, as a share of the sheet's width.
 const RING := 0.5 / SpellPaper.EDGE
 
+## Set on the ink of a drawing that has symbols in the corners of its sheet.
+const CORNERS := "corners"
+
 var paint := ShaderMaterial.new()
 
 var _turn := 0.0
@@ -50,12 +53,14 @@ func go(to: Transform3D, seconds: float, ease_type := Tween.EASE_OUT, trans := T
 ## The top of the drawing points along `top`. On water it floats. It lies under
 ## the bodies in `past`, not over them.
 func lie_down(at: Vector3, normal: Vector3, reach: float, top: Vector3, floats := false, past: Array[RID] = []) -> void:
+	var room := sqrt(2.0) if paint.get_shader_parameter("ink").has_meta(CORNERS) else 1.0
+	paint.set_shader_parameter("room", room)
 	if floats:
 		mesh = PlaneMesh.new()
-		(mesh as PlaneMesh).size = Vector2.ONE * reach * 2.0 * SpellPaper.EDGE
+		(mesh as PlaneMesh).size = Vector2.ONE * reach * 2.0 * SpellPaper.EDGE * room
 		at += Vector3.UP * 0.09
 	else:
-		mesh = Shapes.drape(at, normal, reach * SpellPaper.EDGE, clampi(int(reach * 7.0), 4, 14), past)
+		mesh = Shapes.drape(at, normal, reach * SpellPaper.EDGE * room, clampi(int(reach * 7.0 * room), 4, 14), past)
 	global_transform = Transform3D(Basis.IDENTITY, at)
 	var along := Shapes.upright_on(normal).inverse() * top
 	_turn = atan2(-along.x, -along.z)

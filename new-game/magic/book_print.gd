@@ -33,7 +33,7 @@ static func plate(on: CanvasItem, middle: Vector2, ring: float, spell: String, s
 	if spell:
 		SpellPaper.draw_mark(on, spell, middle, ring * SpellPaper.MARK, BLACK, ring * 0.065)
 	if sign_name:
-		strokes(on, Symbols.at(sign_name, Symbols.usual_place(sign_name)), Transform2D(0.0, middle), ring, red, ring * 0.09)
+		strokes(on, Symbols.at(sign_name, Vector2.UP * Symbols.OUT), Transform2D(0.0, middle), ring, red, ring * 0.09)
 
 
 ## A symbol by itself, as it looks at the top of the ring. `reach` is half its size.

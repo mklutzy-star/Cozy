@@ -50,6 +50,7 @@ var _symbols_at := 0
 
 func _ready() -> void:
 	MarkReader.load_marks()
+	SymbolReader.load_symbols()
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	for part: Control in [self, _book, _cover, _bends]:
 		part.mouse_filter = MOUSE_FILTER_IGNORE
@@ -104,6 +105,7 @@ func _get_ready() -> void:
 ## The book comes up from below, with a clean page in it.
 func open() -> void:
 	paper.fresh()
+	paper.meant = ""
 	_rise((size.y - _book.size.y) / 2.0, 1.0)
 	_tell()
 
@@ -162,13 +164,15 @@ func _rise(to: float, dark: float) -> void:
 
 # --- Choosing ---------------------------------------------------------------------
 
-## A tab turns to its element's spells, or shows the symbols what to work on.
+## A tab turns to its element's spells, or shows the symbols what to work on. The
+## mark on the sheet is read as this element, or fades if it can't be.
 func _on_tab(id: String) -> void:
 	var stay := _leaf is SymbolsLeaf and id != element
-	if _leaf is SpellsLeaf or not id in SpellBook.elements_for(symbol):
+	if _leaf is SpellsLeaf and id != element or not id in SpellBook.elements_for(symbol):
 		symbol = ""
-	# Tapped again, a tab puts its spells away.
-	element = "" if _leaf is SpellsLeaf and id == element else id
+	# Tapped again, a tab puts its spells away, unless there is a mark on the sheet.
+	element = "" if _leaf is SpellsLeaf and id == element and paper.mark == "" else id
+	paper.read_as(element)
 	if stay:
 		_mark_chosen()
 	else:
@@ -233,7 +237,7 @@ func _on_taken_off(card: ModifierCard) -> void:
 func _on_symbol_lifted(card: SymbolCard, at: Vector2) -> void:
 	if _can_use(card.id):
 		paper.guides.lift(card.id, paper.on_sheet(at))
-		hint.emit("Choose a place for %s" % Symbols.title(card.id), "It goes between the mark and the ring.\nLet go where you want to draw it.")
+		hint.emit("Choose a place for %s" % Symbols.title(card.id), "It can go anywhere on the page.\nLet go where you want to draw it.")
 
 
 func _on_symbol_dragged(at: Vector2) -> void:
@@ -247,7 +251,7 @@ func _on_symbol_dropped(at: Vector2) -> void:
 
 
 func _say_full() -> void:
-	hint.emit("This ring has no room left", "Slide a red symbol off the ring by its knob, or tap the minus sign beside it in the book.")
+	hint.emit("This page has no room left", "Slide a red symbol off it by its round grip, or tap the minus sign beside it in the book.")
 
 
 func _on_symbols_moved() -> void:
@@ -334,8 +338,8 @@ func _tell(about := "") -> void:
 
 func _next_steps() -> String:
 	var steps: Array[String] = []
-	if paper.mark == "":
-		steps.append("the mark")
+	if paper.mark != element:
+		steps.append("the line across it" if MarkReader.GROWS.get(paper.mark) == element else "the mark")
 	var left := paper.guides.left()
 	if left > 0:
 		steps.append("the red symbol" if left == 1 else "the %d red symbols" % left)
@@ -355,6 +359,12 @@ func _list(elements: Array[String], last := "and") -> String:
 
 ## The book turns to the mark that was drawn by itself.
 func _on_mark_read(spell: String) -> void:
+	if element != spell and MarkReader.GROWS.get(spell) == paper.meant:
+		# With a line across it, this would be the mark whose tab is out.
+		hint.emit("%s so far" % SpellBook.SPELLS[spell].element, "Draw the line across it to make it %s, or draw the ring." % SpellBook.SPELLS[element].element)
+		return
+	if paper.meant != spell:
+		paper.meant = ""
 	if element != spell:
 		element = spell
 		if not spell in SpellBook.elements_for(symbol):
@@ -372,18 +382,13 @@ func _on_mark_read(spell: String) -> void:
 
 func _on_symbol_read(drawn: DrawnSymbol) -> void:
 	var id := drawn.id
-	if Symbols.SIGNS.has(id) and not element in SpellBook.elements_for(id):
-		if drawn.strokes.size() == 1 and SpellBook.signs_for(element).any(func(other: String) -> bool: return other in Symbols.ON_BOTH_SIDES):
-			hint.emit("That's half of a symbol", "Draw its other line beside it.")
-			return
-		paper.forget(drawn)
-		hint.emit("Nothing happens to the ink", "%s doesn't change %s yet." % [Symbols.title(id), SpellBook.SPELLS[element].element])
-	elif not Symbols.SIGNS.has(id) and not _can_use(id):
-		paper.forget(drawn)
-	else:
+	drawn.works = paper.mark in SpellBook.elements_for(id) if Symbols.SIGNS.has(id) else _can_use(id)
+	if not drawn.works and Symbols.SIGNS.has(id):
+		hint.emit("%s doesn't change %s yet" % [Symbols.title(id), SpellBook.SPELLS[paper.mark].element], "The ink turns pale. Go on if there is more to draw, or tap Undo.")
+	elif drawn.works:
 		if Symbols.SIGNS.has(id):
 			paper.forget_signs(id)
-		paper.guides.follow(drawn, paper.symbols)
+		paper.guides.follow(drawn)
 		_tell("" if Symbols.SIGNS.has(id) else id)
 	_mark_chosen()
 
@@ -412,7 +417,6 @@ func _arrange() -> void:
 	var side := minf(_page.x * 1.05, _page.y - 120.0)
 	paper.size = Vector2.ONE * side
 	paper.position = Vector2(_page.x * 1.5 - side / 2.0, _page.y - side - (_page.y - 112.0 - side) / 2.0)
-	paper.guides.page = Rect2(Vector2(_page.x, 0) - paper.position, _page)
 	# The buttons are up here because a hand that draws rests lower down.
 	_again.position = Vector2(_page.x + 14.0, 14)
 	_undo.position = _again.position + Vector2(0, _again.size.y + 6.0)
@@ -422,6 +426,13 @@ func _arrange() -> void:
 	_title.size = Vector2(between, 40)
 	_body.position = Vector2(_title.position.x, 53)
 	_body.size = Vector2(between, 78)
+	# Symbols can go anywhere on the page but under the words and the buttons.
+	paper.guides.page = Rect2(Vector2(_page.x, 0) - paper.position, _page)
+	var words := _body.position.y + _body.size.y
+	var in_the_way: Array[Rect2] = []
+	for button: Control in [_again, _undo, _leave]:
+		in_the_way.append(Rect2(button.position - paper.position, button.size).grow(4.0))
+	paper.guides.set_room(Rect2(Vector2(_page.x, words) - paper.position, Vector2(_page.x, _page.y - words)), in_the_way)
 	for part: Control in [_cover, _bends, paper]:
 		part.queue_redraw()
 

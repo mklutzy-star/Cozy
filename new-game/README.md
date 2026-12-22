@@ -14,7 +14,7 @@ To play, import `project.godot` from this folder in the Godot 4.8 Android editor
 | Climb a beanstalk | Walk into it. Let go and Down are round buttons | W, then the buttons |
 | Put any item down | Drag it out of its slot | Drag |
 
-To cast a spell, take the book, quill, ink and paper from the market table, hold the quill or the book, and press Draw. The book opens, and you draw on the right page. Tap a mark on its left edge to see that element's spells, and tap a spell to trace it. The red ribbon on the top corner turns to the symbols, which change what a mark does. Tap one, or drag it to where you want to draw it on the page. The small knob beside it slides it round. Draw the mark in the middle, then the symbol if it has one, then the ring around them. The page flies to your hotbar as a spell. Hold it, point the crosshair, press and hold Cast to aim, and let go to cast. Slide to Cancel to keep it.
+To cast a spell, take the book, quill, ink and paper from the market table, hold the quill or the book, and press Draw. The book opens, and you draw on the right page. Tap a mark on its left edge to see that element's spells, and tap a spell to trace it. The red ribbon on the top corner turns to the symbols, which change what a mark does. Tap one, or drag it anywhere on the page. The round grip beside it moves it. Draw the mark in the middle and the symbols where you put them, and close the ring last. The page flies to your hotbar as a spell. Hold it, point the crosshair, press and hold Cast to aim, and let go to cast. Slide to Cancel to keep it.
 
 To open or close a door or window, stand close, point the crosshair at it and tap Open or Close.
 

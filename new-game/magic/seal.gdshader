@@ -13,16 +13,18 @@ uniform float drawn = 1.0;
 uniform float fade = 1.0;
 // How dark it is behind the lines, so that they show in daylight.
 uniform float shade = 0.34;
-// Turns the drawing within its sheet, for one that lies on uneven ground.
+// Turns the drawing within its sheet, for one that lies on uneven ground, where the
+// mesh may be this much larger than the sheet, so that its corners fit when turned.
 uniform float turn = 0.0;
+uniform float room = 1.0;
 // The share of the ring that is still to burn, as a fuse. Below 0 it doesn't.
 uniform float fuse = -1.0;
 
 void fragment() {
-	vec2 at = UV - 0.5;
+	vec2 at = (UV - 0.5) * room;
 	at = vec2(at.x * cos(turn) - at.y * sin(turn), at.x * sin(turn) + at.y * cos(turn));
 	float out_by = length(at);
-	if (out_by > 0.499) {
+	if (max(abs(at.x), abs(at.y)) > 0.499) {
 		discard;
 	}
 	vec3 line = texture(ink, at + 0.5).rgb;

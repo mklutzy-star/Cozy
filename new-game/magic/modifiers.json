@@ -1,5 +1,5 @@
 {
- "about": "Modifiers for drawn spells. Strokes run from -1 to 1, y down, with up meaning out from the middle of the ring. other_way is a second shape that means the same. See MODIFIERS.md.",
+ "about": "Modifiers for drawn spells. Strokes run from -1 to 1, y down. They are drawn upright, anywhere on the page. other_way is a second shape that means the same. See MODIFIERS.md.",
  "reading": {
   "points": 32,
   "line_points": 26,

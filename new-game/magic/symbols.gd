@@ -1,9 +1,9 @@
 class_name Symbols
 extends RefCounted
-## Every symbol that can go round a mark. Six of them, the signs, choose which
-## spell the mark makes. The rest are modifiers: each changes one thing about any
-## spell, and any number of them can go on one ring. Their words and shapes are in
-## modifiers.json.
+## Every symbol that can go on a sheet, anywhere round its mark. Six of them, the
+## signs, choose which spell the mark makes. The rest are modifiers: each changes
+## one thing about any spell, and a sheet takes any mix of them. Their words and
+## shapes are in modifiers.json.
 
 ## Turned over, a sign means the opposite.
 const SIGNS := {
@@ -14,12 +14,10 @@ const SIGNS := {
 	"rise": {name = "Rise", does = "Lifts things up", strokes = [[[0.0, 0.85], [0.0, -0.85]]]},
 	"rest": {name = "Rest", does = "Keeps it still or close", strokes = [[[-0.9, 0.0], [0.9, 0.0]]]},
 }
-## These are drawn on both sides of the mark, and the two together count as one.
-const ON_BOTH_SIDES := ["part", "join"]
-## How far out their middles are, where the ring is 1.0 from the middle of the
-## sheet, and what one unit of their strokes comes to there.
-const OUT := 0.77
+## How large one unit of their strokes is on the sheet, where the ring is 1.0 from
+## the middle, and how far out the book puts them by itself.
 const UNIT := 0.158
+const OUT := 0.77
 
 ## The modifiers that do something so far. The book prints the others pale.
 const READY: Array[String] = ["linger", "flash", "keep", "knot", "parcel", "leap"]
@@ -52,8 +50,7 @@ static func title(id: String) -> String:
 	return facts(id).name
 
 
-## Its strokes from -1 to 1, y down, with up meaning out from the middle. Some
-## have a second shape that means the same.
+## Its strokes from -1 to 1, y down. Some have a second shape that means the same.
 static func strokes(id: String, other := false) -> Array[PackedVector2Array]:
 	var key := id + ("+" if other else "")
 	if not _strokes.has(key):
@@ -77,24 +74,12 @@ static func _scribble() -> Array:
 	return [line]
 
 
-## The angles, from the top, at which it has to be drawn when it goes here.
-static func sides(id: String, place: float) -> Array[float]:
-	return [place, place + PI] if id in ON_BOTH_SIDES else [place]
-
-
-## Its strokes on the sheet, turned to face out from this place.
-static func at(id: String, place: float) -> Array[PackedVector2Array]:
+## Its strokes at this spot on the sheet. It stands upright wherever it is.
+static func at(id: String, spot: Vector2) -> Array[PackedVector2Array]:
 	var lines: Array[PackedVector2Array] = []
-	for side in sides(id, place):
-		var turn := Transform2D(side, Vector2.UP.rotated(side) * OUT) * Transform2D(0.0, Vector2.ONE * UNIT, 0.0, Vector2.ZERO)
-		for stroke in strokes(id):
-			lines.append(turn * stroke)
+	for stroke in strokes(id):
+		lines.append(Transform2D(0.0, Vector2.ONE * UNIT, 0.0, spot) * stroke)
 	return lines
-
-
-## Where a symbol goes unless the player wants it elsewhere.
-static func usual_place(id: String) -> float:
-	return PI / 2.0 if id in ON_BOTH_SIDES else 0.0
 
 
 ## The middle of a drawn stroke, or of several.

@@ -142,7 +142,7 @@ func ready_made(spell: String, sign_name := "", modifiers: Array[String] = []) -
 	for id in modifiers:
 		guides.add(id)
 	for symbol in guides.placed():
-		strokes.append_array(Symbols.at(symbol.id, symbol.place))
+		strokes.append_array(Symbols.at(symbol.id, symbol.spot))
 	var ring := PackedVector2Array()
 	for n in 49:
 		ring.append(Vector2.from_angle(TAU * n / 48.0))
@@ -165,7 +165,10 @@ func _make_spell(spell: String, strokes: Array[PackedVector2Array], sign_name: S
 	drawn.facts.name = Manner.title(spell, sign_name, modifiers)
 	drawn.note = (words.does if modifiers.is_empty() else Manner.sentence(spell, sign_name, modifiers)) + " Hold Cast to aim, and let go to cast."
 	drawn.skin = _sheet_skin.duplicate()
-	drawn.skin.set_shader_parameter("ink", ImageTexture.create_from_image(ink))
+	var lines := ImageTexture.create_from_image(ink)
+	if strokes.any(func(stroke: PackedVector2Array) -> bool: return Symbols.middle([stroke]).length() > SpellPaper.EDGE):
+		lines.set_meta(Seal.CORNERS, true)
+	drawn.skin.set_shader_parameter("ink", lines)
 	drawn.skin.set_shader_parameter("glow", words.color)
 	drawn.skin.set_shader_parameter("element", SpellBook.SPELLS.keys().find(spell))
 	drawn.skin.set_shader_parameter("burn", 0.0)
