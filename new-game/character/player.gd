@@ -17,7 +17,7 @@ const MAX_ZOOM := 7.0
 @export var island: Island
 
 var _look_touches: Dictionary[int, Vector2] = {}
-var _zoom := 4.0
+var _zoom := 3.6
 var _last_dry_spot := Vector3.ZERO
 
 @onready var _model: DetectiveModel = $Detective

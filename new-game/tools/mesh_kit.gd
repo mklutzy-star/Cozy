@@ -10,18 +10,50 @@ var card_normals := PackedVector3Array()
 var indices := PackedInt32Array()
 
 
-## Stacks oval rings from bottom to top. Each ring is [centre, x radius, z radius].
-func loft(rings: Array, sides: int, color: Color, cap := true) -> void:
+## Stacks oval rings from bottom to top, fading from `low` to `color`.
+## Each ring is [centre, x radius, front radius, back radius]; -Z is the front.
+func loft(rings: Array, sides: int, color: Color, cap := true, low := color) -> void:
 	var first := vertices.size()
-	for ring: Array in rings:
+	for r in rings.size():
 		for n in sides:
-			var angle := TAU * n / sides
-			vertices.append(ring[0] + Vector3(cos(angle) * ring[1], 0, sin(angle) * ring[2]))
-			colors.append(color)
+			vertices.append(_ring_point(rings[r], TAU * n / sides))
+			colors.append(low.lerp(color, float(r) / maxi(rings.size() - 1, 1)))
 	_join_rings(first, rings.size(), sides)
 	if cap:
 		_cap(first, sides, rings[0][0], color, false)
 		_cap(first + (rings.size() - 1) * sides, sides, rings[-1][0], color, true)
+
+
+## Like loft, but open at the front, for coats and capes. Each ring has a fifth
+## value: half the width of its opening, as an angle.
+func open_loft(rings: Array, sides: int, color: Color, low := color) -> void:
+	var first := vertices.size()
+	for r in rings.size():
+		var gap: float = rings[r][4]
+		for n in sides:
+			vertices.append(_ring_point(rings[r], -PI / 2.0 + lerpf(gap, TAU - gap, float(n) / (sides - 1))))
+			colors.append(low.lerp(color, float(r) / maxi(rings.size() - 1, 1)))
+	for r in rings.size() - 1:
+		for n in sides - 1:
+			var a := first + r * sides + n
+			indices.append_array([a, a + 1, a + sides, a + 1, a + sides + 1, a + sides])
+
+
+## A flat, pointed ribbon with a raised middle: a lock of hair, a lapel, a tie.
+func strand(points: Array, widths: Array, out: Vector3, color: Color, low := color) -> void:
+	var first := vertices.size()
+	for n in points.size():
+		var ahead: Vector3 = (points[mini(n + 1, points.size() - 1)] - points[maxi(n - 1, 0)]).normalized()
+		var side: Vector3 = ahead.cross(out).normalized()
+		var lift: Vector3 = side.cross(ahead).normalized() * widths[n] * 0.45
+		for corner: Vector3 in [-side * widths[n], lift, side * widths[n], -lift * 0.4]:
+			vertices.append(points[n] + corner)
+			colors.append(color.lerp(low, float(n) / (points.size() - 1)))
+	for r in points.size() - 1:
+		for n in 4:
+			var a := first + r * 4 + n
+			var b := first + r * 4 + (n + 1) % 4
+			indices.append_array([a, a + 4, b, b, a + 4, b + 4])
 
 
 func tube(points: Array, radii: Array, sides: int, color: Color) -> void:
@@ -103,6 +135,11 @@ func commit(mesh: ArrayMesh, material: Material) -> ArrayMesh:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.surface_set_material(mesh.get_surface_count() - 1, material)
 	return mesh
+
+
+func _ring_point(ring: Array, angle: float) -> Vector3:
+	var depth: float = ring[2] if sin(angle) < 0.0 or ring.size() < 4 else ring[3]
+	return ring[0] + Vector3(cos(angle) * ring[1], 0, sin(angle) * depth)
 
 
 func _join_rings(first: int, count: int, sides: int) -> void:

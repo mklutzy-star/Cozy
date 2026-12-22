@@ -19,7 +19,3 @@ The setting is old England, so the island follows the coast around Lindisfarne i
 - The Terrain3D plugin calls its Android support experimental ([Terrain3D docs](https://terrain3d.readthedocs.io/en/latest/docs/mobile_web.html)). Here: no plugin. The ground is ordinary Godot meshes made from a 257 x 257 grid of heights.
 - Godot skips objects that are out of view ([Godot docs](https://docs.godotengine.org/en/stable/tutorials/performance/optimizing_3d_performance.html)). Here: ground, grass, trees and rocks are split into squares so that this works.
 - A common way to shape an island is to bend a round falloff with noise, then blend in separate hill shapes ([Procedural Islands Redux](https://www.gamedev.net/blog/33/entry-2249260-procedural-islands-redux/)). Here: the same, plus simulated rain to cut gullies.
-
-## The detective
-
-- An Inverness coat is a tweed coat with a cape over the shoulders ([Wikipedia](https://en.wikipedia.org/wiki/Inverness_cape)). The bowler hat and the late Victorian date are a guess until the lore settles the period.
