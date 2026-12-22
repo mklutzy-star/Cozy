@@ -293,8 +293,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _zone_at(at: Vector2) -> TouchZone:
-	# A palm that comes down while a finger draws does nothing.
-	if page and _fingers.values().has(page.paper):
+	# A palm that comes down while a finger draws or drags does nothing.
+	if page and (_fingers.values().has(page.paper) or page.paper.guides.carrying()):
 		return null
 	var zones := (page if page else _root).find_children("*", "TouchZone", true, false)
 	zones.reverse()

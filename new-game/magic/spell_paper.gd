@@ -23,8 +23,9 @@ const NIB := 0.75
 
 var mark := ""
 ## A faint mark to copy.
-var guide := ""
-var guide_sign := ""
+var guide := "": set = _set_guide
+## The symbols to copy, wherever the player put them.
+var guides := SymbolGuides.new()
 var pen := Vector2.ZERO
 
 var _mark_strokes: Array[PackedVector2Array] = []
@@ -36,6 +37,19 @@ var _bins: Dictionary[int, bool] = {}
 var _wait := 0.0
 
 
+func _init() -> void:
+	super()
+	guides.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	add_child(guides)
+
+
+func _set_guide(value: String) -> void:
+	if value != guide:
+		guide = value
+		_make_room()
+		queue_redraw()
+
+
 func fresh() -> void:
 	mark = ""
 	_mark_strokes.clear()
@@ -45,6 +59,8 @@ func fresh() -> void:
 	_bins.clear()
 	_drawing = false
 	_wait = 0.0
+	guides.forget_ink()
+	_make_room()
 	queue_redraw()
 
 
@@ -59,25 +75,48 @@ func copy(other: SpellPaper) -> void:
 	set_process(false)
 
 
-func sign_strokes() -> Array[PackedVector2Array]:
-	return _sign_strokes
+## The symbol that was drawn, and how many times: ["push", 2]. "" is none yet.
+func symbols() -> Array:
+	return SignReader.strongest(_sign_strokes, mark, guides.hints(_sign_strokes))
 
 
 func forget_signs() -> void:
 	_sign_strokes.clear()
+	guides.forget_ink()
 	queue_redraw()
 
 
+## The ink was read as these symbols.
+func note_symbols(sign_name: String) -> void:
+	guides.follow(sign_name, _sign_strokes)
+
+
+## Symbols keep clear of the mark that was drawn, or of the one to copy.
+func _make_room() -> void:
+	var lines := _mark_strokes.duplicate()
+	if mark == "":
+		lines.clear()
+		for line: PackedVector2Array in MarkReader.marks.get(guide, []):
+			lines.append(line * Transform2D(0.0, Vector2.ONE * 0.6, 0.0, Vector2.ZERO))
+	guides.make_room(lines, mark if mark else guide)
+
+
 func touch_down(at: Vector2) -> void:
+	if guides.grab(on_sheet(at)):
+		hint.emit("Slide it to where you want it", "Then draw over it. Off the page, it goes back in the book.")
+		return
 	_wait = 0.0
 	_drawing = true
-	_live = PackedVector2Array([_on_sheet(at)])
+	_live = PackedVector2Array([on_sheet(at)])
 	pen = _live[0]
 	queue_redraw()
 
 
 func touch_move(at: Vector2) -> void:
-	var point := _on_sheet(at)
+	var point := on_sheet(at)
+	if guides.carrying():
+		guides.carry(point)
+		return
 	if _drawing and point.distance_to(_live[-1]) > 0.012:
 		_live.append(point)
 		pen = point
@@ -86,6 +125,8 @@ func touch_move(at: Vector2) -> void:
 
 func touch_up(at: Vector2) -> void:
 	touch_move(at)
+	if guides.carrying():
+		guides.let_go()
 	if not _drawing:
 		return
 	_drawing = false
@@ -99,13 +140,14 @@ func touch_up(at: Vector2) -> void:
 	elif _is_sign(stroke):
 		_judge()
 		_sign_strokes.append(stroke)
+		guides.note_ink(_sign_strokes)
 		_wait = WAIT_AFTER_STROKE
 	else:
 		if mark:
 			# Drawing in the middle again starts the mark over.
 			mark = ""
 			_mark_strokes.clear()
-			_sign_strokes.clear()
+			forget_signs()
 		_mark_strokes.append(stroke)
 		_wait = WAIT_AFTER_STROKE
 	queue_redraw()
@@ -116,9 +158,13 @@ func _process(delta: float) -> void:
 		_wait -= delta
 		if _wait <= 0.0:
 			_judge()
-			if mark and not _sign_strokes.is_empty():
-				var signs := SignReader.strongest(_sign_strokes, mark)
-				signs_read.emit(signs[0], signs[1])
+			if _sign_strokes.is_empty():
+				return
+			if mark:
+				var found := symbols()
+				signs_read.emit(found[0], found[1])
+			elif _mark_strokes.is_empty():
+				hint.emit("Now the mark", "Draw it in the middle, then the ring round both.")
 
 
 ## Long and far out: the ring. It can be drawn in several goes.
@@ -132,11 +178,11 @@ func _is_ring(stroke: PackedVector2Array) -> bool:
 	return out > RING_FROM or (out > 0.7 and absf(turned) > 1.2)
 
 
-## Small, off to the side, and drawn once the mark is finished.
+## Small, off to the side, and drawn once the mark is finished or over a guide.
 func _is_sign(stroke: PackedVector2Array) -> bool:
 	if SignReader.middle(stroke).length() < SIGNS_FROM or SignReader.extent(stroke) > 0.5:
 		return false
-	return mark != "" or (not _mark_strokes.is_empty() and MarkReader.read(_mark_strokes) != "")
+	return mark != "" or guides.follows(stroke) or (not _mark_strokes.is_empty() and MarkReader.read(_mark_strokes) != "")
 
 
 func _judge() -> void:
@@ -145,6 +191,7 @@ func _judge() -> void:
 		return
 	mark = MarkReader.read(_mark_strokes)
 	if mark:
+		_make_room()
 		mark_read.emit(mark)
 		if mark:
 			_check_ring()
@@ -155,7 +202,7 @@ func _judge() -> void:
 
 ## If the ring closes before the signs were judged, ones with no use are left out.
 func _drop_useless_signs() -> void:
-	if not _sign_strokes.is_empty() and not SpellBook.SIGNED.has(mark + "+" + SignReader.strongest(_sign_strokes, mark)[0]):
+	if not _sign_strokes.is_empty() and not SpellBook.SIGNED.has(mark + "+" + symbols()[0]):
 		_sign_strokes.clear()
 
 
@@ -190,7 +237,8 @@ func _fill_bins(stroke: PackedVector2Array) -> void:
 				_bins[int(fposmod(point.angle(), TAU) / TAU * BINS) % BINS] = true
 
 
-func _on_sheet(at: Vector2) -> Vector2:
+## A place on the screen in the sheet's own measure.
+func on_sheet(at: Vector2) -> Vector2:
 	return ((at - global_position) / size * 2.0 - Vector2.ONE) * EDGE
 
 
@@ -204,12 +252,6 @@ func _draw() -> void:
 		draw_arc(size / 2.0, radius, TAU * n / 60, TAU * (n + 0.5) / 60, 3, Color(BookPrint.BLACK, 0.4), 3.0)
 	if guide and not mark:
 		draw_mark(self, guide, size / 2.0, radius * 0.6, Color(BookPrint.BLACK, 0.2), 9.0)
-	if guide_sign and _sign_strokes.is_empty():
-		for stroke in SignReader.model(guide_sign, mark if mark else guide):
-			var line := PackedVector2Array()
-			for point in stroke:
-				line.append(_to_screen(point))
-			draw_polyline(line, Color(BookPrint.RED, 0.45), 9.0, true)
 	for stroke in strokes() + [_live]:
 		_ink(stroke)
 

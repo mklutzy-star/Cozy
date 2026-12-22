@@ -4,6 +4,9 @@ extends BookLeaf
 ## an element is chosen, it shows what each of them makes of it.
 
 signal chosen(card: SymbolCard)
+signal lifted(card: SymbolCard, at: Vector2)
+signal dragged(at: Vector2)
+signal dropped(at: Vector2)
 
 const FOOT := 58.0
 
@@ -18,6 +21,9 @@ func _init() -> void:
 	for sign_name: String in SignReader.NAMES:
 		var card := SymbolCard.new(sign_name)
 		card.chosen.connect(chosen.emit)
+		card.lifted.connect(lifted.emit)
+		card.dragged.connect(dragged.emit)
+		card.dropped.connect(dropped.emit)
 		cards.append(card)
 		put(card)
 	put(_foot)
@@ -47,5 +53,5 @@ func _lay_out() -> void:
 
 
 func _draw_foot() -> void:
-	BookPrint.line(_foot, "Side by side are opposites: turn one round to make the other.", Vector2(0, 12), _foot.size.x, 18)
-	BookPrint.line(_foot, "Draw the same symbol again and the spell grows stronger.", Vector2(0, 34), _foot.size.x, 18)
+	BookPrint.line(_foot, "Tap a symbol, or drag it to where you want to draw it.", Vector2(0, 12), _foot.size.x, 18)
+	BookPrint.line(_foot, "Add more of the same to make the spell stronger.", Vector2(0, 34), _foot.size.x, 18)

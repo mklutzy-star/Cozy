@@ -114,7 +114,7 @@ func _close_page() -> void:
 
 ## The ring is closed: the drawn sheet goes into the bag, ready to cast.
 func _keep() -> void:
-	var signs := SignReader.strongest(page.paper.sign_strokes(), page.paper.mark)
+	var signs := page.paper.symbols()
 	var drawn := _make_spell(page.paper.mark, page.paper.strokes(), signs[0], signs[1])
 	var words := SpellBook.words(page.paper.mark, signs[0])
 	Inventory.current.use_sheet_and_dip()

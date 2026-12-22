@@ -40,14 +40,14 @@ static func plate(on: CanvasItem, middle: Vector2, ring: float, spell: String, s
 
 
 ## A symbol by itself, as it looks at the top of the ring.
-static func symbol(on: CanvasItem, middle: Vector2, sign_name: String, color: Color) -> void:
+static func symbol(on: CanvasItem, middle: Vector2, sign_name: String, color: Color, large := 1.0) -> void:
 	for line_of_it: Array in SignReader.SHAPES[sign_name]:
 		var path := PackedVector2Array()
 		for point: Array in line_of_it:
-			path.append(middle + Vector2(point[0], 0.74 - point[1]) * 190.0)
-		on.draw_polyline(path, color, 7.0, true)
+			path.append(middle + Vector2(point[0], 0.74 - point[1]) * 190.0 * large)
+		on.draw_polyline(path, color, 7.0 * large, true)
 		for end: Vector2 in path:
-			on.draw_circle(end, 3.5, color, true, -1.0, true)
+			on.draw_circle(end, 3.5 * large, color, true, -1.0, true)
 
 
 ## A row of a page: the drawing on the left, and what it is beside it.

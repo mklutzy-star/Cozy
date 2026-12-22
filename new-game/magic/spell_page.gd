@@ -24,7 +24,9 @@ const SPINE := [[0.0, 0.62], [7.0, 0.36], [26.0, 0.17], [64.0, 0.06], [120.0, 0.
 var paper := SpellPaper.new()
 ## The element whose tab is out, and the symbol that is on the page to trace.
 var element := ""
-var symbol := ""
+var symbol: String:
+	get: return paper.guides.sign_name
+	set(value): paper.guides.choose(value)
 
 var _book := Control.new()
 var _cover := Control.new()
@@ -74,6 +76,7 @@ func _ready() -> void:
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD
 	paper.mark_read.connect(_on_mark_read)
 	paper.signs_read.connect(_on_signs_read)
+	paper.guides.changed.connect(_on_symbols_moved)
 	_ribbon.pulled.connect(_on_ribbon)
 	_again.pressed.connect(_on_clear)
 	_leave.pressed.connect(closed.emit)
@@ -102,6 +105,7 @@ func open() -> void:
 
 
 func close() -> void:
+	paper.guides.let_go()
 	_rise(size.y, 0.0)
 	_moving.chain().tween_callback(hide)
 
@@ -182,24 +186,59 @@ func _on_spell(card: SpellCard) -> void:
 
 ## A symbol is put on the page to trace, or taken off it again.
 func _on_symbol(card: SymbolCard) -> void:
-	var those := SpellBook.elements_for(card.sign_name)
-	if element == "" or not element in those:
-		for tab in _tabs:
-			if tab.spell in those:
-				tab.beckon()
-	if element and not element in those:
-		hint.emit("%s doesn't change %s yet" % [SignReader.NAMES[card.sign_name], SpellBook.SPELLS[element].element], "It works with %s." % _list(those))
+	if _can_use(card.sign_name):
+		_choose_symbol("" if symbol == card.sign_name else card.sign_name)
+
+
+## Dragged off its leaf, a symbol goes wherever on the sheet the player puts it.
+func _on_symbol_lifted(card: SymbolCard, at: Vector2) -> void:
+	if not _can_use(card.sign_name):
 		return
-	_choose_symbol("" if symbol == card.sign_name else card.sign_name)
+	if card.sign_name == symbol and paper.guides.is_full():
+		hint.emit("That's as strong as it gets", "Slide the ones on your page by their knobs.")
+		return
+	paper.guides.lift(card.sign_name, paper.on_sheet(at))
+	hint.emit("Choose a place for %s" % SignReader.NAMES[card.sign_name], "It goes between the mark and the ring.\nLet go where you want to draw it.")
+
+
+func _on_symbol_dragged(at: Vector2) -> void:
+	paper.guides.carry(paper.on_sheet(at))
+
+
+func _on_symbol_dropped(at: Vector2) -> void:
+	_on_symbol_dragged(at)
+	paper.guides.let_go()
+
+
+func _on_symbols_moved() -> void:
+	_drop_old_ink()
+	_mark_chosen()
+	_tell()
 
 
 func _choose_symbol(sign_name: String) -> void:
 	symbol = sign_name
-	if not paper.sign_strokes().is_empty() and SignReader.strongest(paper.sign_strokes(), paper.mark)[0] != symbol:
-		# The ink of the old one fades, so that the two don't mix.
+	_on_symbols_moved()
+
+
+## The ink of another symbol fades, so that the two don't mix.
+func _drop_old_ink() -> void:
+	if not paper.symbols()[0] in ["", symbol]:
 		paper.forget_signs()
-	_mark_chosen()
-	_tell()
+
+
+## The tabs it works on tug, unless one of them is already out.
+func _can_use(sign_name: String) -> bool:
+	var those := SpellBook.elements_for(sign_name)
+	if element in those:
+		return true
+	for tab in _tabs:
+		if tab.spell in those:
+			tab.beckon()
+	if element:
+		hint.emit("%s doesn't change %s yet" % [SignReader.NAMES[sign_name], SpellBook.SPELLS[element].element], "It works with %s." % _list(those))
+		return false
+	return true
 
 
 ## Shows on the tabs, the left page and the sheet what is chosen.
@@ -211,8 +250,6 @@ func _mark_chosen() -> void:
 	else:
 		_leaf.show_chosen(symbol)
 	paper.guide = element
-	paper.guide_sign = symbol if element else ""
-	paper.queue_redraw()
 
 
 func _turn_to(leaf: BookLeaf) -> void:
@@ -222,6 +259,9 @@ func _turn_to(leaf: BookLeaf) -> void:
 	_book.move_child(leaf, before.get_index() + 1)
 	if leaf is SymbolsLeaf:
 		leaf.chosen.connect(_on_symbol)
+		leaf.lifted.connect(_on_symbol_lifted)
+		leaf.dragged.connect(_on_symbol_dragged)
+		leaf.dropped.connect(_on_symbol_dropped)
 	else:
 		leaf.chosen.connect(_on_spell)
 	leaf.position = before.position
@@ -236,7 +276,7 @@ func _turn_to(leaf: BookLeaf) -> void:
 func _tell() -> void:
 	if element:
 		var words := SpellBook.words(element, symbol)
-		hint.emit(words.name, "%s %s" % [words.does, _next_steps()])
+		hint.emit(_strong(words.name, paper.guides.count()), "%s %s" % [words.does, _next_steps()])
 	elif symbol:
 		hint.emit(SignReader.NAMES[symbol], "%s. Tap %s to use it." % [SignReader.MEANS[symbol], _list(SpellBook.elements_for(symbol), "or")])
 	else:
@@ -247,10 +287,15 @@ func _next_steps() -> String:
 	var steps: Array[String] = []
 	if paper.mark == "":
 		steps.append("the mark")
-	if symbol and paper.sign_strokes().is_empty():
-		steps.append("the red symbol")
+	var left := paper.guides.left()
+	if left > 0:
+		steps.append("the red symbol" if left == 1 else "the %d red symbols" % left)
 	steps.append("the ring")
 	return "Draw %s." % ", then ".join(steps)
+
+
+func _strong(title: String, count: int) -> String:
+	return title if count < 2 else "%s, %d symbols strong" % [title, count]
 
 
 ## Names of elements: "Fire, Water and Wind".
@@ -279,9 +324,9 @@ func _on_mark_read(spell: String) -> void:
 func _on_signs_read(sign_name: String, count: int) -> void:
 	if element in SpellBook.elements_for(sign_name):
 		var words := SpellBook.words(element, sign_name)
-		symbol = sign_name
+		paper.note_symbols(sign_name)
 		_mark_chosen()
-		hint.emit(words.name if count < 2 else "%s, %d symbols strong" % [words.name, count], "%s Now draw the ring." % words.does)
+		hint.emit(_strong(words.name, count), "%s %s" % [words.does, "Trace the next one, or draw the ring." if paper.guides.left() else "Now draw the ring."])
 	elif sign_name == "half":
 		hint.emit("That's half of a symbol", "Draw its other line beside it.")
 	else:
@@ -313,6 +358,7 @@ func _arrange() -> void:
 	var side := minf(_page.x * 1.05, _page.y - 120.0)
 	paper.size = Vector2.ONE * side
 	paper.position = Vector2(_page.x * 1.5 - side / 2.0, _page.y - side - (_page.y - 112.0 - side) / 2.0)
+	paper.guides.page = Rect2(Vector2(_page.x, 0) - paper.position, _page)
 	# The buttons are up here because a hand that draws rests lower down.
 	_again.position = Vector2(_page.x + 14.0, 14)
 	_leave.position = Vector2(_page.x * 2.0 - _leave.size.x - 14.0, 14)

@@ -1,19 +1,27 @@
 class_name SymbolCard
 extends TouchZone
 ## One of the symbols that change a spell, with where it goes. Tapping it puts it
-## faintly on the page.
+## on the page to trace. It can also be dragged to a place of the player's choice.
 
 signal chosen(card: SymbolCard)
+signal lifted(card: SymbolCard, at: Vector2)
+signal dragged(at: Vector2)
+signal dropped(at: Vector2)
 
 const RING := 48.0
 ## How far down the symbol and the drawing are.
 const HIGH := 58.0
+## A finger that moves this far is dragging.
+const DRAG := 16.0
 
 var sign_name := ""
 ## The element it would be added to, if one is chosen.
 var element := ""
 var on := false
 
+var _from := Vector2.ZERO
+var _pressed := false
+var _dragging := false
 var _wash := BookPrint.wash(RING * 1.2)
 
 
@@ -38,8 +46,28 @@ func works() -> bool:
 	return element != "" and SpellBook.SIGNED.has(element + "+" + sign_name)
 
 
-func touch_down(_at: Vector2) -> void:
-	chosen.emit(self)
+func touch_down(at: Vector2) -> void:
+	_from = at
+	_pressed = true
+	_dragging = false
+	queue_redraw()
+
+
+func touch_move(at: Vector2) -> void:
+	if not _dragging and at.distance_to(_from) > DRAG:
+		_dragging = true
+		lifted.emit(self, at)
+	if _dragging:
+		dragged.emit(at)
+
+
+func touch_up(at: Vector2) -> void:
+	_pressed = false
+	queue_redraw()
+	if _dragging:
+		dropped.emit(at)
+	else:
+		chosen.emit(self)
 
 
 func _draw() -> void:
@@ -49,7 +77,7 @@ func _draw() -> void:
 	var pale := 0.0 if works() or element == "" else 0.62
 	var black := BookPrint.BLACK.lerp(BookPrint.PAPER, pale)
 	var red := BookPrint.RED.lerp(BookPrint.PAPER, pale)
-	BookPrint.symbol(self, Vector2(size.x * 0.24, HIGH), sign_name, red)
+	BookPrint.symbol(self, Vector2(size.x * 0.24, HIGH), sign_name, red, 1.25 if _pressed else 1.0)
 	draw_arc(plate, RING, 0, TAU, 44, black, 2.7, true)
 	if not works():
 		BookPrint.line(self, "mark", plate - Vector2(RING, 0), RING * 2.0, 18, black.lerp(BookPrint.PAPER, 0.45), BookPrint.HAND)

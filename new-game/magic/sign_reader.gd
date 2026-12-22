@@ -29,23 +29,34 @@ const V_BEND := 0.66
 ## of both: 0 is side by side, 1 is touching.
 const LEAN := 0.44
 ## How much likelier a sign is when it works on the element. A shaky hand is read
-## as what it was most likely meant to be.
+## as what it was most likely meant to be. The same goes for what a guide showed.
 const LIKELIER := 0.45
 
 
-## Every sign found, one name for each.
-static func read(strokes: Array[PackedVector2Array], spell := "") -> Array[String]:
+## Every sign found, one name for each. `meant` is what a guide showed where each
+## stroke is, if there was one.
+static func read(strokes: Array[PackedVector2Array], spell := "", meant: Array[String] = []) -> Array[String]:
 	var found: Array[String] = []
 	var left := strokes.duplicate()
+	var guides := meant.duplicate()
+	guides.resize(left.size())
 	while not left.is_empty():
 		var stroke: PackedVector2Array = left.pop_back()
-		var twin := _twin(stroke, left)
-		if twin < 0 and _is_half(stroke, spell):
+		var guide: String = guides.pop_back()
+		var twin := _twin(stroke, guide, left, guides)
+		if twin < 0 and (guide in ON_BOTH_SIDES or _is_half(stroke, spell)):
 			continue
-		var gaps := _one(stroke) if twin < 0 else _two(stroke, left.pop_at(twin))
+		var gaps := {}
+		if twin < 0:
+			gaps = _one(stroke)
+		else:
+			gaps = _two(stroke, left.pop_at(twin))
+			guides.remove_at(twin)
 		var best := ""
 		for sign_name: String in gaps:
 			if SpellBook.SIGNED.has(spell + "+" + sign_name):
+				gaps[sign_name] -= LIKELIER
+			if sign_name == guide:
 				gaps[sign_name] -= LIKELIER
 			if best == "" or gaps[sign_name] < gaps[best]:
 				best = sign_name
@@ -55,9 +66,9 @@ static func read(strokes: Array[PackedVector2Array], spell := "") -> Array[Strin
 
 ## The sign drawn most often, and how many times: ["push", 3]. It is "half" while
 ## there is only one line of a sign that takes two.
-static func strongest(strokes: Array[PackedVector2Array], spell := "") -> Array:
+static func strongest(strokes: Array[PackedVector2Array], spell := "", meant: Array[String] = []) -> Array:
 	var best := ["" if strokes.is_empty() else "half", 0]
-	var found := read(strokes, spell)
+	var found := read(strokes, spell, meant)
 	for sign_name in found:
 		if found.count(sign_name) > best[1]:
 			best = [sign_name, found.count(sign_name)]
@@ -93,13 +104,13 @@ static func _two(a: PackedVector2Array, b: PackedVector2Array) -> Dictionary:
 
 
 ## The stroke that makes one sign with this one, or -1.
-static func _twin(stroke: PackedVector2Array, others: Array[PackedVector2Array]) -> int:
+static func _twin(stroke: PackedVector2Array, guide: String, others: Array[PackedVector2Array], guides: Array[String]) -> int:
 	var nearest := -1
 	var least := PAIRED
-	if _is_bar(stroke):
+	if guide in ON_BOTH_SIDES or _is_bar(stroke):
 		for n in others.size():
 			var away := absf(middle(stroke).angle_to(middle(others[n])))
-			if away < least and _is_bar(others[n]):
+			if away < least and (guides[n] in ON_BOTH_SIDES or _is_bar(others[n])):
 				least = away
 				nearest = n
 	return nearest
@@ -166,18 +177,25 @@ static func _end(stroke: PackedVector2Array, outer: bool) -> Vector2:
 	return stroke[0] if (stroke[0].length() > stroke[-1].length()) == outer else stroke[-1]
 
 
-## The strokes of a sign as it should be drawn round this mark.
-static func model(sign_name: String, spell := "") -> Array[PackedVector2Array]:
-	var shape: Array = SHAPES[sign_name]
-	var places: Array = [-PI / 2.0, PI / 2.0] if sign_name in ON_BOTH_SIDES else [0.0]
+## Where a sign goes round this mark unless the player wants it elsewhere, as an
+## angle from the top.
+static func usual_place(sign_name: String, spell := "") -> float:
 	# Nature's mark has arms where the others leave room, so its signs go between.
-	var aside := PI / 4.0 if spell == "nature" else 0.0
+	return (PI / 2.0 if sign_name in ON_BOTH_SIDES else 0.0) + (PI / 4.0 if spell == "nature" else 0.0)
+
+
+## The strokes of a sign as it should be drawn at this place.
+static func at(sign_name: String, place: float) -> Array[PackedVector2Array]:
 	var strokes: Array[PackedVector2Array] = []
-	for place: float in places:
-		for line: Array in shape:
+	for side: float in [place, place + PI] if sign_name in ON_BOTH_SIDES else [place]:
+		for line: Array in SHAPES[sign_name]:
 			var stroke := PackedVector2Array()
 			for point: Array in line:
 				# y is down on the paper, so out from the middle is up at the top.
-				stroke.append(Vector2(point[0], -point[1]).rotated(place + aside))
+				stroke.append(Vector2(point[0], -point[1]).rotated(side))
 			strokes.append(stroke)
 	return strokes
+
+
+static func model(sign_name: String, spell := "") -> Array[PackedVector2Array]:
+	return at(sign_name, usual_place(sign_name, spell))
