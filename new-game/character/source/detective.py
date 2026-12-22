@@ -134,7 +134,7 @@ def run():
         for y in (-.187, -.119): E.rings([oval(y, .0515, .0545, .0545, 8), oval(y+.01, .0525, .0555, .0555, 8)], 'cloth', g, [TEAL, TEAL], False)
         E.ball((m*.055, -.152, 0), .0075, 'cloth', g, SILVER, 5)
         E.rings([oval(-.218, .05, .052, .052, 10, fold=.12), oval(-.18, .03, .032, .032, 10)], 'cloth', lace, [WHITE, soft(.3)], False)
-        hand(E, m, skin, g)
+        hand(E, m, rgb('d3ab9b'), g)                                      # darker than the face, or the sun bleaches them
 
     # Hair: ash green, parted under the hat, loose at the cheeks and knotted low at one side.
     head(H, skin)
@@ -150,9 +150,11 @@ def run():
     for a in (-60, -30, 0, 30, 55):                                   # hair drawn back towards the knot
         o = V((math.sin(math.radians(a)), 0, math.cos(math.radians(a))))
         lk([o*.112 + V((0, .22, 0)), o*.128 + V((.01, .13, 0)), V((.09, .06, .105)).lerp(o*.1 + V((0, .04, 0)), .45)], [.034, .036, .014], LIGHT if a % 60 else HAIR, out=o, dp=.3)
-    k = V((.1, .055, .11)); H.ball(k, (.06, .057, .05), 'cloth', g, HAIR, 7)
+    k = V((.092, .06, .098)); H.ball(k, (.062, .06, .056), 'cloth', g, HAIR, 7)
     for i, (dx, dy, dz) in enumerate(((.085, .065, .02), (.11, .012, .0), (.085, -.06, .02), (.02, .08, .045), (.02, -.085, .03))):
-        lk([k + V((dx*.2, dy*.2, .035)), k + V((dx*.8, dy*.8 + .02, .035 + dz)), k + V((dx*1.05, dy*1.1 - .015, dz))], [.018, .024, .012], LIGHT if i % 2 else HAIR, out=(dx, dy, .06), dp=.6)
+        lk([k + V((dx*.15, dy*.15, .02)), k + V((dx*.75, dy*.75 + .015, .025 + dz*.7)), k + V((dx*1.05, dy*1.1 - .015, dz))], [.018, .024, .012], LIGHT if i % 2 else HAIR, out=(dx, dy, .06), dp=.6)
+    for a, b in (((.03, .12, .1), (.02, .03, .03)), ((.1, .13, .05), (.01, .03, -.02)), ((.04, .03, .07), (.0, -.03, .01))):      # hair running into the knot, so it isn't loose
+        lk([V(a), V(a).lerp(k + V(b), .5) + V((.012, .0, .014)), k + V(b)], [.034, .04, .03], HAIR, out=(.5, 0, 1), dp=.6)
     for dx, dy, dz in ((.12, .005, .0), (.1, -.075, .02), (.055, -.12, .015), (.13, .06, -.01)):      # wisps that got away
         lk([k + V((.02, 0, 0)), k + V((dx*.7, dy*.4 + .02, dz)), k + V((dx, dy, dz - .01))], [.009, .012, .001], LIGHT, out=(0, 0, 1), dp=.5)
 

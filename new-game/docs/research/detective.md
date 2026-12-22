@@ -5,7 +5,7 @@
 The detective comes from a drawing by Jullien's friend, modelled by the characters thread. The drawing shows the tilted top hat over one eye, the teal band, bow and lace ribbon, ash-green hair knotted low at one side, the blue brooch, the lace jabot, the dark waistcoat with silver clasps, and the navy coat with brocade lapels and teal cord. It stops at the waist, so the knee-length coat with its patterned hem, the breeches, the tall boots, the cuffs and the back are guesses.
 
 - A navy riding jacket of 1885-86 by Redfern has rows of applied braid and ornamental loop-and-button fastening ([V&A](https://collections.vam.ac.uk/item/O117401)). Frogging is a cord loop that takes a knot or toggle, borrowed from hussar uniforms ([Wikipedia](https://en.wikipedia.org/wiki/Frog_(fastening))). Here: four frogs a side on the lapels.
-- Here: 3,709 triangles, and two small unsmoothed textures of 128 x 128, one for the face and one for the cloth. The joints are where they were, so every movement still fits.
+- Here: 3,763 triangles, and two small unsmoothed textures of 128 x 128, one for the face and one for the cloth. The joints are where they were, so every movement still fits.
 
 ## The first look
 
