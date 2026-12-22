@@ -12,6 +12,8 @@ var normal := Vector3.UP
 var size := 1.0
 ## How its flames look, as Flame has it.
 var kind := ""
+## Neither wind nor water puts it out.
+var is_kept := false
 ## How many more times it can creep to dry ground beside it.
 var creeps := 2
 ## How the spell that lit it was cast.
@@ -86,8 +88,17 @@ func _creep(by: Vector3, more: int) -> void:
 			blaze.creeps = more
 
 
+## Nothing puts it out for as long as this spell goes on, or else for as long as it burns.
+func keep_going(spell: LastingSpell) -> void:
+	is_kept = true
+	creeps = 0
+	if spell:
+		_left = maxf(_left, spell.left())
+		spell.ended.connect(func() -> void: _left = minf(_left, 1.0))
+
+
 func put_out() -> void:
-	if _flame == null or manner and manner.is_kept():
+	if _flame == null or is_kept and _left > 0.0 or manner and manner.is_kept():
 		return
 	_flame.die_down(0.2)
 	_flame = null
@@ -113,5 +124,5 @@ func _physics_process(delta: float) -> void:
 	if creeps > 0 and stuff == "soil" and _left < 3.5:
 		_creep(Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * 0.75, creeps - 1)
 		creeps = 0
-	if _left <= 0.0 or Matter.current.water.depth_at(global_position) > 0.002:
+	if _left <= 0.0 or not is_kept and Matter.current.water.depth_at(global_position) > 0.002:
 		put_out()

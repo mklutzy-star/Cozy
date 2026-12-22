@@ -11,9 +11,11 @@ const FLOORS := 3.0
 ## How far off the crosshair it still counts as aimed at, in radians and in metres.
 const CONE := 0.12
 const BESIDE := 0.9
-## Faster than this, and on its way to the detective, a thing is a danger.
+## Faster than this, a thing is a danger if it will come this near to the detective, within
+## so many seconds.
 const FLUNG := 2.5
-
+const GRAZES := 0.6
+const SOON := 1.5
 ## Metres by which a wick seems nearer than any old thing that burns.
 const EAGER := 4.0
 
@@ -113,7 +115,7 @@ static func _round_here(ball: Ball, from: Vector3, far: float, player: Player) -
 			"hidden":
 				_add_openings(found, id, from, far, ["shelf"])
 			"danger":
-				_add_things(found, id, from, far, func(one: Thing) -> bool: return _comes_at(one, player))
+				_add_things(found, id, from, far, func(one: Thing) -> bool: return comes_at(one, player))
 	return found
 
 
@@ -157,8 +159,44 @@ static func _burns(one: Thing) -> bool:
 	return one.lit or one.burning >= 0.0
 
 
-static func _comes_at(one: Thing, player: Player) -> bool:
+static func comes_at(one: Thing, player: Player) -> bool:
+	return meets(one, player, GRAZES) != Vector3.INF
+
+
+## Where the first of all that is flung at the detective will be once it is this near to
+## them, or INF if nothing is.
+static func first_blow(player: Player, near: float) -> Vector3:
+	var best := Vector3.INF
+	var soonest := INF
+	for one in Matter.current.things:
+		if not one.is_inside_tree() or not comes_at(one, player):
+			continue
+		var there := meets(one, player, near)
+		var after := there.distance_to(one.middle()) / one.linear_velocity.length()
+		if after < soonest:
+			soonest = after
+			best = there
+	return best
+
+
+## Where something that flies through the air will be once it is this near to the detective,
+## or INF if that won't happen soon. How high it is doesn't count, if it is no higher than
+## they are.
+static func meets(one: Thing, player: Player, near: float) -> Vector3:
+	const STEP := 0.03
+	const TALL := 1.9
 	var speed := one.linear_velocity
 	if one.freeze or speed.length() < FLUNG:
-		return false
-	return speed.angle_to(player.global_position + Vector3.UP - one.middle()) < 0.5
+		return Vector3.INF
+	var off := one.middle() - player.global_position
+	if Vector2(off.x, off.z).dot(Vector2(speed.x, speed.z)) > 0.2:
+		# It is past them already.
+		return Vector3.INF
+	for n in ceili(SOON / STEP):
+		var t := n * STEP
+		var then := off + speed * t + Vector3.DOWN * 4.9 * t * t
+		if then.y < 0.0:
+			break
+		if then.y < TALL and Vector2(then.x, then.z).length() < near:
+			return player.global_position + then
+	return Vector3.INF

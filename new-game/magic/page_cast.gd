@@ -83,6 +83,9 @@ class Group:
 	var circles: Node3D
 	var centre := Vector3.ZERO
 	var turns: Array[float] = []
+	## How far they have hurried ahead on their circles, in radians, and up or down.
+	var swung := 0.0
+	var raised := 0.0
 	## The way each of its beams points, in the world. In the hand they follow the aim.
 	var beams: Array[Vector3] = []
 	## With Homing, what the ball in the middle goes for first. The others find their own.
@@ -90,6 +93,14 @@ class Group:
 	## True for what happens outside the ring of the page, once the first ones have landed.
 	var landed := false
 	var balls: Array[SpellBall] = []
+
+	## The bodies of the fields that its balls have.
+	func fields() -> Array[RID]:
+		var those: Array[RID] = []
+		for ball: Variant in balls:
+			if is_instance_valid(ball) and is_instance_valid(ball.field):
+				those.append(ball.field.get_rid())
+		return those
 
 	func middle() -> Vector3:
 		var sum := Vector3.ZERO
@@ -160,7 +171,7 @@ func look(aim: Aim) -> Dictionary:
 		var group := _let_go(orders, plan.first.size, aim.feet, turn)
 		found.groups.append(group)
 		found.at = group.middle()
-		found.label = "Let it look for %s" % plan.sought() if orders.homing else "Drop it here" if group.how == "drop" else "Let it float here"
+		found.label = "Let it look for %s" % plan.sought() if orders.homing else "Drop it here" if group.how == "drop" else "Float on it" if group.how == "stand" else "Put it round you" if group.how == "round" else "Let it float here"
 	for group: Group in found.groups:
 		_point_beams(group, hand, found.at if orders.goes() else aim.point)
 	return found
@@ -191,6 +202,10 @@ func _sent(orders: PagePlan.Orders, size: int, from: Vector3, turn: Basis, goal:
 	var fit: Vector3i = set_out.fit
 	var radius: float = set_out.radius
 	var tall := (fit.y - 1) * radius * 1.9
+	# So that it touches the ground at the place itself, and not on the way there.
+	var ground := Matter.current.ray(goal + Vector3.UP * 0.05, goal + Vector3.DOWN * (radius + tall / 2.0), SOLID)
+	if ground:
+		goal.y = ground.position.y + radius * SpellBall.FEELS + tall / 2.0
 	var zaps := orders.zaps.keys()
 	var shots: Array[Vector2i] = []
 	for way in orders.shots():
@@ -263,12 +278,23 @@ func _circling(orders: PagePlan.Orders, size: int, what: Node3D, place: Vector3,
 func _let_go(orders: PagePlan.Orders, size: int, feet: Vector3, turn: Basis) -> Group:
 	var set_out := plan.places(orders, size)
 	var radius: float = set_out.radius
+	if plan.ball.can("floating_rock") and not orders.homing:
+		# It comes up under their feet and carries them.
+		return _stood(orders, set_out, feet, Vector3.UP, turn, true)
 	var hand := feet + Vector3.UP * HAND
 	var middle := feet + Vector3.UP * maxf(HAND, radius + 0.15) + turn * Vector3.FORWARD * maxf(AHEAD, radius + 0.55)
 	var group := _group(set_out, orders, middle, turn)
 	group.how = "float" if plan.ball.falls() < FLOATS or orders.homing else "drop"
+	if plan.ball.can("air") and radius >= SpellField.ROOM and group.spots.size() == 1 and not orders.homing:
+		# Air that goes with them.
+		group.how = "round"
+		group.spots[0] = feet + Vector3.UP * Bubble.MIDDLE
+		return group
 	for n in group.spots.size():
 		group.spots[n] = _clear(hand, group.spots[n], radius)
+		if plan.ball.can("field") and radius >= SpellField.ROOM:
+			# A dome on the ground, to walk into.
+			group.spots[n].y = _ground(group.spots[n], feet.y) + SpellField.middle_above(radius)
 	return group
 
 
@@ -328,8 +354,8 @@ func _stood(orders: PagePlan.Orders, set_out: Dictionary, at: Vector3, normal: V
 		at.y = maxf(at.y, Matter.current.water_top(at))
 		normal = Vector3.UP
 	group.on_ground = normal.y >= 0.5
-	group.rises = group.on_ground
-	if group.on_ground and not under:
+	group.rises = group.on_ground and plan.ball.is_rock()
+	if group.on_ground and not under and not plan.ball.can("field"):
 		at = _off_the_feet(at, player.global_position, group.radius)
 	elif not group.on_ground:
 		at += normal * group.radius * 0.9
@@ -368,8 +394,9 @@ func _fill(group: Group, fit: Vector3i, at: Vector3, headroom: float) -> void:
 			var foot := at + group.turn * Vector3((x - (many.x - 1) / 2.0) * cell.x, 0, -z * apart)
 			if group.on_ground:
 				foot.y = _ground(foot, at.y)
+			var low := SpellField.middle_above(group.radius) if plan.ball.can("field") else cell.y * 0.5
 			for y in many.y:
-				group.spots.append(foot + Vector3.UP * (cell.y * (y + 0.5) if group.on_ground else apart * y))
+				group.spots.append(foot + Vector3.UP * (low + cell.y * y if group.on_ground else apart * y))
 				group.rows.append(y)
 
 
@@ -468,12 +495,23 @@ func make(group: Group, hand := Vector3.INF) -> void:
 			"float", "drop":
 				ball.start = hand.lerp(group.spots[n], 0.12) if hand != Vector3.INF else group.spots[n]
 		group.balls.append(ball)
-	if group.how == "stand" and plan.ball.is_solid():
-		world.add_child(SpellWall.new(self, group))
+	var field: SpellField = null
+	if plan.ball.can("field") and group.how in ["stand", "float"] and group.balls.size() > 1 and not group.orders.homing:
+		# One skin round all of them.
+		field = SpellField.new(group.balls.duplicate())
+		for ball in group.balls:
+			ball.field = field
+	if group.how == "stand" and plan.ball.is_rock():
+		var wall := SpellWall.new(self, group)
+		world.add_child(wall)
+		if field:
+			wall.add_child(field)
 	else:
+		if field:
+			world.add_child(field)
 		for ball in group.balls:
 			world.add_child(ball)
-	if group.how in ["stand", "float", "hand", "circle"]:
+	if group.how in ["stand", "float", "hand", "circle", "round"]:
 		for ball in group.balls:
 			keep(ball)
 	var leader := group.balls[floori(group.balls.size() / 2.0)]
@@ -561,7 +599,19 @@ func land(ball: SpellBall, hit: Dictionary) -> void:
 ## With more than one Homing it gives everything to this one, and goes on to the next.
 func pass_on(ball: SpellBall, hit: Dictionary) -> void:
 	world.add_child(SpellLook.burst(ball.ball, ball.radius * 0.7, hit.position, hit.normal))
-	Touch.of(ball, hit).go()
+	_give(ball, Touch.of(ball, hit))
+
+
+## What is in it comes out, through its field if it has one.
+func _give(ball: SpellBall, touch: Touch, reach := 0.0) -> void:
+	if is_instance_valid(ball.field):
+		ball.field.is_open = true
+	if reach > 0.0:
+		touch.spread(reach)
+	else:
+		touch.go()
+	if is_instance_valid(ball.field):
+		ball.field.is_open = false
 
 
 ## What balls of this casting are after already.
@@ -577,7 +627,7 @@ func claimed() -> Array[Scent]:
 func burst(ball: SpellBall, hit: Dictionary) -> void:
 	world.add_child(SpellLook.burst(ball.ball, ball.radius, hit.position, hit.normal))
 	Matter.current.stir(hit.position, ball.radius + 0.5)
-	Touch.of(ball, hit).go()
+	_give(ball, Touch.of(ball, hit))
 	ball.end()
 
 
@@ -652,7 +702,7 @@ func ring(ball: SpellBall) -> void:
 	touch.first = ball.rang_at.distance_to(ground.position) > reach * 0.7
 	if touch.first:
 		ball.rang_at = ground.position
-	touch.spread(reach)
+	_give(ball, touch, reach)
 	_run_out(touch, reach)
 
 

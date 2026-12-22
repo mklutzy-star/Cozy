@@ -65,6 +65,7 @@ func _ready() -> void:
 		_body.collision_layer = Matter.GROUND
 		_body.collision_mask = 0
 		_body.sync_to_physics = false
+		_body.set_meta("passing", true)
 		_part.shape = _box
 		_body.add_child(_part)
 		add_child(_body)

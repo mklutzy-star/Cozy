@@ -6,12 +6,17 @@ extends RefCounted
 ## earth and fire. Most of them only tell Matter what happened, and Matter knows the rest.
 
 ## The order they run in. What isn't listed has no part in a touch.
-const ORDER: Array[String] = ["blow", "soak", "chill", "steam", "rain", "spring", "grow", "sow", "land", "warm", "molten", "burn"]
+const ORDER: Array[String] = ["field", "blow", "soak", "chill", "steam", "rain", "spring", "grow", "sow", "land", "warm", "molten", "burn"]
 ## Seconds between two touches of something that stays.
 const EVERY := 0.25
 ## The most fires and the most drops from one touch.
 const MOST_FIRES := 6
 const MOST_DROPS := 60
+## How fast a field sends things off, and a boiler, in metres a second.
+const SHOVES := 4.0
+const BURSTS := 9.0
+## Seconds that nothing puts out what it has lit, with fire in a field.
+const KEEPS := 60.0
 ## Seconds until a heap has come up, and things can grow on it.
 const HEAPS := 0.85
 
@@ -124,6 +129,8 @@ func _things(reach: float) -> Array[Thing]:
 		if not thing.is_inside_tree():
 			continue
 		var middle := thing.middle()
+		if SpellField.parts(at, middle):
+			continue
 		if thing == body or middle.distance_to(at) < reach + thing.half_size() * 0.7 and (reach < 0.6 or Matter.current.ray(from, middle, Matter.GROUND).is_empty()):
 			near.append(thing)
 	return near
@@ -157,6 +164,37 @@ func _on_top(what: Callable) -> void:
 		var top := Matter.current.ray(at + Vector3.UP * 2.2, at + Vector3.DOWN * 4.0, Matter.GROUND)
 		if top:
 			what.call(at_ground(top)))
+
+
+# --- Space --------------------------------------------------------------------------------
+
+## A field that breaks shoves whatever is round it, and a boiler that bursts throws it.
+func _field() -> void:
+	if gentle or is_arrow:
+		return
+	var most := much("field")
+	if only:
+		only.sleeping = false
+		only.apply_central_impulse((way.normalized() + Vector3.UP * 0.2) * minf(only.mass, most) * SHOVES)
+		return
+	var hard := SHOVES
+	var reach := radius + 1.0
+	if ball.can("boiler"):
+		hard = BURSTS * sqrt(power)
+		reach = radius + 4.0
+		cast.world.add_child(Shapes.flash(at, Color("fff1d6"), 5.0, 10.0, 0.35))
+		cast.player.arm().shake(clampf(0.16 - 0.012 * at.distance_to(cast.player.global_position), 0.0, 0.14))
+		var gust := Gust.new()
+		gust.speed = hard + 6.0
+		gust.far = reach
+		gust.position = at
+		cast.world.add_child(gust)
+	for thing in _things(reach):
+		var out := thing.middle() - at
+		var weaker := 1.0 - 0.6 * clampf(out.length() / reach, 0.0, 1.0)
+		out.y = maxf(out.y, 0.0) + 0.3 * out.length() + 0.05
+		thing.sleeping = false
+		thing.apply_central_impulse(out.normalized() * minf(thing.mass, most) * hard * weaker)
 
 
 # --- Wind ---------------------------------------------------------------------------------
@@ -340,7 +378,7 @@ func wake(pot: Thing) -> void:
 
 ## Something grows here. What comes up depends on what is there.
 func plant(reach: float, on: Thing = null, ash := false) -> void:
-	var stays := INF if ball.can("root") else Growth.STAYS * power
+	var stays := INF if ball.can("root") or ball.can("glasshouse") else Growth.STAYS * power
 	var old := Growth.at_spot(at, on)
 	if old:
 		old.stays = maxf(old.stays, stays)
@@ -489,6 +527,7 @@ func _burn() -> void:
 	for thing in _things(radius + (0.06 if gentle else 0.3)):
 		if thing.afloat == null:
 			thing.flame_kind = kind
+			thing.fire_kept = KEEPS * power if ball.can("kept_fire") else 0.0
 		# The hotter it is, the less it minds frost and damp.
 		for n in clampi(roundi(hot), 1, 3):
 			if thing.lit or thing.burning >= 0.0 or thing.is_queued_for_deletion():
@@ -510,6 +549,8 @@ func _burn() -> void:
 		if off != Vector2.ZERO:
 			under = matter.ray(there + normal * 0.4, there - normal * 0.6, Matter.GROUND | Matter.BIG)
 		if under and not under.collider is Mound:
-			matter.heat_spot(under.position, under.normal, stuff if off == Vector2.ZERO else matter.stuff_of(under.collider, under.position), null, clampf(0.8 + 0.2 * hot, 0.7, 1.7) * (0.6 if size < 0 else 1.0), kind)
+			var blaze := matter.heat_spot(under.position, under.normal, stuff if off == Vector2.ZERO else matter.stuff_of(under.collider, under.position), null, clampf(0.8 + 0.2 * hot, 0.7, 1.7) * (0.6 if size < 0 else 1.0), kind)
+			if blaze and ball.can("kept_fire"):
+				blaze.keep_going(cast.clock if gentle and is_instance_valid(cast.clock) else null)
 	if kind == "flare" and not gentle:
 		cast.world.add_child(Shapes.flash(at + normal * 0.5, Color("fff4d8"), 6.0, 12.0, 0.5))

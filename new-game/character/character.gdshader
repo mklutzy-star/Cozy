@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, specular_disabled;
+#include "res://magic/fx.gdshaderinc"
 // Soft light with violet shadows and a coloured edge, over small unsmoothed textures.
 
 uniform sampler2D albedo : source_color, filter_nearest, repeat_disable;
@@ -14,6 +15,8 @@ uniform float rim = 0.35;
 uniform float stride = 0.0;
 uniform float flap = 0.0;
 uniform float hem_start = -10.0;
+// How much of it can't be seen, from 0 to 1.
+instance uniform float faded = 0.0;
 
 void vertex() {
 	float hang = max(hem_start - VERTEX.y, 0.0);
@@ -22,6 +25,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (faded > 0.0 && !shows(FRAGCOORD.xy, VIEWPORT_SIZE.y, 1.0 - faded)) {
+		discard;
+	}
 	// Vertex colours in a glTF are linear, but this renderer works in sRGB.
 	vec3 tint = OUTPUT_IS_SRGB ? pow(COLOR.rgb, vec3(1.0 / 2.2)) : COLOR.rgb;
 	vec3 color = tint * texture(albedo, UV).rgb;

@@ -39,6 +39,8 @@ var heat := 0.0
 var burning := -1.0
 ## How its flame looks, as Flame has it.
 var flame_kind := ""
+## Seconds that neither wind nor water can put its fire out.
+var fire_kept := 0.0
 var adrift := 0.0
 ## Seconds left of being wet, red-hot, or held fast by Mend.
 var damp := 0.0
@@ -267,7 +269,7 @@ func _flare() -> float:
 
 
 func put_out() -> void:
-	if is_kept():
+	if is_kept() or fire_kept > 0.0:
 		return
 	lit = false
 	burning = -1.0
@@ -324,6 +326,7 @@ func stick() -> void:
 ## Drying, cooling and coming loose.
 func settle(delta: float) -> void:
 	delta *= pace()
+	fire_kept = maxf(fire_kept - delta, 0.0)
 	if damp > 0.0:
 		damp -= delta
 		skin.set_shader_parameter("damp", clampf(damp / 20.0, 0.0, 1.0))

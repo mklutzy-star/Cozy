@@ -2,11 +2,23 @@ class_name SpellWall
 extends AnimatableBody3D
 ## Balls that can be stood on, as one solid body: a wall, a pillar, a step or a ledge. Out
 ## of the ground it rises, and lifts whoever stands there. In the air it forms in place.
+## With space in it, it weighs nothing: it drifts where they look while they ride on it.
 
 ## Metres a second that it rises.
 const RISES := 3.6
 ## Balls wider than this are round to walk on. Smaller ones make a flat top.
 const ROUND := 0.6
+## How fast it drifts, how fast it climbs and how fast it sets them down in the end, in
+## metres a second.
+const DRIFTS := 2.6
+const CLIMBS := 1.6
+const SETTLES := 2.4
+## How high it keeps above the ground or the water, and how high it can climb.
+const HOVERS := 0.2
+const HIGHEST := 14.0
+## How the camera is tilted when they look ahead, and how much more or less doesn't count.
+const LEVEL := -0.2
+const STEADY := 0.12
 
 var cast: PageCast
 var group: PageCast.Group
@@ -19,14 +31,21 @@ var _is_rising := false
 var _is_leaving := false
 ## The detective, while they are where it forms. It lets them out first.
 var _inside: Player
+## It weighs nothing, and this is where it is going.
+var _floats := false
+var _going := Vector3.ZERO
+## It isn't where it formed any more.
+var _has_left := false
 
 
 func _init(of: PageCast = null, its_group: PageCast.Group = null) -> void:
 	cast = of
 	group = its_group
 	collision_layer = Matter.GROUND
-	collision_mask = 0
+	_floats = of != null and of.plan.ball.can("floating_rock")
+	collision_mask = Matter.GROUND | Matter.BIG if _floats else 0
 	sync_to_physics = false
+	set_meta("passing", true)
 
 
 ## One for a single ball that has stopped in the air or against something.
@@ -98,8 +117,12 @@ func resize(ball: SpellBall) -> void:
 	box.position = ball.position + Vector3.UP * (top + foot) / 2.0
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	if Matter.current.paused:
+		return
 	if _inside == null:
+		if _floats and not _is_rising and balls:
+			_drift(delta)
 		return
 	var top := top_at(_inside.global_position)
 	if top > -INF and group.rises:
@@ -112,6 +135,96 @@ func _physics_process(_delta: float) -> void:
 	elif not _is_rising and top < _inside.global_position.y + 0.05:
 		_let_out()
 
+
+# --- A rock that weighs nothing ----------------------------------------------------------
+
+## It goes where they look, for as long as they stand still on it. Once the spell is over
+## it sets them down.
+func _drift(delta: float) -> void:
+	var player := cast.player
+	var wanted := Vector3.ZERO
+	var has_rider := _has_rider()
+	if _is_leaving:
+		wanted.y = -SETTLES
+	elif group.orders.stays:
+		return
+	elif has_rider and not (player.busy or player.aiming or player.pointing) and Input.get_vector("walk_left", "walk_right", "walk_forward", "walk_back").length() < 0.2:
+		var ahead := player.way_of(Vector2.UP)
+		var tilt := player.arm().rotation.x - LEVEL
+		wanted = ahead * DRIFTS
+		wanted.y = clampf(signf(tilt) * maxf(absf(tilt) - STEADY, 0.0) * 3.5, -1.0, 1.0) * CLIMBS
+		if not _has_left:
+			_has_left = true
+			cast.say("The rock floats", "Stand still and it goes where you look. Look up to climb, and walk to get off.")
+	var gap := _gap()
+	if _is_leaving:
+		wanted.y = maxf(wanted.y, -gap * 4.0 - 0.1)
+	elif _has_left:
+		wanted.y = maxf(wanted.y, clampf((HOVERS - gap) * 4.0, -DRIFTS, DRIFTS))
+		if gap > HIGHEST:
+			wanted.y = minf(wanted.y, 0.0)
+	_going = _going.move_toward(wanted, delta * 4.0)
+	var step := _clear_way(_going * delta, has_rider)
+	if _is_leaving and (gap < 0.03 or gap < 0.5 and step.y > -0.0005):
+		_break_up()
+		return
+	if step.length() < 0.0001:
+		return
+	global_position += step
+	for ball in balls:
+		ball.has_moved()
+
+
+func _has_rider() -> bool:
+	var feet := cast.player.global_position
+	return cast.player.is_on_floor() and absf(top_at(feet) - feet.y) < 0.3
+
+
+## How far its underside is above the ground or the water, here and a little further on.
+func _gap() -> float:
+	var low := INF
+	var out := group.radius
+	for ball in balls:
+		low = minf(low, ball.position.y - group.cell.y / 2.0)
+		out = maxf(out, Vector2(ball.position.x, ball.position.z).length() + group.radius)
+	var ahead := Vector3(_going.x, 0, _going.z).limit_length(1.0) * (out + 0.3)
+	var most := -INF
+	for from: Vector3 in [global_position, global_position + ahead]:
+		var ground := Matter.current.ray(from + Vector3.UP * 0.6, from + Vector3.DOWN * 60.0, Matter.GROUND, [get_rid()] as Array[RID])
+		most = maxf(most, maxf(ground.position.y if ground else -INF, Matter.current.water_top(from)))
+	return global_position.y + low - most
+
+
+## As much of a step as there is room for, for it and for whoever rides on it. It slides
+## along what is in the way.
+func _clear_way(step: Vector3, has_rider: bool) -> Vector3:
+	for n in 2:
+		var hit := move_and_collide(step, true, 0.01)
+		if hit == null:
+			break
+		if n == 1:
+			return Vector3.ZERO
+		step = step.slide(hit.get_normal())
+	if not has_rider or step.length() < 0.0001:
+		return step
+	var feet := cast.player.global_position
+	var past: Array[RID] = [get_rid()]
+	for high: float in [0.5, 1.1, 1.6]:
+		var from := feet + Vector3.UP * high
+		var bump := Matter.current.ray(from, from + step + Vector3(step.x, 0, step.z).normalized() * 0.36, Matter.GROUND | Matter.BIG, past)
+		if bump:
+			step = step.slide(Vector3(bump.normal.x, 0, bump.normal.z).normalized())
+	if step.y > 0.0 and Matter.current.ray(feet + Vector3.UP * 1.5, feet + Vector3.UP * (1.8 + step.y), Matter.GROUND | Matter.BIG, past):
+		step.y = 0.0
+	return step
+
+
+func _break_up() -> void:
+	for ball in balls.duplicate():
+		ball.end(0.4)
+
+
+# --- What becomes of it ------------------------------------------------------------------
 
 func is_moving() -> bool:
 	return _is_rising or _is_leaving
@@ -172,16 +285,18 @@ func lose(ball: SpellBall) -> void:
 		queue_free()
 
 
-## The spell is over. It goes back into the ground, or breaks up where it hangs.
+## The spell is over. It goes back into the ground, or breaks up where it hangs. A rock with
+## somebody on it comes down first.
 func leave() -> void:
 	if _is_leaving:
 		return
 	_is_leaving = true
-	if group.rises:
+	if _floats and _has_rider() and (_has_left or not group.rises):
+		return
+	if group.rises and not _has_left:
 		_move(position.y - _high - 0.2, clampf(_high / RISES * 1.4, 0.7, 3.0)).tween_callback(queue_free)
 	else:
-		for ball in balls.duplicate():
-			ball.end(0.4)
+		_break_up()
 
 
 func _move(to: float, seconds: float) -> Tween:

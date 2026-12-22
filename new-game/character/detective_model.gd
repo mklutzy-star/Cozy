@@ -96,6 +96,12 @@ func become(material: Material) -> void:
 	_coat = ShaderMaterial.new()
 
 
+## Only a ghost of them is left to see. 0 shows all of them.
+func fade(amount: float) -> void:
+	for part: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		part.set_instance_shader_parameter("faded", amount)
+
+
 ## Goes up or down something hand over hand. `moved` is how many metres. `over`
 ## goes from 0 to 1 as they push themselves up onto the top.
 func climb(moved: float, delta: float, over := 0.0) -> void:

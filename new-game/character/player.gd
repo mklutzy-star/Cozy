@@ -20,6 +20,9 @@ const WADING_DEPTH := 0.9
 const ANKLE_DEEP := 0.25
 const LOOK_SPEED := 0.0045
 const CLIMB_SPEED := 1.9
+## How fast water carries them up, and how much slower they are in it.
+const SWIMS_UP := 1.3
+const SWIMS := 0.6
 const MIN_ZOOM := 1.8
 const MAX_ZOOM := 7.0
 const SHOULDER := 0.5
@@ -49,6 +52,8 @@ var _yaw_before := 0.0
 var _over_shoulder := false
 var _last_dry_spot := Vector3.ZERO
 var _sinking := false
+## True while water holds them up, set at each moment by whatever has the water.
+var _swims := false
 ## Which side of the beanstalk they hang on, and how high their feet are.
 var _side := 0.0
 var _high := 0.0
@@ -86,6 +91,8 @@ func _physics_process(delta: float) -> void:
 		speed = minf(speed, WALK_SPEED)
 	if bubble:
 		speed *= bubble.pace()
+	if _swims:
+		speed *= SWIMS
 	var direction := way_of(stick)
 	var riding := carried != Vector3.INF
 
@@ -94,6 +101,9 @@ func _physics_process(delta: float) -> void:
 	flat = carried if riding else _keep_out_of_the_sea(flat)
 	carried = Vector3.INF
 	velocity = Vector3(flat.x, maxf(velocity.y - GRAVITY * delta, -0.8 if _sinking else -INF), flat.z)
+	if _swims:
+		velocity.y = move_toward(velocity.y, SWIMS_UP, GRAVITY * 1.5 * delta)
+		_swims = false
 	move_and_slide()
 	_push_things(flat)
 	_mind_deep_water()
@@ -103,7 +113,9 @@ func _physics_process(delta: float) -> void:
 		if found:
 			take_hold(found)
 
-	var travelled := Vector2(get_real_velocity().x, get_real_velocity().z).length()
+	# What carries them does the walking for them.
+	var gone := get_real_velocity() - get_platform_velocity()
+	var travelled := Vector2(gone.x, gone.z).length()
 	if aiming or pointing:
 		model.rotation.y = lerp_angle(model.rotation.y, _yaw.rotation.y, minf(TURN_SPEED * delta, 1.0))
 	elif flat.length() > 0.2 and (not riding or push > 0.1):
@@ -213,6 +225,11 @@ func lift(speed: float) -> void:
 	velocity.y = maxf(velocity.y, minf(velocity.y + 1.2, speed))
 
 
+## There is water all round them, to swim in.
+func swim() -> void:
+	_swims = true
+
+
 ## Which way the detective faces, on the level.
 func facing() -> Vector3:
 	return -model.global_basis.z.normalized()
@@ -273,11 +290,18 @@ func _process(delta: float) -> void:
 ## Remembers where they last stood safely, and notices when they are too deep.
 func _mind_deep_water() -> void:
 	if is_on_floor() and global_position.y > maxf(Matter.current.water_top(global_position), 0.0) - ANKLE_DEEP and not Ice.holds(global_position):
-		_last_dry_spot = global_position
+		if global_position.distance_to(_last_dry_spot) > 0.3 and _stands_for_good():
+			_last_dry_spot = global_position
 	elif global_position.y < _deepest(global_position) - 0.4 and not _sinking:
 		_sinking = true
 		busy = true
 		sank.emit()
+
+
+## What they stand on won't be gone in a moment, as something made by a spell would be.
+func _stands_for_good() -> bool:
+	var under := Matter.current.ray(global_position + Vector3.UP * 0.3, global_position + Vector3.DOWN * 0.3, Matter.GROUND)
+	return not under.is_empty() and not under.collider.has_meta("passing")
 
 
 ## Puts the detective back on their last footing.
@@ -303,7 +327,7 @@ func _keep_out_of_the_sea(move: Vector3) -> Vector3:
 
 ## The lowest they can stand at a spot, in the sea or in the tarn.
 func _deepest(spot: Vector3) -> float:
-	if bubble:
+	if bubble or SpellField.has_air(spot + Vector3.UP):
 		return Bubble.DEEPEST
 	return maxf(Matter.current.water_top(spot), 0.0) - WADING_DEPTH
 

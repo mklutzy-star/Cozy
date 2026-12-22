@@ -296,6 +296,11 @@ func is_solid() -> bool:
 	return not can("dust") and (has("earth") or has("nature") or can("chill"))
 
 
+## Nobody walks through this, not even whoever cast it.
+func is_rock() -> bool:
+	return is_solid() and (has("earth") or not has("space"))
+
+
 ## Its radius for a size: 0 as it is, -1 fits a keyhole, 1 can be walked into.
 func radius(size: int) -> float:
 	if size < 0:

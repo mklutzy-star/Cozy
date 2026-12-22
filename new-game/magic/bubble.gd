@@ -16,6 +16,9 @@ const SINKS := 1.4
 
 var player: Player
 var spell: LastingSpell
+var wide := WIDE
+## The skin of the spell that made it, if that has one. Otherwise it is a soap bubble.
+var field: SpellField
 var film := Film.new()
 
 var _bubbles: CPUParticles3D
@@ -30,21 +33,25 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	collision_layer = Matter.SHELL
 	var ball := SphereShape3D.new()
-	ball.radius = WIDE
+	ball.radius = wide
 	var shape := CollisionShape3D.new()
 	shape.shape = ball
 	add_child(shape)
-	skins.append(film.paint)
 	add_child(film)
-	film.blow_up(WIDE, 0.9)
-	var hands := (player.model.right_hand.global_position + player.model.left_hand.global_position) / 2.0
-	film.position = hands - global_position
-	create_tween().tween_property(film, "position", Vector3.ZERO, 0.3).set_trans(Tween.TRANS_SINE)
+	film.visible = field == null
+	if field:
+		film.wide = wide
+	else:
+		skins.append(film.paint)
+		film.blow_up(wide, 0.9)
+		var hands := (player.model.right_hand.global_position + player.model.left_hand.global_position) / 2.0
+		film.position = hands - global_position
+		create_tween().tween_property(film, "position", Vector3.ZERO, 0.3).set_trans(Tween.TRANS_SINE)
 	_bubbles = Shapes.sparks(Vector3(0, 0.15, 0), Color("e6f6fa"), 20, 0.3, 1.6, 0.036, -2.4)
 	_bubbles.one_shot = false
 	_bubbles.explosiveness = 0.0
 	_bubbles.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE_SURFACE
-	_bubbles.emission_sphere_radius = WIDE * 1.04
+	_bubbles.emission_sphere_radius = wide * 1.04
 	_bubbles.emitting = false
 	add_child(_bubbles)
 	var before := player.bubble
@@ -60,6 +67,13 @@ func _exit_tree() -> void:
 	if player.bubble == self:
 		player.bubble = null
 		Matter.current.keep_dry(Vector3.ZERO, 0.0)
+
+
+func touched(at: Vector3, force := 0.6) -> void:
+	if is_instance_valid(field):
+		field.touched(at, force)
+	else:
+		super(at, force)
 
 
 ## How fast they can walk in it. Water is hard to push aside.
@@ -87,8 +101,8 @@ func _physics_process(delta: float) -> void:
 		var splash := Shapes.sparks(at, Color("e6f6fa"), 34, 2.6, 0.8, 0.045, 7.0)
 		splash.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
 		splash.emission_ring_axis = Vector3.UP
-		splash.emission_ring_radius = WIDE
-		splash.emission_ring_inner_radius = WIDE * 0.9
+		splash.emission_ring_radius = wide
+		splash.emission_ring_inner_radius = wide * 0.9
 		get_parent().add_child(splash)
 	_deep = deep
 	_bubbles.emitting = deep > 1.0
@@ -100,7 +114,7 @@ func _physics_process(delta: float) -> void:
 		_since_look = 0.0
 		# A fire that it covers goes out for want of air.
 		for blaze in Matter.current.blazes:
-			if blaze.is_burning() and blaze.global_position.distance_to(global_position) < WIDE:
+			if blaze.is_burning() and blaze.global_position.distance_to(global_position) < wide:
 				blaze.put_out()
 
 
@@ -109,7 +123,7 @@ func _let_down() -> void:
 	player.velocity.y = maxf(player.velocity.y, -(SINKS if _deep > 0.5 else FALLS))
 	if player.is_on_floor():
 		if _drop < -1.2:
-			touched(global_position + Vector3.DOWN * WIDE, 1.0)
+			touched(global_position + Vector3.DOWN * wide, 1.0)
 		_drop = 0.0
 	else:
 		_drop = player.velocity.y
@@ -121,8 +135,8 @@ func _keep_out() -> void:
 		if not thing.is_inside_tree() or thing.freeze:
 			continue
 		var off := thing.middle() - global_position
-		var inside := WIDE + thing.half_size() * 0.4 - off.length()
-		if inside <= 0.0 or absf(off.y) > WIDE:
+		var inside := wide + thing.half_size() * 0.4 - off.length()
+		if inside <= 0.0 or absf(off.y) > wide:
 			continue
 		var out := Vector3(off.x, maxf(off.y, 0.0) * 0.3, off.z).normalized()
 		var want := maxf(player.velocity.dot(out), 0.0) + minf(inside * 6.0, 3.0)
@@ -131,18 +145,19 @@ func _keep_out() -> void:
 			thing.sleeping = false
 			thing.apply_central_impulse(out * minf(short * thing.mass, 2.5))
 			if thing.mass > 0.02 and short > 0.8:
-				touched(global_position + off.normalized() * WIDE, 0.35)
+				touched(global_position + off.normalized() * wide, 0.35)
 
 
 func _pop() -> void:
 	var under := _deep > Player.WADING_DEPTH
 	collision_layer = 0
 	_bubbles.emitting = false
-	film.pop()
+	if field == null:
+		film.pop()
 	if under:
 		# The air rushes up.
 		var rush := Shapes.sparks(Vector3.ZERO, Color("e6f6fa"), 60, 1.2, 1.4, 0.09, -4.0)
-		rush.emission_sphere_radius = WIDE * 0.8
+		rush.emission_sphere_radius = wide * 0.8
 		add_child(rush)
 	if player.bubble == self:
 		player.bubble = null

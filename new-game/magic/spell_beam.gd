@@ -18,6 +18,7 @@ var length := 1.0:
 ## Along y in here, which points to -z.
 var _line := Node3D.new()
 var _end := Node3D.new()
+var _bar: FieldSkin
 var _stretched: Array[Node3D] = []
 ## Rows of things, and how many of each there are to a metre.
 var _rows: Dictionary[MultiMesh, float] = {}
@@ -44,7 +45,7 @@ func _ready() -> void:
 	add_child(_line)
 	_line.add_child(_end)
 	var solid := ball.is_solid()
-	if solid:
+	if solid and (ball.has("earth") or ball.has("nature") or ball.can("chill")):
 		_stones()
 	var out := 0.62 if solid else 0.5
 	for element in Ball.ELEMENTS:
@@ -73,7 +74,10 @@ func _ready() -> void:
 			"dark":
 				_tube(element, wide * (out + (0.12 if ball.kinds() > 1 else 0.0)), 5.0, 0.5 if ball.kinds() > 1 else 0.0)
 			"space":
-				_tube(element, wide * (out + 0.36), 1.0, 0.0, 1.0)
+				if solid:
+					_slab()
+				else:
+					_tube(element, wide * (out + 0.36), 1.0, 0.0, 1.0)
 		out += 0.06
 	if not solid:
 		var splash := _show(SpellLook.card(), _crown())
@@ -104,6 +108,17 @@ func _reach() -> void:
 	for row: MultiMesh in _rows:
 		row.visible_instance_count = clampi(ceili(length * _rows[row]), 1, row.instance_count)
 	_end.position.y = length
+	if _bar:
+		_bar.paint.set_shader_parameter("until", length - _most / 2.0)
+
+
+## A bar of force: a flat field whose lines run along it, with its top where they walk.
+func _slab() -> void:
+	const THICK := 0.13
+	_bar = FieldSkin.new(Vector3(wide / 2.0 + 0.03, _most / 2.0, THICK), THICK * 0.9, ball)
+	_bar.position = Vector3(0, _most / 2.0, 0.01 - THICK)
+	_bar.paint.set_shader_parameter("grown", 1.0)
+	_line.add_child(_bar)
 
 
 ## Flattened balls, one against the other, near enough level to walk on.

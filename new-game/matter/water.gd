@@ -53,6 +53,9 @@ var _ice_to := Vector3.ZERO
 var _held: Array[Array] = []
 var _staying: Dictionary[int, bool] = {}
 
+## Drops in these fields hang in the air.
+var stopped: Array[SpellField] = []
+
 var _drop_at := PackedVector3Array()
 var _drop_speed := PackedVector3Array()
 var _drop_litres := PackedFloat32Array()
@@ -292,6 +295,9 @@ func _move_drops(delta: float) -> void:
 	var n := 0
 	while n < _drop_at.size():
 		var from := _drop_at[n]
+		if stopped and stopped.any(func(field: SpellField) -> bool: return field.holds(from)):
+			n += 1
+			continue
 		_drop_speed[n] += Vector3.DOWN * GRAVITY * delta
 		var to := from + _drop_speed[n] * delta
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Matter.GROUND | Matter.SMALL | Matter.BIG | Matter.BARRIER | Matter.SHELL))
@@ -304,7 +310,7 @@ func _move_drops(delta: float) -> void:
 		_remove_drop(n)
 		if hit and hit.collider is Ward:
 			hit.collider.touched(hit.position, 0.3)
-		if hit and hit.collider is Bubble:
+		if hit and (hit.collider is Bubble or hit.collider is SpellField):
 			# It runs off to the side.
 			add_drop(hit.position + hit.normal * 0.03, speed.slide(hit.normal) * 0.6 + hit.normal * 0.8, litres)
 		elif hit and hit.normal.y < 0.3 and to.y > -1.0:

@@ -199,7 +199,7 @@ func _nearest_fire(at: Vector3, half: float) -> Vector3:
 	for spot in warm_spots:
 		var to := Vector3(spot.x, spot.y, spot.z) - at
 		var felt := clampf(1.0 - (to.length() - half) / spot.w, 0.0, 1.0)
-		if felt > best.length():
+		if felt > best.length() and not SpellField.parts(at, at + to):
 			best = to.normalized() * felt if to.length() > 0.01 else Vector3.UP * felt
 	return best
 
@@ -216,9 +216,9 @@ func _warm(thing: Thing, small: Array[Vector3], big: Array[Vector3], delta: floa
 	if thing.afloat or not wick and not BURNS_FOR.has(stuff):
 		return
 	var at := thing.flame_point() if stuff != "wood" else thing.middle()
-	var by_big := big.any(func(flame: Vector3) -> bool: return at.distance_to(flame) < BLAZE_REACH + thing.half_size() * 0.6)
+	var by_big := big.any(func(flame: Vector3) -> bool: return at.distance_to(flame) < BLAZE_REACH + thing.half_size() * 0.6 and not SpellField.parts(at, flame))
 	var reach := FLAME_REACH + (0.1 if thing.id == "paper" else 0.0)
-	var by_small := stuff != "wood" and small.any(func(flame: Vector3) -> bool: return at.distance_to(flame) < reach)
+	var by_small := stuff != "wood" and small.any(func(flame: Vector3) -> bool: return at.distance_to(flame) < reach and not SpellField.parts(at, flame))
 	if not by_big and not by_small:
 		thing.heat = 0.0
 	elif thing.cold > 0.0:
@@ -297,7 +297,7 @@ func heat(thing: Thing, manner: Manner = null) -> void:
 ## Flame has it.
 func heat_spot(at: Vector3, normal: Vector3, stuff: String, manner: Manner = null, size := 1.0, kind := "") -> Blaze:
 	for thing in things.duplicate():
-		if thing.is_inside_tree() and thing.middle().distance_to(at) < 0.35:
+		if thing.is_inside_tree() and thing.middle().distance_to(at) < 0.35 and not SpellField.parts(at, thing.middle()):
 			heat(thing, manner)
 	heated.emit(at)
 	if stuff == "ice":
@@ -328,11 +328,11 @@ func heat_spot(at: Vector3, normal: Vector3, stuff: String, manner: Manner = nul
 func douse_near(at: Vector3, reach: float, manner: Manner = null) -> void:
 	doused.emit(at, reach)
 	for blaze in blazes:
-		if blaze.is_burning() and blaze.global_position.distance_to(at) < reach:
+		if blaze.is_burning() and blaze.global_position.distance_to(at) < reach and not SpellField.parts(at, blaze.global_position):
 			puff(blaze.global_position, Color("e8eef2"))
 			blaze.put_out()
 	for thing in things:
-		if thing.is_inside_tree() and thing.afloat == null and thing.middle().distance_to(at) < reach + thing.half_size() and _may(manner, thing):
+		if thing.is_inside_tree() and thing.afloat == null and thing.middle().distance_to(at) < reach + thing.half_size() and _may(manner, thing) and not SpellField.parts(at, thing.middle()):
 			douse(thing)
 
 
@@ -426,11 +426,11 @@ func _douse(thing: Thing) -> void:
 func freeze_near(at: Vector3, reach: float, manner: Manner = null) -> void:
 	doused.emit(at, reach)
 	for blaze in blazes:
-		if blaze.is_burning() and blaze.global_position.distance_to(at) < reach:
+		if blaze.is_burning() and blaze.global_position.distance_to(at) < reach and not SpellField.parts(at, blaze.global_position):
 			blaze.put_out()
 	water.freeze(at, reach, manner.lasts(STAYS_FROZEN) if manner else STAYS_FROZEN)
 	for thing in things:
-		if thing.is_inside_tree() and thing.afloat == null and thing.middle().distance_to(at) < reach + thing.half_size() * 0.5 and _may(manner, thing):
+		if thing.is_inside_tree() and thing.afloat == null and thing.middle().distance_to(at) < reach + thing.half_size() * 0.5 and _may(manner, thing) and not SpellField.parts(at, thing.middle()):
 			if (thing.lit or thing.burning >= 0.0) and not thing.facts.has("sheltered"):
 				_douse(thing)
 			thing.chill()
@@ -474,7 +474,7 @@ func blow_along(from: Vector3, to: Vector3, wide: float, speed: float) -> void:
 ## Whether something moves depends on its weight and the face it shows.
 func _feel_wind(thing: Thing, wind: Vector3) -> void:
 	thing.damp = minf(thing.damp, 3.0)
-	if thing.lit and not thing.facts.has("sheltered") and not thing.is_kept():
+	if thing.lit and not thing.facts.has("sheltered") and not thing.is_kept() and thing.fire_kept <= 0.0:
 		puff(thing.flame_point() + Vector3.UP * 0.05, Color("c9ccd0"))
 		thing.put_out()
 	if thing.freeze:
@@ -495,11 +495,7 @@ func _is_sheltered(from: Vector3, at: Vector3) -> bool:
 func _keep_in_world(thing: Thing, delta: float) -> void:
 	var at := thing.global_position
 	if at.y < 0.0 and not thing.sleeping:
-		# Archimedes: the push up equals the weight of the water pushed aside.
-		var tall := 0.15
-		var volume: float = thing.mass / float(DENSITY.get(thing.facts.stuff, 1000.0))
-		var push := minf(volume * WATER_DENSITY * clampf(-at.y / tall, 0.0, 1.0), thing.mass * 3.0) * 9.8
-		thing.apply_central_force(Vector3.UP * push - thing.linear_velocity * thing.mass * 3.0)
+		float_in(thing, 0.0)
 	if _island == null:
 		return
 	var ground := _island.height_at(at.x, at.z)
@@ -513,6 +509,16 @@ func _keep_in_world(thing: Thing, delta: float) -> void:
 		thing.linear_velocity = Vector3.ZERO
 		thing.global_position = thing.home + Vector3.UP * 0.1
 		thing.reset_physics_interpolation()
+
+
+## A thing in water that comes up to this height. Archimedes: the push up equals the weight
+## of the water pushed aside.
+func float_in(thing: Thing, top: float) -> void:
+	var tall := 0.15
+	var volume: float = thing.mass / float(DENSITY.get(thing.facts.stuff, 1000.0))
+	var push := minf(volume * WATER_DENSITY * clampf((top - thing.global_position.y) / tall, 0.0, 1.0), thing.mass * 3.0) * 9.8
+	thing.sleeping = false
+	thing.apply_central_force(Vector3.UP * push - thing.linear_velocity * thing.mass * 3.0)
 
 
 # --- Shared -----------------------------------------------------------------

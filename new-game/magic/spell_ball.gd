@@ -4,7 +4,7 @@ extends Node3D
 ## another. It feels its way ahead with a ball a little smaller than itself, so that it
 ## can't go through anything.
 
-enum Does {FORM, CIRCLE, ZAP, FLY, SEEK, FLOAT, STAND, FOLLOW}
+enum Does {FORM, CIRCLE, ZAP, FLY, SEEK, GUARD, FLOAT, STAND, FOLLOW}
 
 const STOPS := Matter.GROUND | Matter.SMALL | Matter.BIG | Matter.BARRIER | Matter.SHELL
 const FEELS := 0.8
@@ -31,6 +31,13 @@ const PIERCES := 5
 ## it goes for something that came near while it waited.
 const HOUND := 2.2
 const POUNCES := 7.0
+## A field gets in the way of what is flung at the detective this fast, and this far from
+## them.
+const GUARDS := 11.0
+const GUARDS_AT := 0.75
+## Fields that go round do the same: so many radians and metres a second.
+const WHIRLS := 12.0
+const LEAPS := 5.0
 ## Radians a second that it turns when thrown, and when it floats.
 const TURNS := PI
 const NIMBLE := 9.0
@@ -64,6 +71,8 @@ var place := Vector3.ZERO
 var velocity := Vector3.ZERO
 ## The wall it is part of.
 var wall: SpellWall
+## The force field round it, or round the wall that it is in.
+var field: SpellField
 ## What it is stuck in.
 var stuck_in: Node3D
 ## With Homing, what it is after.
@@ -146,10 +155,20 @@ func _ready() -> void:
 	if not wall:
 		global_transform = Transform3D(group.turn, start)
 		reset_physics_interpolation()
+	_put_in_a_field()
 
 
 func _exit_tree() -> void:
 	all.erase(self)
+
+
+## One that isn't in a wall has a field of its own.
+func _put_in_a_field() -> void:
+	if ball.can("field") and not is_instance_valid(field):
+		field = SpellField.new([self] as Array[SpellBall])
+		add_child(field)
+	if is_instance_valid(field):
+		_feeler.exclude = _feeler.exclude + [field.get_rid()]
 
 
 func _physics_process(delta: float) -> void:
@@ -168,10 +187,15 @@ func _physics_process(delta: float) -> void:
 			_fly(delta)
 		Does.SEEK:
 			_seek(delta)
+		Does.GUARD:
+			_guard(delta)
 		Does.FLOAT:
 			_float(delta)
 		Does.FOLLOW:
-			global_position = cast.player.model.right_hand.global_position + cast.player.facing() * 0.2
+			if group.how == "round":
+				global_position = cast.player.global_position + Vector3.UP * Bubble.MIDDLE
+			else:
+				global_position = cast.player.model.right_hand.global_position + cast.player.facing() * 0.2
 	if _is_gone:
 		return
 	if stuck_in:
@@ -190,7 +214,7 @@ func _physics_process(delta: float) -> void:
 
 
 func is_there() -> bool:
-	return (_does in [Does.CIRCLE, Does.FLOAT, Does.STAND, Does.FOLLOW] or _does == Does.SEEK and group.speed <= 0.0) and not _is_gone
+	return (_does in [Does.CIRCLE, Does.GUARD, Does.FLOAT, Does.STAND, Does.FOLLOW] or _does == Does.SEEK and group.speed <= 0.0) and not _is_gone
 
 
 ## How many times it has gone round so far.
@@ -202,15 +226,20 @@ func is_moving() -> bool:
 	return (_does in [Does.ZAP, Does.FLY] or _does == Does.SEEK and group.speed > 0.0) and not _is_gone
 
 
+## It isn't in one place.
+func goes() -> bool:
+	return is_moving() or _does in [Does.CIRCLE, Does.GUARD, Does.SEEK]
+
+
 ## What goes on for as long as it is there.
 func _live(delta: float) -> void:
 	if group.orders.linger and (wall == null or group.balls.size() < 2) and is_instance_valid(cast.clock) and cast.clock.lasts < INF:
 		radius = _base * (1.0 + LINGERS * (1.0 - cast.clock.left() / cast.clock.lasts))
 	_since_touch += delta
-	if _since_touch > Touch.EVERY and group.how != "hand" and _does != Does.SEEK and not (wall and wall.is_moving()):
+	if _since_touch > Touch.EVERY and group.how != "hand" and _does != Does.SEEK and not (wall and wall.is_moving()) and not _is_shut_in():
 		_since_touch = 0.0
 		_brush()
-	if _light and ball.can("blow"):
+	if _light and ball.can("blow") and not ball.can("field"):
 		_breathe(delta)
 	if group.orders.homing:
 		# With a beam, that does the hunting.
@@ -230,6 +259,11 @@ func warms() -> float:
 	return radius * 1.4 + 0.4 if ball.has("fire") and _does != Does.FORM and group.how != "hand" else 0.0
 
 
+## What is in a small field stays in it until that breaks. A big one is a room of its own.
+func _is_shut_in() -> bool:
+	return is_instance_valid(field) and stuck_in == null and (radius < SpellField.ROOM or ball.can("held_water") or ball.can("boiler"))
+
+
 ## A gentle touch of what is round it, and of what it lies on.
 func _brush() -> void:
 	_touches += 1
@@ -242,6 +276,11 @@ func _brush() -> void:
 	var lives := minf(cast.clock.lasts, 60.0) if is_instance_valid(cast.clock) else Ball.LIVES
 	touch.share = Touch.EVERY / lives if _touches % maxi(group.balls.size(), 1) == _which % maxi(group.balls.size(), 1) else 0.0
 	touch.go()
+
+
+## Its wall has taken it somewhere else.
+func has_moved() -> void:
+	_on = {}
 
 
 ## What is under it, or what it stuck to. In the air it is only where it is.
@@ -317,6 +356,15 @@ func _form() -> void:
 			_do(Does.FLOAT)
 		"hand":
 			_do(Does.FOLLOW)
+		"round":
+			_do(Does.FOLLOW)
+			var air := Bubble.new()
+			air.player = cast.player
+			air.spell = cast.clock
+			air.field = field
+			air.wide = radius
+			air.position = global_position
+			cast.world.add_child(air)
 		"circle":
 			_do(Does.CIRCLE)
 		"drop":
@@ -369,21 +417,47 @@ func centre() -> Vector3:
 
 ## Clockwise seen from above. Walls draw it in.
 func _circle(delta: float) -> void:
-	var goes := group.zaps > 0.0 or group.speed > 0.0
-	_round += delta / (group.turns[_which] * (0.5 if goes else 1.0))
+	var goes_off := group.zaps > 0.0 or group.speed > 0.0
+	_round += delta / (group.turns[_which] * (0.5 if goes_off else 1.0))
+	if _which == 0 and ball.can("field") and group.circles == cast.player:
+		_face_the_blow(delta)
 	var middle := centre()
-	var out := group.turn * Vector3(_off.x, 0, _off.z).normalized().rotated(Vector3.UP, -TAU * _round)
+	var out := group.turn * Vector3(_off.x, 0, _off.z).normalized().rotated(Vector3.UP, -TAU * _round - group.swung)
 	var full := Vector2(_off.x, _off.z).length()
-	var level := middle + Vector3.UP * _off.y
-	var wall_there := Matter.current.ray(level, level + out * (full + radius), Matter.GROUND | Matter.BARRIER)
+	var level := middle + Vector3.UP * (_off.y + group.raised)
+	var wall_there := Matter.current.ray(level, level + out * (full + radius), Matter.GROUND | Matter.BARRIER, group.fields())
 	var room := maxf(level.distance_to(wall_there.position) - radius, TIGHT) if wall_there else full
 	_out = move_toward(_out, minf(room, full), delta * 6.0)
 	var before := global_position
 	global_position = level + out * _out
 	velocity = (global_position - before) / delta
 	look.going = velocity
-	if goes and _round >= 1.0:
+	if goes_off and _round >= 1.0:
 		_go()
+
+
+## Shields whirl round to where something that is flung at the detective will come past.
+func _face_the_blow(delta: float) -> void:
+	var blow := Scent.first_blow(cast.player, _out)
+	if blow == Vector3.INF:
+		group.raised = move_toward(group.raised, 0.0, delta * 1.5)
+		return
+	var middle := centre()
+	var angle := atan2(blow.z - middle.z, blow.x - middle.x)
+	var turn := INF
+	var rise := 0.0
+	for other in group.balls:
+		if not is_instance_valid(other) or not other.is_there():
+			continue
+		var off := other.global_position - middle
+		var by := angle_difference(atan2(off.z, off.x), angle)
+		var up := blow.y - other.global_position.y
+		if absf(by) + absf(up) * 0.3 < absf(turn) + absf(rise) * 0.3:
+			turn = by
+			rise = up
+	if turn < INF:
+		group.swung += clampf(turn, -WHIRLS * delta, WHIRLS * delta)
+		group.raised += clampf(rise, -LEAPS * delta, LEAPS * delta)
 
 
 # --- There in a flash -----------------------------------------------------------------------
@@ -497,6 +571,9 @@ func _tire() -> void:
 # --- After something ------------------------------------------------------------------------
 
 func _follow_nose() -> void:
+	if ball.can("field") and group.speed <= 0.0 and group.zaps <= 0.0:
+		_do(Does.GUARD)
+		return
 	nose = SpellNose.new(self, group.scent if _which == floori(group.spots.size() / 2.0) else null)
 	if velocity == Vector3.ZERO and group.speed > 0.0:
 		velocity = global_position.direction_to(group.goal) * group.speed
@@ -562,6 +639,24 @@ func _seek(delta: float) -> void:
 		_tire()
 
 
+## A shield that floats at the detective's shoulder, until something is flung at them. Then
+## it gets in between. Its body does the rest.
+func _guard(delta: float) -> void:
+	var blow := Scent.first_blow(cast.player, GUARDS_AT + radius)
+	var to := _at_heel() if blow == Vector3.INF else blow
+	var fast := HOUND * 1.4 if blow == Vector3.INF else GUARDS
+	# Not all of them in the same place.
+	to += cast.player.facing().cross(Vector3.UP) * (_which - (group.spots.size() - 1) / 2.0) * radius * 1.9
+	var step := (to - global_position).limit_length(fast * delta)
+	velocity = step / delta
+	var hit := in_the_way(step) if step.length() > 0.0001 else {}
+	if hit and not hit.collider is Thing:
+		step = step.slide(hit.normal)
+		if in_the_way(step):
+			return
+	global_position += step
+
+
 ## With nothing to go for, it stays at the detective's shoulder like a dog at heel.
 func _at_heel() -> Vector3:
 	return cast.player.global_position + Vector3.UP * 1.35 + cast.player.facing().cross(Vector3.UP) * 0.75
@@ -598,14 +693,14 @@ func _lie_in_wait(delta: float) -> void:
 	if _since_sniff < SpellNose.SNIFFS or _which != floori(group.spots.size() / 2.0) and group.how != "circle":
 		return
 	_since_sniff = 0.0
-	var goes := self
+	var hound := self
 	var found := Scent.nearest(ball, global_position, Scent.NEAR + global_position.distance_to(group.spots[0]) * float(group.how != "circle"), cast.claimed(), cast.player)
 	if found == null:
 		return
 	for other in group.balls:
-		if is_instance_valid(other) and other.is_there() and other.global_position.distance_to(found.at()) < goes.global_position.distance_to(found.at()):
-			goes = other
-	goes.pounce(found)
+		if is_instance_valid(other) and other.is_there() and other.global_position.distance_to(found.at()) < hound.global_position.distance_to(found.at()):
+			hound = other
+	hound.pounce(found)
 
 
 ## Out of its place, and after something.
@@ -679,6 +774,11 @@ func _meet(hit: Dictionary) -> void:
 	if hit.collider is Thing:
 		var thing: Thing = hit.collider
 		thing.sleeping = false
+		if ball.can("field") and ball.kinds() == 1 and not group.is_arrow and thing.mass <= field.strength():
+			# With nothing in it to give, it takes along whatever is in its way.
+			field.shove(thing, velocity)
+			_feeler.exclude = _feeler.exclude + [thing.get_rid()]
+			return
 		if group.is_arrow and ball.can("blow") and _pierced < PIERCES:
 			# Wind goes right through, and on to the next.
 			_pierced += 1
@@ -712,13 +812,15 @@ func stay(hit := {}) -> void:
 		if hit.collider is Thing:
 			stuck_in = hit.collider
 			_stuck_at = stuck_in.global_transform.affine_inverse() * global_transform
+			if is_instance_valid(field):
+				field.wrap(hit.collider)
 	elif hit:
 		global_position = hit.position + hit.normal * radius * 0.9
 	_on = hit
 	velocity = Vector3.ZERO
 	look.going = Vector3.ZERO
 	_do(Does.STAND)
-	if ball.is_solid() and not stuck_in:
+	if ball.is_rock() and not stuck_in:
 		wall = SpellWall.around(self)
 	cast.keep(self)
 
@@ -734,6 +836,9 @@ func end(seconds := 0.12) -> void:
 		look.leave(seconds)
 	if is_instance_valid(wall):
 		wall.lose(self)
+	if is_instance_valid(field) and field.get_parent() == self:
+		field.reparent(cast.world)
+		field.leave()
 	queue_free()
 
 
@@ -794,16 +899,17 @@ func mix(what: Ball, its_power: float) -> void:
 	ball = ball.join(what)
 	power = maxf(power, its_power)
 	look.ball = ball
+	_put_in_a_field()
 	_shine()
 	if is_moving():
 		return
 	if is_instance_valid(wall):
-		if ball.is_solid() and not ball.can("molten") and not ball.can("mud"):
+		if ball.is_rock() and not ball.can("molten") and not ball.can("mud"):
 			return
 		# It can't hold up any more, so it runs out and leaves a hole.
 		wall.lose(self)
 		_leave_wall()
-	elif ball.is_solid() and _does == Does.STAND:
+	elif ball.is_rock() and _does == Does.STAND:
 		wall = SpellWall.around(self)
 
 

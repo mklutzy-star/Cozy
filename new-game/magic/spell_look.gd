@@ -30,8 +30,11 @@ const FLOWERS: Array[int] = [Growth.DAISY, Growth.THRIFT, Growth.BLUEBELL, Growt
 const NIGHT_FLOWERS: Array[int] = [Growth.BLUEBELL, Growth.MUSHROOM, Growth.LILY, Growth.SNOWDROP]
 ## What stands on a ball is in this many different places, so that a wall has some variety.
 const KINDS := 3
-## What is inside a field has to fit in it.
+## What is inside a field has to fit in it. In one that is big enough to walk into it hangs
+## near the top like a lamp, this far from its middle, and is no bigger than this.
 const IN_FIELD := 0.78
+const HANGS := 0.62
+const LAMP := 0.3
 ## How long the line behind it stays in the air, in seconds.
 const TAIL := 0.28
 
@@ -49,6 +52,7 @@ var radius := Ball.RADIUS:
 	set(value):
 		radius = maxf(value, 0.001)
 		_parts.scale = Vector3.ONE * radius
+		_fit()
 		if _heart:
 			# The star in the middle of an empty field stays small, so that it is in nobody's way.
 			_heart.scale = Vector3.ONE * minf(1.0, 0.3 / radius)
@@ -68,11 +72,19 @@ var strong := 0:
 		strong = value
 		if is_node_ready():
 			_build()
+## A field that somebody else draws has none here.
+var has_skin := true:
+	set(value):
+		has_skin = value
+		if is_node_ready():
+			_build()
 ## How much light it ought to give, from 0 for none to about 1.7, and of what colour.
 var glow := 0.0
 var glow_color := Color(1.0, 0.70, 0.38)
 
 var _parts := Node3D.new()
+## What is in it, without the field round that.
+var _inner := Node3D.new()
 ## The parts that turn with the ball. The others face the camera or stay upright.
 var _turning := Node3D.new()
 var _tail: Trail3D
@@ -83,7 +95,8 @@ var _leaving := false
 func _init(what: Ball, its_radius := Ball.RADIUS) -> void:
 	ball = what
 	radius = its_radius
-	_parts.add_child(_turning)
+	_inner.add_child(_turning)
+	_parts.add_child(_inner)
 	add_child(_parts)
 
 
@@ -196,23 +209,22 @@ static func skin_of_ring(what: Ball) -> ShaderMaterial:
 # --- What it is made of ------------------------------------------------------------------
 
 func _build() -> void:
-	for part in _parts.get_children() + _turning.get_children():
-		if part != _turning:
+	for part in _parts.get_children() + _inner.get_children() + _turning.get_children():
+		if part != _turning and part != _inner:
 			part.queue_free()
 	glow = 0.0
 	_heart = null
-	var inner := IN_FIELD if ball.has("space") else 1.0
+	_fit()
 	var bare := ball.kinds() - int(ball.has("space")) <= 0
 	if not bare:
-		_show(ball_mesh(), skin_of_ball(), _turning).scale = Vector3.ONE * inner
-		_crown(inner)
+		_show(ball_mesh(), skin_of_ball(), _turning)
+		_crown()
 	if ball.has("nature"):
-		_plants(inner)
+		_plants()
 	if ball.has("wind"):
-		_winds(inner)
+		_winds()
 	if ball.has("water") and ball.has("fire") and not ball.has("wind"):
-		var steam := _show_many(_crowd("steam", _steam_places), _skin("cloud", func() -> Dictionary: return {"steam": 1.0, "middle": Vector3(0.93, 0.95, 0.97)}), _parts)
-		steam.scale = Vector3.ONE * inner
+		_show_many(_crowd("steam", _steam_places), _skin("cloud", func() -> Dictionary: return {"steam": 1.0, "middle": Vector3(0.93, 0.95, 0.97)}), _inner)
 	if strong > 0:
 		_show(card(), shared("strong %d" % strong, func() -> ShaderMaterial:
 			var made := ShaderMaterial.new()
@@ -223,9 +235,19 @@ func _build() -> void:
 		if bare:
 			_heart = _show(_star_mesh(), shared("star white", func() -> Material: return Shapes.flat(Color(0.94, 1.0, 1.0))), _parts)
 			radius = radius
-		_show(_shell_mesh(), _skin("field", func() -> Dictionary: return {}), _parts).rotation = Vector3(0.18, 0, -0.34)
+		if has_skin:
+			_show(FieldSkin.ball_mesh(), _skin("field", func() -> Dictionary: return {}), _parts)
 		if ball.apart:
 			_show(_gate_mesh(), _skin("door", func() -> Dictionary: return {}), _parts).rotation = Vector3(-1.05, 0, -0.34)
+
+
+## How big what is in it is inside the field. A rock that they ride on fills all of it.
+func _fit() -> void:
+	var is_big := ball != null and ball.can("field") and not ball.can("floating_rock") and radius >= SpellField.ROOM
+	_inner.scale = Vector3.ONE * (LAMP / radius if is_big else IN_FIELD if ball and ball.has("space") else 1.0)
+	_inner.position = Vector3.UP * (HANGS if is_big else 0.0)
+	# A lamp that is only air or water has nothing to show in the middle of it.
+	_inner.visible = not (is_big and (ball.can("held_water") or ball.kinds() == 2 and ball.has("wind")))
 
 
 func skin_of_ball() -> ShaderMaterial:
@@ -252,7 +274,7 @@ func skin_of_plants() -> ShaderMaterial:
 
 
 ## What burns and shines round it.
-func _crown(inner: float) -> void:
+func _crown() -> void:
 	if not (ball.has("fire") or ball.has("light") or ball.has("dark")):
 		return
 	var world := ball.has("earth")
@@ -279,10 +301,10 @@ func _crown(inner: float) -> void:
 		elif ball.has("dark"):
 			values["halo"] = _tone(Color(0.52, 0.34, 0.92))
 			values["glow"] = 0.8 if ball.kinds() == 1 else 0.5
-		return values), _parts).scale = Vector3.ONE * 4.0 * inner
+		return values), _inner).scale = Vector3.ONE * 4.0
 	if ball.has("fire") and world and (ball.has("water") or ball.has("nature")):
 		# The flames of the volcano.
-		_show_many(_crowd("volcano", _volcano_places), skin_of_flames(), _turning).scale = Vector3.ONE * inner
+		_show_many(_crowd("volcano", _volcano_places), skin_of_flames(), _turning)
 	if ball.has("light") and not ball.has("dark"):
 		glow = 1.7
 		glow_color = Color(1.0, 0.92, 0.72)
@@ -291,16 +313,16 @@ func _crown(inner: float) -> void:
 		glow_color = Color(1.0, 0.70, 0.38)
 
 
-func _plants(inner: float) -> void:
+func _plants() -> void:
 	var world := ball.has("earth")
 	var night := ball.can("night_flowers")
 	var on := "world" if world else ("drop" if ball.has("water") else "bush")
-	_show_many(_crowd("%s %s" % [on, night], _plant_places.bind(on, night)), skin_of_plants(), _turning).scale = Vector3.ONE * inner
+	_show_many(_crowd("%s %s" % [on, night], _plant_places.bind(on, night)), skin_of_plants(), _turning)
 	if world:
-		_show_many(_crowd("trees", _tree_places), _skin("tree", func() -> Dictionary: return {"leaves": as_tones([Color(0.44, 0.65, 0.27), Color(0.60, 0.78, 0.35), Color(0.32, 0.52, 0.24)]), "snow": 1.0 if ball.can("chill") else 0.0}), _turning).scale = Vector3.ONE * inner
+		_show_many(_crowd("trees", _tree_places), _skin("tree", func() -> Dictionary: return {"leaves": as_tones([Color(0.44, 0.65, 0.27), Color(0.60, 0.78, 0.35), Color(0.32, 0.52, 0.24)]), "snow": 1.0 if ball.can("chill") else 0.0}), _turning)
 
 
-func _winds(inner: float) -> void:
+func _winds() -> void:
 	var alone := ball.kinds() - int(ball.has("space")) == 1
 	_show(_ribbon_mesh(alone), _skin("gust", func() -> Dictionary:
 		var pale := [Color(1.0, 1.0, 0.98), Color(0.88, 0.91, 0.89), Color(0.68, 0.74, 0.76)]
@@ -308,9 +330,9 @@ func _winds(inner: float) -> void:
 			pale = [Color(0.98, 0.90, 0.70), Color(0.88, 0.76, 0.52), Color(0.70, 0.56, 0.38)]
 		elif ball.has("fire") and not ball.has("water"):
 			pale = [Color(1.0, 0.93, 0.74), Color(1.0, 0.76, 0.40), Color(0.94, 0.48, 0.18)]
-		return {"pale": _tone(pale[0]), "tone": _tone(pale[1]), "dark": _tone(pale[2]), "cells": Vector2(4, 3), "torn": 0.12, "speed": 0.8, "pixels": Vector2(90, 9)}), _parts).scale = Vector3.ONE * inner
+		return {"pale": _tone(pale[0]), "tone": _tone(pale[1]), "dark": _tone(pale[2]), "cells": Vector2(4, 3), "torn": 0.12, "speed": 0.8, "pixels": Vector2(90, 9)}), _inner)
 	if ball.has("water"):
-		_show_many(_crowd("clouds", _cloud_places), _skin("cloud", func() -> Dictionary: return {"rain": 1.0, "top": Vector3(0.80, 0.85, 0.92), "middle": Vector3(0.64, 0.70, 0.80), "low": Vector3(0.50, 0.56, 0.67)} if ball.has("fire") else {"snow": 1.0}), _turning).scale = Vector3.ONE * inner
+		_show_many(_crowd("clouds", _cloud_places), _skin("cloud", func() -> Dictionary: return {"rain": 1.0, "top": Vector3(0.80, 0.85, 0.92), "middle": Vector3(0.64, 0.70, 0.80), "low": Vector3(0.50, 0.56, 0.67)} if ball.has("fire") else {"snow": 1.0}), _turning)
 
 
 ## The line it leaves in the air. When it stops, what is behind it wears away by itself.
@@ -559,29 +581,6 @@ static func _ribbon_mesh(alone: bool) -> Mesh:
 				for corner: int in [0, 1, 2, 2, 1, 3]:
 					tool.add_index(from + k * 2 + corner)
 			from += (CUTS + 1) * 2
-		return tool.commit())
-
-
-## The skin of a field. UV.y runs from pole to pole and UV.x round it.
-static func _shell_mesh() -> Mesh:
-	return shared("shell", func() -> Mesh:
-		var tool := SurfaceTool.new()
-		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-		const SIDES := 24
-		const RINGS := 14
-		for n in RINGS + 1:
-			var b := PI * n / RINGS
-			for k in SIDES + 1:
-				var a := TAU * k / SIDES
-				var way := Vector3(cos(a) * sin(b), -cos(b), sin(a) * sin(b))
-				tool.set_normal(way)
-				tool.set_uv(Vector2(float(k) / SIDES, float(n) / RINGS))
-				tool.add_vertex(way)
-		for n in RINGS:
-			for k in SIDES:
-				var i := n * (SIDES + 1) + k
-				for corner: int in [i, i + 1, i + SIDES + 1, i + 1, i + SIDES + 2, i + SIDES + 1]:
-					tool.add_index(corner)
 		return tool.commit())
 
 
