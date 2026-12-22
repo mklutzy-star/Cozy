@@ -24,6 +24,8 @@ var busy := false
 var aiming := false
 ## True while casting, which keeps the camera close.
 var casting := false
+## Set at each moment by whatever is carrying them: its speed over the ground.
+var carried := Vector3.INF
 
 var _look_touches: Dictionary[int, Vector2] = {}
 var _zoom := 3.6
@@ -49,11 +51,13 @@ func _physics_process(delta: float) -> void:
 	var speed := RUN_SPEED if push > 0.85 else WALK_SPEED * clampf(push / 0.6, 0.0, 1.0)
 	if aiming or Input.is_action_pressed("walk_slowly"):
 		speed = minf(speed, WALK_SPEED)
-	var direction := (_yaw.global_basis * Vector3(stick.x, 0, stick.y)).normalized()
+	var direction := way_of(stick)
+	var riding := carried != Vector3.INF
 
 	var sliding := is_on_floor() and (Ice.holds(global_position) or Frost.slippery(global_position))
 	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(direction * speed, (GRIP_ON_ICE if sliding else ACCELERATION) * delta)
-	flat = _keep_out_of_the_sea(flat)
+	flat = carried if riding else _keep_out_of_the_sea(flat)
+	carried = Vector3.INF
 	velocity = Vector3(flat.x, velocity.y - GRAVITY * delta, flat.z)
 	move_and_slide()
 	_push_things(flat)
@@ -62,10 +66,18 @@ func _physics_process(delta: float) -> void:
 	var travelled := Vector2(get_real_velocity().x, get_real_velocity().z).length()
 	if aiming:
 		model.rotation.y = lerp_angle(model.rotation.y, _yaw.rotation.y, minf(TURN_SPEED * delta, 1.0))
-	elif flat.length() > 0.2:
+	elif flat.length() > 0.2 and (not riding or push > 0.1):
 		model.rotation.y = lerp_angle(model.rotation.y, atan2(-flat.x, -flat.z), minf(TURN_SPEED * delta, 1.0))
 	# On ice the legs do what the thumb asks, not what the ground does.
-	model.animate(minf(travelled, speed) if sliding else travelled, delta, sliding and travelled > speed + 0.8)
+	if riding:
+		model.animate(0.0, delta, true)
+	else:
+		model.animate(minf(travelled, speed) if sliding else travelled, delta, sliding and travelled > speed + 0.8)
+
+
+## Which way over the ground the thumb asks to go.
+func way_of(stick: Vector2) -> Vector3:
+	return (_yaw.global_basis * Vector3(stick.x, 0, stick.y)).normalized()
 
 
 ## Rising air carries them up at this speed or faster.
@@ -125,11 +137,12 @@ func _process(delta: float) -> void:
 	model.visible = _arm.distance() > 0.45
 
 
-## Puts the detective back on their last footing if they tumble off a cliff into the sea.
+## Puts the detective back on their last footing if they fall into deep water.
 func _climb_out_of_deep_water() -> void:
-	if is_on_floor() and global_position.y > -WADING_DEPTH and not Ice.holds(global_position):
+	var deepest := _deepest(global_position)
+	if is_on_floor() and global_position.y > deepest and not Ice.holds(global_position):
 		_last_dry_spot = global_position
-	elif global_position.y < -WADING_DEPTH - 0.4:
+	elif global_position.y < deepest - 0.4:
 		global_position = _last_dry_spot
 		velocity = Vector3.ZERO
 		reset_physics_interpolation()
@@ -147,10 +160,15 @@ func _keep_out_of_the_sea(move: Vector3) -> Vector3:
 	return Vector3.ZERO
 
 
+## The lowest they can stand at a spot, in the sea or in the tarn.
+func _deepest(spot: Vector3) -> float:
+	return maxf(Matter.current.water_top(spot), 0.0) - WADING_DEPTH
+
+
 func _has_footing(spot: Vector3) -> bool:
 	var from := spot + Vector3.UP * 1.2
-	var to := Vector3(spot.x, -WADING_DEPTH, spot.z)
-	if global_position.y < -WADING_DEPTH + 0.1:
+	var to := Vector3(spot.x, _deepest(spot), spot.z)
+	if global_position.y < to.y + 0.1:
 		to.y = global_position.y # already deep: only shallower steps are safe
 	var ray := PhysicsRayQueryParameters3D.create(from, to, 1, [get_rid()])
 	return not get_world_3d().direct_space_state.intersect_ray(ray).is_empty()

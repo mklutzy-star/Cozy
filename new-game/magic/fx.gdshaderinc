@@ -44,3 +44,28 @@ mat4 upright(mat4 view, mat4 back, mat4 model) {
 	float tall = length(model[1].xyz);
 	return view * mat4(vec4(side * wide, 0.0), vec4(0.0, tall, 0.0, 0.0), vec4(normalize(cross(side, vec3(0.0, 1.0, 0.0))), 0.0), model[3]);
 }
+
+// Noise wound round an axis like a coil. `at.x` counts cells round it, `round`
+// of them to a turn, and each turn climbs `climb` cells.
+float coil(vec2 at, float round_it, float climb) {
+	vec2 cell = floor(at);
+	vec2 in_cell = fract(at);
+	in_cell = in_cell * in_cell * (3.0 - 2.0 * in_cell);
+	vec4 corner;
+	for (int n = 0; n < 4; n++) {
+		vec2 there = cell + vec2(float(n & 1), float(n >> 1));
+		float turns = floor(there.x / round_it);
+		corner[n] = hash(vec2(there.x - turns * round_it, there.y + turns * climb));
+	}
+	return mix(mix(corner.x, corner.y, in_cell.x), mix(corner.z, corner.w, in_cell.x), in_cell.y);
+}
+
+// How wide a whirlwind is at this height, from 0 at the foot to 1 at the top.
+float whirl_wide(float high) {
+	return 0.11 + 0.84 * pow(high, 1.45);
+}
+
+// How far its middle has swayed at this height.
+vec2 whirl_sway(float high, float time, vec2 lean) {
+	return vec2(sin(time * 2.1 + high * 3.4), cos(time * 1.7 + high * 3.9)) * 0.16 * high - lean * high * high;
+}

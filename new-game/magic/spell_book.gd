@@ -18,6 +18,7 @@ const SIGNED := {
 	"fire+push": {name = "Fire bolt", gesture = "throw", seal = "throw", does = "It flies straight and lights whatever can burn."},
 	"water+rest": {name = "Freeze", gesture = "press", does = "It turns water to ice you can walk on, and frosts anything else."},
 	"water+push": {name = "Water bolt", gesture = "throw", seal = "throw", does = "It flies straight and puts out fires."},
+	"wind+pull": {name = "Whirlwind", gesture = "sweep", does = "It spins up a whirlwind that goes where you look. Walk into it to ride."},
 	"wind+push": {name = "Gust", gesture = "halt", seal = "throw", does = "It blows hard the way you face. Small flames go out, big ones run."},
 	"earth+part": {name = "Open wall", gesture = "part", does = "It parts a wall like a curtain for half a minute."},
 	"earth+rise": {name = "Pillar", gesture = "raise", does = "It lifts the ground, and you with it."},
@@ -86,6 +87,10 @@ static func _signed_target(both: String, aim: Aim) -> Dictionary:
 			return {things = [] as Array[Thing], at = aim.point, label = "Throw it at the %s" % {"soil": "ground"}.get(stuff, stuff) if stuff else "Throw it"}
 		"wind+push":
 			return {things = [] as Array[Thing], at = aim.feet + Vector3(aim.way.x, 0, aim.way.z).normalized() * REACH, label = "Blow this way"}
+		"wind+pull":
+			var found := _on_ground(aim.spot(REACH, 1.8), 0.9, "Start a whirlwind")
+			found.merge(_open_water(aim), true)
+			return found
 		"earth+part":
 			return _on_wall(aim)
 		"earth+rise":

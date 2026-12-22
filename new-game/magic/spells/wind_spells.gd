@@ -8,6 +8,14 @@ static func cast(sign_name: String, power: int, target: Dictionary, caster: Spel
 	match sign_name:
 		"":
 			_sweep(target.at, words, caster)
+		"pull":
+			var whirl := Whirlwind.new()
+			whirl.player = caster.player
+			whirl.spell = SpellEffects.last("wind", "pull", Whirlwind.STAYS + 6.0 * (mini(power, 4) - 1), caster)
+			whirl.position = target.at
+			caster.add_child(whirl)
+			caster.add_child(Shapes.dust_ring(target.at + Vector3.UP * 0.1, Opening.DUST, 1.3, 18))
+			caster.hud.say("The whirlwind goes where you look", "With empty hands, tap Ride. It takes up fire, water and frost.")
 		"push":
 			_gust((target.at - caster.player.global_position).normalized(), power, words, caster)
 		"rise":
@@ -22,15 +30,17 @@ static func _sweep(heap: Vector3, words: Dictionary, caster: SpellCaster) -> voi
 	var reach := 6.0 if Inventory.current.find("besom") else 3.0
 	# It draws in whatever lies around the spot, a little more from their side.
 	var centre := heap + (caster.player.global_position - heap).limit_length(reach * 0.4)
-	for n in 4:
-		var band := SpellEffects.ribbon(_curl(TAU * n / 4.0, reach * 0.55, 0.12 + 0.13 * n), words.color)
+	var under := Matter.current.stuff_of(Matter.current.ground_body(), heap)
+	_draw_in_dust(heap, reach, under, caster)
+	for n in 6:
+		var band := SpellEffects.ribbon(_curl(TAU * n / 6.0, reach * (0.6 if n % 2 else 0.45), 0.1 + 0.11 * n), words.color)
 		caster.add_child(band)
 		band.global_position = heap
 		var skin: ShaderMaterial = band.material_override
 		var draw := caster.create_tween()
 		draw.tween_method(func(t: float) -> void:
 			skin.set_shader_parameter("head", t)
-			skin.set_shader_parameter("tail", t - 0.4), 0.0, 1.4, 1.5).set_delay(n * 0.08)
+			skin.set_shader_parameter("tail", t - 0.4), 0.0, 1.4, 1.3).set_delay(n * 0.09)
 		draw.tween_callback(band.queue_free)
 	for blaze: Blaze in Matter.current.blazes.duplicate():
 		if blaze.is_burning() and blaze.global_position.distance_to(centre) < reach:
@@ -41,6 +51,30 @@ static func _sweep(heap: Vector3, words: Dictionary, caster: SpellCaster) -> voi
 		if not Matter.current.paused:
 			Matter.current.blow(centre, reach, heap, 7.0)
 			ticks += 1
+
+
+## Dust runs in along the ground from all round, and spins up where it meets.
+static func _draw_in_dust(heap: Vector3, reach: float, under: String, caster: SpellCaster) -> void:
+	var twist := Whirl.new(under)
+	twist.tall = 0.95
+	twist.wide = 0.5
+	twist.flecks = 16
+	twist.position = heap
+	caster.add_child(twist)
+	twist.pass_by(1.1)
+	var dust := Shapes.dust_ring(heap + Vector3.UP * 0.12, twist.tones[1], reach * 0.7, 22)
+	dust.emission_ring_radius = reach * 0.8
+	dust.emission_ring_inner_radius = reach * 0.6
+	dust.radial_accel_min = -reach * 1.8
+	dust.radial_accel_max = -reach * 1.2
+	dust.tangential_accel_min = 2.0
+	dust.tangential_accel_max = 3.5
+	dust.damping_min = 0.0
+	dust.damping_max = 0.3
+	dust.scale_amount_min = 0.2
+	dust.scale_amount_max = 0.45
+	dust.explosiveness = 0.6
+	caster.add_child(dust)
 
 
 static func _curl(start: float, wide: float, high: float) -> Array[PackedVector3Array]:

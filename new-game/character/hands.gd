@@ -66,6 +66,8 @@ func _act_name(held: Thing) -> String:
 	if held == null:
 		if _target.has("label") and not Wisp.all.is_empty():
 			return "Send"
+		if Whirlwind.current and Whirlwind.current.can_be_ridden():
+			return "Ride"
 		return "Untie" if market.thread_tied and market.near_posts(player.global_position) else ""
 	if held.facts.has("spell"):
 		return "Cast"
@@ -90,6 +92,8 @@ func _on_act() -> void:
 			if _target.things:
 				errand.thing = _target.things[0]
 			Wisp.all[0].send(errand)
+		"Ride":
+			Whirlwind.current.fetch()
 		"Tie":
 			var thread := Inventory.current.held()
 			Inventory.current.lose(thread)
@@ -172,8 +176,9 @@ func _point(held: Thing) -> void:
 		if not _outlined.has(thing):
 			thing.outline(true)
 	_outlined = marked
-	hud.take.visible = _near != null or not _fixture.is_empty()
-	hud.take.text = _fixture.get("action", "Take")
+	var riding := _near == null and _fixture.is_empty() and Whirlwind.current != null and Whirlwind.current.riding
+	hud.take.visible = _near != null or not _fixture.is_empty() or riding
+	hud.take.text = "Step off" if riding else _fixture.get("action", "Take")
 
 
 ## With a wisp and empty hands: something it could be sent to set alight.
@@ -192,6 +197,9 @@ func _wisp_can_light(aim: Aim) -> bool:
 # --- Picking up ------------------------------------------------------------------
 
 func _on_take() -> void:
+	if hud.take.text == "Step off" and Whirlwind.current:
+		Whirlwind.current.step_off()
+		return
 	if _fixture and not _fixture.body.use(_fixture.leaf, player):
 		hud.say("You're in the doorway", "Step out of the way first.")
 	if _near == null:
