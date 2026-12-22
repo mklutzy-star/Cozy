@@ -15,7 +15,6 @@ _Last updated 22 December 2026._
 - **Items:** a writing table in the market with the quill, ink, paper, one helper item for each spell, a broken jug and a candle. 8 hotbar slots and 24 in the bag.
 - **Physics:** Jolt moves things. Our own rules add fire, wind, floating and wetting, and our own water engine makes water flow, splash, pool and soak away.
 - **Start:** in the market, at (290, -12), facing north to the table.
-- **Download:** the zip must stay under about 7 MB, the limit for uploads to Google Drive from these chats. It is 7.1 MB now, so keep new models and textures small.
 
 ## Not in the game yet
 

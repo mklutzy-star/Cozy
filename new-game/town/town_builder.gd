@@ -64,7 +64,7 @@ func _build() -> Error:
 	var error := scene.pack(root)
 	root.free()
 	if error == OK:
-		error = ResourceSaver.save(scene, "res://town/town.scn")
+		error = ResourceSaver.save(scene, "res://town/town.scn", ResourceSaver.FLAG_COMPRESS)
 	return error
 
 
