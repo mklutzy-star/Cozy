@@ -203,7 +203,8 @@ func _cut_mesh(part: MeshInstance3D, hole: AABB) -> ArrayMesh:
 				for k in range(1, piece.size() - 1):
 					kept.append_array([first, first + k, first + k + 1])
 		if kept.is_empty():
-			continue
+			# Materials go by surface number, so an empty surface keeps its place.
+			kept = PackedInt32Array([0, 0, 0])
 		arrays[Mesh.ARRAY_INDEX] = kept
 		made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		made.surface_set_material(made.get_surface_count() - 1, part.get_active_material(surface))
@@ -291,6 +292,9 @@ func _cut_shape(from: CollisionShape3D, hole: AABB) -> void:
 		return
 	from.disabled = true
 	_shapes.append(from)
+	if from.get_parent() is DoorsAndWindows:
+		# A door in the way is gone until the wall closes.
+		return
 	_solid(kept)
 
 

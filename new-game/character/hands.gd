@@ -15,6 +15,8 @@ const AHEAD := 0.7
 
 var _shown: Thing
 var _near: Thing
+## The door or window in reach, from DoorsAndWindows.pick.
+var _fixture := {}
 var _outlined: Array[Thing] = []
 ## What the held spell would act on, from SpellBook.target.
 var _target := {}
@@ -123,6 +125,7 @@ func _stop_aiming() -> void:
 ## Works out what the crosshair is on, for the hand and for a held spell.
 func _point(held: Thing) -> void:
 	_near = null
+	_fixture = {}
 	_target = {}
 	var marked: Array[Thing] = []
 	var spell: String = held.facts.get("spell", "") if held else ""
@@ -133,6 +136,8 @@ func _point(held: Thing) -> void:
 		var seen := aim.pick(SEEN, func(t: Thing) -> bool: return not t.facts.has("fixed") and t.burning < 0.0)
 		if seen and aim.away(seen.middle()) < ARM and not player.aiming:
 			_near = seen
+		elif not player.aiming:
+			_fixture = DoorsAndWindows.pick(aim)
 		if spell:
 			_target = SpellBook.target(spell, held.facts.sign, aim, market)
 			marked.assign(_target.get("things", []))
@@ -140,6 +145,8 @@ func _point(held: Thing) -> void:
 		elif _near:
 			marked.append(_near)
 			hud.crosshair.show_target(_near.facts.name, true)
+		elif _fixture:
+			hud.crosshair.show_target(_fixture.name, true)
 		else:
 			hud.crosshair.show_target(seen.facts.name + ", too far to reach" if seen else "", false)
 	if _target.has("label"):
@@ -153,13 +160,15 @@ func _point(held: Thing) -> void:
 		if not _outlined.has(thing):
 			thing.outline(true)
 	_outlined = marked
-	hud.take.visible = _near != null
-	hud.take.text = "Take"
+	hud.take.visible = _near != null or not _fixture.is_empty()
+	hud.take.text = _fixture.get("action", "Take")
 
 
 # --- Picking up ------------------------------------------------------------------
 
 func _on_take() -> void:
+	if _fixture and not _fixture.body.use(_fixture.leaf, player):
+		hud.say("You're in the doorway", "Step out of the way first.")
 	if _near == null:
 		return
 	var thing := _near

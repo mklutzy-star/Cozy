@@ -11,6 +11,7 @@ _Last updated 22 December 2026._
 - **Church grounds:** a finished, textured church, nuns' house, maids' house, priest's house and orphanage at (252, -129), with empty rooms and attics to walk through. The church tower can be climbed to the belfry, and its clock on the south side really runs (`tower_clock.gd`; set `hours` once the game has its own time).
 - **Castle:** the capital's castle on Castle Hill at (432, -109), textured. The outer walls are hollow, with a passage inside, six round towers to climb and a wall walk on top. The buildings are outsides only with shut doors: wall and towers, gatehouse, capital's office, council hall, soldiers' quarters, officers' quarters and a training yard.
 - **Detective's house:** building 279 on the High Street at (397, 5), textured, with rooms on four levels to walk through and no furniture.
+- **Doors and windows:** in the detective's house, the church grounds and the castle's walls and gate, 206 parts open and close with the Take button, which then says Open or Close. Their glass is see-through. Doors start shut, except the church's big doors and the castle gate. The castle's five buildings and the plain blocks have no rooms, so theirs stay shut. New models list their openings in a glTF note (see `town/doors_and_windows.gd`).
 - **Fire:** burns wood, paper, thread and grass and spreads to what is beside it. Water puts it out. Light wind feeds it, hard wind blows small flames out and drives big ones along. Burnt market goods come back once the detective is 40 m away.
 - **Detective:** an original character in the style of PlayStation 2 anime games, with a bowler hat and cape coat. They can walk, run, look around and zoom.
 - **Magic:** seven spells drawn on paper with a quill: Kindle (fire), Fill (water), Mend (earth), Sweep (wind), Keep company (spirit), Threshold (barrier) and Quicken (nature). They work on anything, and what happens depends on what it is made of. Signs drawn round the mark change the spell: Fire bolt, Water bolt, Gust, Open wall, Pillar and Updraft. A drawn spell is kept as an item until it is cast. Each burns its paper differently. The last three keep their paper while they last.
@@ -57,6 +58,7 @@ The game's name, every place name, the name "waking ink", and the late Victorian
 | Hotbar, bag and buttons | `ui/hud.gd` |
 | Church grounds model | `town/church-grounds/` |
 | Detective's house model | `town/detectives-house/` |
+| Doors, windows and glass | `town/doors_and_windows.gd`, `town/glass.gdshader` |
 | Castle model, which shares the church's textures | `town/castle/` |
 | Rules | `CLAUDE.md` |
 | Research and sources | `docs/research/` |
