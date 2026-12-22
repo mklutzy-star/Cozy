@@ -45,6 +45,9 @@ func take(thing: Thing) -> bool:
 		return false
 	thing.outline(false)
 	thing.freeze = false
+	thing.stuck = 0.0
+	thing.came_from = thing.global_position
+	thing.story = "This is where you picked it up."
 	thing.get_parent().remove_child(thing)
 	slots[free] = thing
 	changed.emit()

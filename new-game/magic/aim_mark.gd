@@ -29,13 +29,12 @@ func _ready() -> void:
 
 func show_for(target: Dictionary, color: Color) -> void:
 	_ring.visible = target.has("wide")
-	_pane.visible = target.has("gap")
+	_pane.visible = target.has("pane")
 	_skin.albedo_color = Color(color, 0.5)
 	if _ring.visible:
-		_ring.global_position = target.at + Vector3.UP * 0.04
-		_ring.scale = Vector3(target.wide, 1, target.wide)
+		_ring.global_transform = Transform3D(Shapes.upright_on(target.normal).scaled_local(Vector3(target.wide, 1, target.wide)), target.at + target.normal * 0.04)
 	if _pane.visible:
-		var gap: Dictionary = target.gap
+		var gap: Dictionary = target.pane
 		_pane.global_transform = Transform3D(gap.turn, gap.at + Vector3.UP * gap.tall / 2.0)
 		(_pane.mesh as QuadMesh).size = Vector2(gap.wide, gap.tall)
 

@@ -24,6 +24,11 @@ static func outline() -> ShaderMaterial:
 	return _outline
 
 
+## Turned so that up points away from a surface.
+static func upright_on(normal: Vector3) -> Basis:
+	return Basis(Quaternion(Vector3.UP, normal)) if normal.dot(Vector3.UP) > -0.99 else Basis(Vector3.RIGHT, PI)
+
+
 ## A level twelve-sided disc, one metre in radius.
 static func disc() -> ArrayMesh:
 	if _disc == null:

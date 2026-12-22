@@ -20,6 +20,7 @@ func _ready() -> void:
 	page.closed.connect(_stop_drawing)
 	page.paper.mark_read.connect(_on_mark_read)
 	page.paper.ring_closed.connect(_keep)
+	page.paper.signs_read.connect(_on_signs_read)
 	page.paper.hint.connect(hud.say)
 	var quad := QuadMesh.new()
 	quad.size = SHEET
@@ -64,7 +65,17 @@ func begin() -> void:
 
 func _on_mark_read(spell: String) -> void:
 	var words: Dictionary = SpellBook.SPELLS[spell]
-	hud.say("%s: %s" % [words.element, words.name], words.does + " Now draw the ring.")
+	hud.say("%s: %s" % [words.element, words.name], words.does + " Add a sign to change it, or draw the ring.")
+
+
+func _on_signs_read(sign_name: String, count: int) -> void:
+	var spell := page.paper.mark
+	if SpellBook.SIGNED.has(spell + "+" + sign_name):
+		var words := SpellBook.words(spell, sign_name)
+		hud.say(words.name if count < 2 else "%s, %d signs" % [words.name, count], words.does + " Now draw the ring.")
+	else:
+		page.paper.forget_signs()
+		hud.say("Nothing happens to the ink", "%s doesn't change %s yet." % [SignReader.NAMES[sign_name], SpellBook.SPELLS[spell].name])
 
 
 func _stop_drawing() -> void:
@@ -84,8 +95,9 @@ func _close_page() -> void:
 
 ## The ring is closed: the drawn sheet goes into the bag, ready to cast.
 func _keep() -> void:
-	var words: Dictionary = SpellBook.SPELLS[page.paper.mark]
-	var drawn := _make_spell(page.paper.mark, page.paper.strokes())
+	var signs := SignReader.strongest(page.paper.sign_strokes())
+	var drawn := _make_spell(page.paper.mark, page.paper.strokes(), signs[0], signs[1])
+	var words := SpellBook.words(page.paper.mark, signs[0])
 	Inventory.current.use_sheet_and_dip()
 	_stop_drawing()
 	market.add_child(drawn)
@@ -99,23 +111,27 @@ func _keep() -> void:
 
 
 ## A spell with its mark drawn perfectly, for testing.
-func ready_made(spell: String) -> Thing:
+func ready_made(spell: String, sign_name := "") -> Thing:
 	var strokes: Array[PackedVector2Array] = []
 	for line: PackedVector2Array in MarkReader.marks[spell]:
 		strokes.append(line * Transform2D(0.0, Vector2.ONE * 0.6, 0.0, Vector2.ZERO))
+	if sign_name:
+		strokes.append_array(SignReader.model(sign_name))
 	var ring := PackedVector2Array()
 	for n in 49:
 		ring.append(Vector2.from_angle(TAU * n / 48.0))
 	strokes.append(ring)
-	return _make_spell(spell, strokes)
+	return _make_spell(spell, strokes, sign_name, 1)
 
 
 ## A drawn sheet as an item.
-func _make_spell(spell: String, strokes: Array[PackedVector2Array]) -> Thing:
-	var words: Dictionary = SpellBook.SPELLS[spell]
+func _make_spell(spell: String, strokes: Array[PackedVector2Array], sign_name: String, power: int) -> Thing:
+	var words := SpellBook.words(spell, sign_name)
 	var ink := _ink_on_sheet(strokes)
 	var drawn := Items.make("spell")
 	drawn.facts.spell = spell
+	drawn.facts.sign = sign_name
+	drawn.facts.power = power
 	drawn.facts.name = words.name
 	drawn.note = words.does + " Hold Cast to aim, and let go to cast."
 	drawn.skin = _sheet_skin.duplicate()
@@ -133,7 +149,9 @@ func _make_spell(spell: String, strokes: Array[PackedVector2Array]) -> Thing:
 ## Casts a drawn spell, and uses it up.
 func cast(drawn: Thing, target: Dictionary) -> void:
 	var spell: String = drawn.facts.spell
-	var words: Dictionary = SpellBook.SPELLS[spell]
+	var sign_name: String = drawn.facts.sign
+	var power: int = drawn.facts.power
+	var words := SpellBook.words(spell, sign_name)
 	player.busy = true
 	for name_of_it: String in ["ink", "glow", "element"]:
 		_sheet_skin.set_shader_parameter(name_of_it, drawn.skin.get_shader_parameter(name_of_it))
@@ -155,9 +173,15 @@ func cast(drawn: Thing, target: Dictionary) -> void:
 	if spell in ["fire", "spirit", "barrier", "nature"]:
 		add_child(Shapes.burst(_sheet.global_position, words.color, 10, 0.02, 0.5, 0.8))
 	await get_tree().create_timer(0.4).timeout
-	if spell in ["fire", "water", "earth"]:
-		await _send_spark(target.at, words.color)
-	if words.has("keeps_paper"):
+	if spell in ["fire", "water", "earth"] and sign_name != "push":
+		await _send_spark(target.at + target.get("normal", Vector3.UP) * 0.12, words.color)
+	if sign_name:
+		SpellEffects.play_signed(spell + "+" + sign_name, power, target, self, _sheet.global_position)
+		if spell == "wind":
+			_tear_up(target.at)
+		await get_tree().create_timer(0.6).timeout
+		_leave_behind(spell)
+	elif words.has("keeps_paper"):
 		SpellEffects.play(spell, target, self, _let_sheet_go(words))
 	else:
 		SpellEffects.play(spell, target, self, null)
@@ -184,7 +208,6 @@ func _send_spark(to: Vector3, color: Color) -> void:
 	spark.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(spark)
 	var from := _sheet.global_position
-	to += Vector3.UP * 0.12
 	var high := from.distance_to(to) * 0.08
 	var fly := create_tween()
 	fly.tween_method(func(t: float) -> void: spark.global_position = from.lerp(to, t) + Vector3.UP * high * sin(t * PI),

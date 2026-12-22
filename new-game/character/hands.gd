@@ -134,15 +134,15 @@ func _point(held: Thing) -> void:
 		if seen and aim.away(seen.middle()) < ARM and not player.aiming:
 			_near = seen
 		if spell:
-			_target = SpellBook.target(spell, aim, market)
+			_target = SpellBook.target(spell, held.facts.sign, aim, market)
 			marked.assign(_target.get("things", []))
-			hud.crosshair.show_target(_target.get("label", _target.get("why", "")), not _target.has("why"), SpellBook.SPELLS[spell].color)
+			hud.crosshair.show_target(_target.get("label", _target.get("why", "")), _target.has("label"), SpellBook.SPELLS[spell].color)
 		elif _near:
 			marked.append(_near)
 			hud.crosshair.show_target(_near.facts.name, true)
 		else:
 			hud.crosshair.show_target(seen.facts.name + ", too far to reach" if seen else "", false)
-	if spell and not _target.is_empty() and not _target.has("why"):
+	if _target.has("label"):
 		_aim_mark.show_for(_target, SpellBook.SPELLS[spell].color)
 	else:
 		_aim_mark.clear()

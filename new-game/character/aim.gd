@@ -13,6 +13,8 @@ var way: Vector3
 var feet: Vector3
 ## The first solid surface under the crosshair, or empty air at FAR metres.
 var point: Vector3
+## What the ray hit: {position, normal, collider}, or empty.
+var hit: Dictionary
 
 
 static func from(player: Player) -> Aim:
@@ -23,8 +25,8 @@ static func from(player: Player) -> Aim:
 	aim.feet = player.global_position
 	# Start level with the detective, so nothing between them and the camera counts.
 	var start := aim.eye + aim.way * maxf((aim._chest() - aim.eye).dot(aim.way), 0.0)
-	var hit := Matter.current.ray(start, start + aim.way * FAR, Matter.GROUND | Matter.BIG)
-	aim.point = hit.position if hit else start + aim.way * FAR
+	aim.hit = Matter.current.ray(start, start + aim.way * FAR, Matter.GROUND | Matter.BIG)
+	aim.point = aim.hit.position if aim.hit else start + aim.way * FAR
 	return aim
 
 
@@ -52,13 +54,16 @@ func away(spot: Vector3) -> float:
 
 
 ## The spot under the crosshair, brought to within reach and out of any wall.
-func spot(reach: float) -> Vector3:
+func spot(reach: float, least := 0.6) -> Vector3:
 	var flat := Vector3(point.x - feet.x, 0, point.z - feet.z)
-	var level := flat.limit_length(maxf(minf(flat.length() - 0.2, reach), 0.6))
+	if flat.length() < least:
+		flat = Vector3(way.x, 0, way.z).normalized() * least
+	var from_wall := 0.2 if hit and hit.normal.y < 0.5 else 0.0
+	var level := flat.normalized() * clampf(flat.length() - from_wall, least, maxf(reach, least))
 	var top := feet + level + Vector3.UP * (lerpf(1.2, point.y - feet.y + 1.2, clampf(level.length() / maxf(flat.length(), 0.01), 0.0, 1.0)))
 	top.y = clampf(top.y, feet.y + 0.6, feet.y + 4.0)
-	var hit := Matter.current.ray(top, top + Vector3.DOWN * 6.0, Matter.GROUND)
-	return hit.position if hit else feet + level
+	var under := Matter.current.ray(top, top + Vector3.DOWN * 6.0, Matter.GROUND)
+	return under.position if under else feet + level
 
 
 func _chest() -> Vector3:

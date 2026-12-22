@@ -66,6 +66,11 @@ func _physics_process(delta: float) -> void:
 	model.animate(travelled, delta)
 
 
+## Rising air carries them up at this speed or faster.
+func lift(speed: float) -> void:
+	velocity.y = maxf(velocity.y, minf(velocity.y + 1.2, speed))
+
+
 ## Which way the detective faces, on the level.
 func facing() -> Vector3:
 	return -model.global_basis.z.normalized()

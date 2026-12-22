@@ -16,8 +16,16 @@ const LAID_OUT := [
 ]
 ## Without these there is no magic, so the table never stays empty of them.
 const RESTOCKED := ["quill", "ink", "paper", "thread"]
+## Things on the ground: [item, place, turn].
+const STOOD_OUT := [
+	["chair", Vector2(290, -15.75), Vector3.ZERO], ["pail", Vector2(291.1, -15.9), Vector3(0, 0.4, 0)],
+	["besom", Vector2(289.42, -15.72), Vector3(-0.42, 0, 0)],
+]
+## Anything else that was burnt or used up comes back once nobody is looking.
+const AWAY := 40.0
 
 @export var island: Island
+@export var player: Player
 
 var thread_tied := false
 var _thread_line: MeshInstance3D
@@ -30,6 +38,7 @@ func _ready() -> void:
 	table.name = "Table"
 	table.collision_layer = Matter.BIG
 	table.position = _on_ground(TABLE)
+	table.set_meta("stuff", "wood")
 	table.add_child(_model("table"))
 	_block(table, Vector3(1.4, 0.04, 0.75), Vector3(0, 0.74, 0))
 	for x: float in [-0.62, 0.62]:
@@ -40,11 +49,8 @@ func _ready() -> void:
 		_add_post(spot)
 	for item: Array in LAID_OUT:
 		_lay_out(item)
-	_place("chair", _on_ground(Vector2(290, -15.75)), Vector3.ZERO)
-	_place("pail", _on_ground(Vector2(291.1, -15.9)), Vector3(0, 0.4, 0))
-	# The besom leans on the table until somebody takes it.
-	var besom := _place("besom", _on_ground(Vector2(289.42, -15.72)), Vector3(-0.42, 0, 0))
-	besom.freeze = true
+	for item: Array in STOOD_OUT:
+		_stand_out(item)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	for n in 20:
@@ -56,9 +62,21 @@ func _physics_process(delta: float) -> void:
 	_since_check += delta
 	if _since_check > 4.0 and not Matter.current.paused:
 		_since_check = 0.0
+		var away := player.global_position.distance_to(_on_ground(TABLE)) > AWAY
 		for item: Array in LAID_OUT:
-			if item[0] in RESTOCKED and Matter.current.total(item[0]) == 0 and not (item[0] == "thread" and thread_tied):
+			if item[0].begins_with("shard") and Matter.current.total("jug") > 0:
+				continue
+			if (item[0] in RESTOCKED or away) and Matter.current.total(item[0]) == 0 and not (item[0] == "thread" and thread_tied):
 				_lay_out(item)
+		for item: Array in STOOD_OUT:
+			if away and Matter.current.total(item[0]) == 0:
+				_stand_out(item)
+
+
+func _stand_out(item: Array) -> void:
+	var thing := _place(item[0], _on_ground(item[1]), item[2])
+	# The besom leans on the table until somebody takes it.
+	thing.freeze = item[0] == "besom"
 
 
 func _lay_out(item: Array) -> void:
@@ -97,6 +115,7 @@ func _block(body: StaticBody3D, size: Vector3, at: Vector3) -> void:
 func _add_post(spot: Vector2) -> void:
 	var post := StaticBody3D.new()
 	post.collision_layer = Matter.BIG
+	post.set_meta("stuff", "wood")
 	post.position = _on_ground(spot)
 	var part := MeshInstance3D.new()
 	part.mesh = ItemModels.post(POST_HEIGHT)

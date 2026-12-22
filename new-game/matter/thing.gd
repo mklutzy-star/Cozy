@@ -31,6 +31,13 @@ var bloomed := false
 var heat := 0.0
 var burning := -1.0
 var adrift := 0.0
+## Seconds left of being wet, red-hot, or held fast by Mend.
+var damp := 0.0
+var hot := 0.0
+var stuck := 0.0
+## Where it was last picked up, and what happened there, for Keep company.
+var came_from := Vector3.INF
+var story := ""
 
 var _flame: Flame
 var _water: MeshInstance3D
@@ -158,11 +165,14 @@ func put_out() -> void:
 
 func catch_fire() -> void:
 	burning = 0.0
-	_show_flame(Vector3(0, 0.01, 0), 0.12)
+	if facts.stuff == "wood":
+		_show_flame(Vector3(0, mesh.mesh.get_aabb().size.y * 0.45, 0), 0.4)
+	else:
+		_show_flame(Vector3(0, 0.01, 0), 0.12)
 
 
 func flame_point() -> Vector3:
-	return look.global_transform * (facts.wick if lit else Vector3(0, 0.05, 0))
+	return _flame.global_position if _flame and not lit else look.global_transform * (facts.wick if lit else Vector3(0, 0.05, 0))
 
 
 ## The spell on this paper stops, and the sheet falls.
@@ -170,6 +180,37 @@ func end_spell() -> void:
 	spell_on = false
 	freeze = false
 	sleeping = false
+
+
+func wet() -> void:
+	if facts.stuff in Matter.BURNS_FOR:
+		damp = Matter.STAYS_DAMP
+		skin.set_shader_parameter("damp", 1.0)
+
+
+func heat_up() -> void:
+	hot = Matter.STAYS_HOT
+	skin.set_shader_parameter("heat", 0.8)
+
+
+## Mend holds it to whatever it stands on.
+func stick() -> void:
+	stuck = Matter.STAYS_STUCK
+	freeze = true
+
+
+## Drying, cooling and coming loose.
+func settle(delta: float) -> void:
+	if damp > 0.0:
+		damp -= delta
+		skin.set_shader_parameter("damp", clampf(damp / 20.0, 0.0, 1.0))
+	if hot > 0.0:
+		hot -= delta
+		skin.set_shader_parameter("heat", 0.8 * clampf(hot / Matter.STAYS_HOT, 0.0, 1.0))
+	if stuck > 0.0:
+		stuck -= delta
+		if stuck <= 0.0 and is_inside_tree():
+			freeze = false
 
 
 func bloom() -> void:

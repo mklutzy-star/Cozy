@@ -12,6 +12,10 @@ uniform float glow = 0.0;
 uniform float sprout = 1.0;
 uniform float sprout_from = 1000.0;
 
+// Red-hot metal, and wood or paper darkened by water.
+uniform float heat = 0.0;
+uniform float damp = 0.0;
+
 varying vec3 tint;
 
 void vertex() {
@@ -27,9 +31,9 @@ void vertex() {
 
 void fragment() {
 	vec2 at = vec2((floor(UV2.x + 0.5) + clamp(fract(UV.x), 0.01, 0.99)) / 4.0, fract(UV.y));
-	ALBEDO = tint * texture(surfaces, at).r * brightness * 1.12;
+	ALBEDO = tint * texture(surfaces, at).r * brightness * 1.12 * (1.0 - 0.35 * damp);
 	ROUGHNESS = 1.0;
-	EMISSION = tint * vec3(1.0, 0.6, 0.2) * glow * UV2.y;
+	EMISSION = tint * vec3(1.0, 0.6, 0.2) * glow * UV2.y + vec3(1.0, 0.32, 0.08) * heat;
 }
 
 void light() {

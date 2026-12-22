@@ -81,9 +81,10 @@ script = ExtResource("7_inventory")
 [node name="ItemIcons" type="Node" parent="."]
 script = ExtResource("11_icons")
 
-[node name="Market" type="Node3D" parent="." node_paths=PackedStringArray("island")]
+[node name="Market" type="Node3D" parent="." node_paths=PackedStringArray("island", "player")]
 script = ExtResource("6_market")
 island = NodePath("../Island")
+player = NodePath("../Player")
 
 [node name="Player" parent="." instance=ExtResource("3_player")]
 position = Vector3(290, 9.05, -12)

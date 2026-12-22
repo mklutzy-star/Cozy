@@ -6,9 +6,10 @@ extends Node
 ## [title, things]. "spell:" gives a drawn spell; "full:" gives it full of water.
 const KINDS := [
 	["Spells", ["spell:fire", "spell:water", "spell:earth", "spell:wind", "spell:spirit", "spell:barrier", "spell:nature"]],
+	["Signed spells", ["spell:fire+push", "spell:water+push", "spell:wind+push", "spell:earth+part", "spell:earth+rise", "spell:wind+rise"]],
 	["Writing", ["quill", "ink", "paper"]],
 	["Spell helpers", ["lantern", "pail", "slip", "besom", "locket", "thread", "plant"]],
-	["Vessels and light", ["pail", "full:pail", "jug", "full:jug", "candle", "lantern"]],
+	["Vessels", ["pail", "full:pail", "jug", "full:jug", "candle", "lantern"]],
 	["Broken jug", ["shard_1", "shard_2", "shard_3", "shard_4"]],
 	["Scenery", ["chair", "leaf"]],
 ]
@@ -84,7 +85,8 @@ func _show_kind(kind: int) -> void:
 
 func _make(what: String) -> Thing:
 	if what.begins_with("spell:"):
-		return caster.ready_made(what.trim_prefix("spell:"))
+		var parts := what.trim_prefix("spell:").split("+")
+		return caster.ready_made(parts[0], parts[1] if parts.size() > 1 else "")
 	var thing := Items.make(what.trim_prefix("full:"))
 	if what.begins_with("full:"):
 		thing.set_water(thing.facts.litres)

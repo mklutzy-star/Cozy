@@ -1,69 +1,199 @@
 class_name SpellBook
 extends RefCounted
-## The seven everyday spells, and what each would act on where the crosshair is.
+## The seven everyday spells. Each puts its element where the crosshair is, and
+## what is there decides the result. Nothing is off limits.
 
 const SPELLS := {
-	"fire": {element = "Fire", name = "Kindle", color = Color("ff9a4a"), pale = Color("ffd27a"), does = "It lights a lantern or a candle."},
-	"water": {element = "Water", name = "Fill", color = Color("8fd8f0"), pale = Color("d8f2ff"), does = "It fills a pail or a jug."},
-	"earth": {element = "Earth", name = "Mend", color = Color("d99a63"), pale = Color("f0c98a"), does = "It joins the broken jug."},
+	"fire": {element = "Fire", name = "Kindle", color = Color("ff9a4a"), pale = Color("ffd27a"), does = "It puts heat on whatever you aim at."},
+	"water": {element = "Water", name = "Fill", color = Color("8fd8f0"), pale = Color("d8f2ff"), does = "It brings water to wherever you aim."},
+	"earth": {element = "Earth", name = "Mend", color = Color("d99a63"), pale = Color("f0c98a"), does = "It holds things together, or raises the ground."},
 	"wind": {element = "Wind", name = "Sweep", color = Color("fbf6e6"), pale = Color("ffffff"), does = "It gathers whatever is light enough."},
-	"spirit": {element = "Spirit", name = "Keep company", color = Color("dfeaff"), pale = Color("ffffff"), keeps_paper = true, does = "It shows who was here."},
-	"barrier": {element = "Barrier", name = "Threshold", color = Color("cfe0ff"), pale = Color("e9f1ff"), keeps_paper = true, does = "It shuts a gap."},
-	"nature": {element = "Nature", name = "Quicken", color = Color("a9d873"), pale = Color("e36a72"), keeps_paper = true, does = "It wakes a wilting plant."},
+	"spirit": {element = "Spirit", name = "Keep company", color = Color("dfeaff"), pale = Color("ffffff"), keeps_paper = true, does = "It shows what a place or a thing remembers."},
+	"barrier": {element = "Barrier", name = "Threshold", color = Color("cfe0ff"), pale = Color("e9f1ff"), keeps_paper = true, does = "It stands a wall wherever you aim."},
+	"nature": {element = "Nature", name = "Quicken", color = Color("a9d873"), pale = Color("e36a72"), keeps_paper = true, does = "It makes things grow wherever you aim."},
+}
+## What a sign round the mark changes. Any pair not listed here does nothing yet.
+const SIGNED := {
+	"fire+push": {name = "Fire bolt", does = "It flies straight and lights whatever can burn."},
+	"water+push": {name = "Water bolt", does = "It flies straight and puts out fires."},
+	"wind+push": {name = "Gust", does = "It blows hard the way you face. Small flames go out, big ones run."},
+	"earth+part": {name = "Open wall", does = "It parts a wall like a curtain for half a minute."},
+	"earth+rise": {name = "Pillar", does = "It lifts the ground, and you with it."},
+	"wind+rise": {name = "Updraft", does = "It carries you and anything light into the air."},
 }
 const REACH := 8.0
+const BOLT_REACH := 30.0
+## Leaves and scraps are too small to aim at. A spell on the ground takes them in.
+const TOO_SMALL := ["leaf", "strip", "pulp"]
+## A free-standing Threshold wall, across and up.
+const WALL := Vector2(2.2, 1.7)
 ## How far apart the pieces of a jug can lie.
 const PIECES_WITHIN := 2.5
-## Spells forgive a little more than hands: about 8 degrees.
-const WIDE_CONE := 0.14
 ## Half the angle in front of the detective, in radians.
 const ASIDE := 0.9
 
 
-## What the spell would act on: {things, at, label}, with `wide` for a spell that
-## lands on an area or `gap` for one that shuts a gap. {why, hint} if nothing.
-static func target(spell: String, aim: Aim, market: Market) -> Dictionary:
+## What the spell would do where the crosshair is: {things, at, label}, and
+## `normal` and `stuff` for a surface, `wide` for the ring that marks it, or
+## `gap` for a wall.
+static func target(spell: String, sign_name: String, aim: Aim, market: Market) -> Dictionary:
+	if sign_name:
+		return _signed_target(spell + "+" + sign_name, aim)
+	if spell == "wind":
+		var wide := 6.0 if Inventory.current.find("besom") else 3.0
+		return _on_ground(aim.spot(REACH), wide, "Sweep to here")
+	if spell == "barrier":
+		var gap := market.aimed_gap(aim, REACH)
+		if gap:
+			return {things = [] as Array[Thing], at = gap.at, gap = gap, pane = gap, label = "Shut this gap"}
+		var at := aim.spot(REACH, 1.0)
+		var way := at - aim.feet
+		gap = {at = at, turn = Basis(Vector3.UP, atan2(-way.x, -way.z)), wide = WALL.x, tall = WALL.y}
+		return {things = [] as Array[Thing], at = at, gap = gap, pane = gap, label = "Put a wall here"}
+	var thing := aim.pick(REACH, func(t: Thing) -> bool: return not t.id in TOO_SMALL and not (spell == "earth" and t.spell_on))
+	if thing:
+		return _on_thing(spell, thing)
 	match spell:
-		"fire":
-			return _one(aim, func(t: Thing) -> bool: return t.facts.has("wick") and not t.lit,
-				"Nothing to light", "Aim at a lantern or a candle that is out.")
-		"water":
-			return _one(aim, func(t: Thing) -> bool: return t.facts.has("litres") and t.litres < t.facts.litres - 0.05,
-				"Nothing to fill", "Aim at a pail or a jug that isn't full.")
-		"nature":
-			return _one(aim, func(t: Thing) -> bool: return t.facts.has("soil") and not t.bloomed,
-				"No wilting plant", "Aim at the potted plant.")
 		"earth":
-			var is_piece := func(t: Thing) -> bool: return t.facts.has("shard")
-			var first := aim.pick(REACH, is_piece, WIDE_CONE)
-			if first == null:
-				return {why = "Nothing to mend", hint = "Aim at the pieces of the broken jug."}
-			var middle := first.global_position
-			var pieces: Array[Thing] = []
-			for thing in Matter.current.things:
-				if is_piece.call(thing) and thing.is_inside_tree() and thing.global_position.distance_to(middle) < PIECES_WITHIN:
-					pieces.append(thing)
-			if pieces.size() < 3:
-				return {why = "Not enough pieces", hint = "Mend needs at least three pieces of the jug lying close together."}
-			pieces.sort_custom(func(a: Thing, b: Thing) -> bool: return a.global_position.distance_to(middle) < b.global_position.distance_to(middle))
-			return {things = pieces, at = middle, label = "%d jug pieces" % pieces.size()}
-		"wind":
-			var wide := 6.0 if Inventory.current.find("besom") else 3.0
-			return {things = [] as Array[Thing], at = aim.spot(REACH), wide = wide, label = "Sweep to here"}
+			return _on_ground(aim.spot(REACH, Mound.WIDE + 0.45), Mound.WIDE, "Raise the ground")
 		"spirit":
-			var seat := _one(aim, func(t: Thing) -> bool: return t.facts.has("seat") and t.global_basis.y.y > 0.8, "", "")
-			return {things = [] as Array[Thing], at = aim.spot(REACH), wide = 0.5, label = "Stand here"} if seat.has("why") else seat
-		"barrier":
-			var gap := market.aimed_gap(aim, REACH)
-			if gap.is_empty():
-				return {why = "No gap to shut", hint = "Aim at an archway, or tie the red thread between the two posts."}
-			return {things = [] as Array[Thing], at = gap.at, gap = gap, label = "Shut this gap"}
+			return _on_ground(aim.spot(REACH), 0.5, "See who was here")
+	return _on_surface(spell, aim)
+
+
+## A spell's name, colours and what it does, with its sign.
+static func words(spell: String, sign_name := "") -> Dictionary:
+	var all: Dictionary = SPELLS[spell].duplicate()
+	all.merge(SIGNED.get(spell + "+" + sign_name, {}), true)
+	return all
+
+
+static func _signed_target(both: String, aim: Aim) -> Dictionary:
+	match both:
+		"fire+push", "water+push":
+			var thing := aim.pick(BOLT_REACH, func(t: Thing) -> bool: return not t.id in TOO_SMALL)
+			if thing:
+				var found := _on_thing(both.get_slice("+", 0), thing)
+				found.at = thing.middle()
+				return found
+			var stuff := Matter.current.stuff_of(aim.hit.collider, aim.point) if aim.hit else ""
+			return {things = [] as Array[Thing], at = aim.point, label = "Throw it at the %s" % {"soil": "ground"}.get(stuff, stuff) if stuff else "Throw it"}
+		"wind+push":
+			return {things = [] as Array[Thing], at = aim.feet + Vector3(aim.way.x, 0, aim.way.z).normalized() * REACH, label = "Blow this way"}
+		"earth+part":
+			return _on_wall(aim)
+		"earth+rise":
+			return _on_ground(_near_feet(aim), 0.8, "Raise a pillar")
+		"wind+rise":
+			return _on_ground(_near_feet(aim), Updraft.WIDE, "Start an updraft")
 	return {why = "", hint = ""}
 
 
-static func _one(aim: Aim, fits: Callable, why: String, hint: String) -> Dictionary:
-	var best := aim.pick(REACH, fits, WIDE_CONE)
-	return {why = why, hint = hint} if best == null else {things = [best] as Array[Thing], at = best.global_position, label = best.facts.name}
+## Looking down at your own feet puts it right under you.
+static func _near_feet(aim: Aim) -> Vector3:
+	var flat := Vector2(aim.point.x - aim.feet.x, aim.point.z - aim.feet.z)
+	return aim.feet if flat.length() < 1.3 else aim.spot(REACH, 1.3)
+
+
+static func _on_wall(aim: Aim) -> Dictionary:
+	var no := {why = "Aim at a wall", hint = "Stand within 8 metres of a wall and point the crosshair at it."}
+	if aim.hit.is_empty() or aim.away(aim.hit.position) > REACH or absf(aim.hit.normal.y) > 0.4:
+		return no
+	var body: Node = aim.hit.collider
+	if body is Thing or body.has_meta("stuff") or body.name == "GroundBody" or body is Mound:
+		return no
+	var out := Vector3(aim.hit.normal.x, 0, aim.hit.normal.z).normalized()
+	var foot: Vector3 = aim.hit.position + out * 0.3
+	var under := Matter.current.ray(foot, foot + Vector3.DOWN * REACH, Matter.GROUND)
+	foot.y = under.position.y if under else aim.feet.y
+	# Not on top of a ledge: the ground you would walk in from.
+	var before := Matter.current.ray(foot + out * 0.65 + Vector3.UP * 0.3, foot + out * 0.65 + Vector3.DOWN * 2.0, Matter.GROUND)
+	if before and before.position.y < foot.y - 0.2:
+		foot.y = before.position.y
+	foot -= out * 0.3
+	# There has to be wall on both sides of the way through.
+	for side: float in [-0.75, 0.75]:
+		for high: float in [0.9, 2.2]:
+			var from := foot + out.cross(Vector3.UP) * side + Vector3.UP * high
+			if Matter.current.ray(from + out * 0.4, from - out * 0.4, Matter.GROUND).is_empty():
+				return {why = "Not enough wall here", hint = "It needs a flat stretch of wall, a little wider than a door."}
+	var turn := Basis(out.cross(Vector3.UP), Vector3.UP, -out)
+	return {things = [] as Array[Thing], at = foot, door = Transform3D(turn, foot), label = "Open this wall",
+		pane = {at = foot + out * 0.08, turn = turn, wide = 1.3, tall = Opening.TALL}}
+
+
+static func _on_ground(at: Vector3, wide: float, label: String) -> Dictionary:
+	return {things = [] as Array[Thing], at = at, normal = Vector3.UP, wide = wide, label = label}
+
+
+static func _on_surface(spell: String, aim: Aim) -> Dictionary:
+	var found := _on_ground(aim.spot(REACH), 0.35, "")
+	if aim.hit and aim.away(aim.hit.position) < REACH:
+		found.at = aim.hit.position
+		found.normal = aim.hit.normal
+		found.stuff = Matter.current.stuff_of(aim.hit.collider, found.at)
+	else:
+		found.stuff = Matter.current.stuff_of(Matter.current.ground_body(), found.at)
+	match spell:
+		"fire":
+			found.label = {"wood": "Set the wood alight", "soil": "Burn the grass", "water": "Boil the water"}.get(found.stuff, "Scorch the stone")
+		"water":
+			found.label = "Pour water here"
+		"nature":
+			found.wide = 0.5
+			found.label = "Grow something here"
+	return found
+
+
+static func _on_thing(spell: String, thing: Thing) -> Dictionary:
+	var title: String = thing.facts.name.to_lower()
+	var things: Array[Thing] = [thing]
+	var label := ""
+	match spell:
+		"fire":
+			if thing.facts.has("wick"):
+				label = "Light the %s" if not thing.lit else "The %s is already lit"
+			elif thing.litres > 0.05:
+				label = "Warm the water in the %s"
+			elif thing.damp > 0.0:
+				label = "Dry the %s"
+			elif Matter.BURNS_FOR.has(thing.facts.stuff):
+				label = "Burn the %s"
+			elif thing.facts.stuff in Matter.METALS:
+				label = "Heat the %s red-hot"
+			else:
+				label = "Bake the %s"
+		"water":
+			if thing.lit or thing.burning >= 0.0:
+				label = "Put out the %s" if not thing.facts.has("sheltered") else "Soak the %s"
+			elif thing.facts.has("litres") and thing.litres < thing.facts.litres - 0.05:
+				label = "Fill the %s"
+			elif thing.facts.has("soil"):
+				label = "Water the %s"
+			else:
+				label = "Soak the %s"
+		"earth":
+			var pieces := _pieces_near(thing)
+			if pieces.size() >= 3:
+				return {things = pieces, at = thing.global_position, label = "Join %d jug pieces" % pieces.size()}
+			label = "Seal the crack in the %s" if thing.leaking else "Hold the %s in place"
+		"spirit":
+			label = "See who sat in the %s" if thing.facts.has("seat") and thing.global_basis.y.y > 0.8 else "See where the %s has been"
+		"nature":
+			label = "Wake the %s" if thing.facts.has("soil") and not thing.bloomed else "Make the %s sprout"
+	return {things = things, at = thing.global_position, label = label % title}
+
+
+static func _pieces_near(piece: Thing) -> Array[Thing]:
+	var pieces: Array[Thing] = []
+	if not piece.facts.has("shard"):
+		return pieces
+	var middle := piece.global_position
+	for thing in Matter.current.things:
+		if thing.facts.has("shard") and thing.is_inside_tree() and thing.global_position.distance_to(middle) < PIECES_WITHIN:
+			pieces.append(thing)
+	pieces.sort_custom(func(a: Thing, b: Thing) -> bool: return a.global_position.distance_to(middle) < b.global_position.distance_to(middle))
+	return pieces
 
 
 ## The best thing in front: near, and close to straight ahead.

@@ -20,10 +20,17 @@ const WATER_DENSITY := 1000.0
 const SPILL_RATE := 4.0
 const LEAK_RATE := 0.1
 const SOIL_STAYS_WET := 300.0
-const CATCH_AFTER := 1.0
-const BURNS_FOR := 3.0
 const FLAME_REACH := 0.13
-const BURNS := ["paper", "leaf", "thread"]
+## A burning chair or a blaze on the ground heats things from further off.
+const BLAZE_REACH := 0.45
+## Seconds each stuff burns for. Anything not listed doesn't burn.
+const BURNS_FOR := {"paper": 3.0, "leaf": 3.0, "thread": 3.0, "feather": 3.0, "wood": 25.0}
+## Seconds beside a flame before each catches. Wood needs a big flame.
+const CATCH_AFTER := {"paper": 1.0, "leaf": 1.0, "thread": 1.0, "feather": 1.0, "wood": 6.0}
+const METALS := ["iron", "brass"]
+const STAYS_DAMP := 90.0
+const STAYS_HOT := 20.0
+const STAYS_STUCK := 60.0
 ## Kilograms per cubic metre, for floating.
 const DENSITY := {
 	"feather": 300.0, "paper": 800.0, "leaf": 500.0, "thread": 900.0, "wood": 600.0, "tallow": 900.0,
@@ -36,6 +43,7 @@ var things: Array[Thing] = []
 ## True while the detective draws: everything waits.
 var paused := false: set = _set_paused
 
+var blazes: Array[Blaze] = []
 var water := Water.new()
 var _since_fire := 0.0
 @onready var _island: Island = get_node_or_null("../Island")
@@ -76,6 +84,7 @@ func _physics_process(delta: float) -> void:
 	if paused:
 		return
 	for thing in things.duplicate():
+		thing.settle(delta)
 		if thing.wet_for > 0.0:
 			thing.wet_for -= delta
 			if thing.wet_for <= 0.0:
@@ -94,30 +103,112 @@ func _physics_process(delta: float) -> void:
 # --- Fire -------------------------------------------------------------------
 
 func _fire_rules(delta: float) -> void:
-	var flames: Array[Vector3] = []
+	var small: Array[Vector3] = []
+	var big: Array[Vector3] = []
+	for blaze in blazes:
+		if blaze.is_burning():
+			big.append(blaze.global_position)
 	for thing in things:
-		if thing.is_seen() and (thing.burning >= 0.0 or (thing.lit and not thing.facts.has("sheltered"))):
-			flames.append(thing.flame_point())
+		if not thing.is_seen():
+			continue
+		if thing.burning >= 0.0:
+			(big if thing.facts.stuff == "wood" else small).append(thing.flame_point())
+		elif thing.hot > 4.0 or (thing.lit and not thing.facts.has("sheltered")):
+			small.append(thing.flame_point())
 	for thing in things.duplicate():
 		if thing.burning >= 0.0:
 			thing.burning += delta
-			if thing.burning >= BURNS_FOR:
-				puff(thing.look.global_position, Color("3a3634"))
-				if thing.is_inside_tree():
-					remove(thing)
-				else:
-					Inventory.current.lose(thing)
-		elif thing.facts.stuff in BURNS and thing.is_seen():
-			var hot := false
-			for flame in flames:
-				hot = hot or thing.look.global_position.distance_to(flame) < FLAME_REACH + (0.1 if thing.id == "paper" else 0.0)
-			thing.heat = thing.heat + delta if hot else 0.0
-			if thing.heat >= CATCH_AFTER:
+			if thing.burning >= BURNS_FOR[thing.facts.stuff]:
+				_burn_away(thing)
+		elif thing.is_seen():
+			_warm(thing, small, big, delta)
+
+
+## Beside a flame for long enough, a dry thing catches and a candle lights.
+func _warm(thing: Thing, small: Array[Vector3], big: Array[Vector3], delta: float) -> void:
+	var stuff: String = thing.facts.stuff
+	var wick: bool = thing.facts.has("wick") and not thing.lit and not thing.facts.has("sheltered")
+	if not wick and not BURNS_FOR.has(stuff):
+		return
+	var at := thing.flame_point() if stuff != "wood" else thing.middle()
+	var by_big := big.any(func(flame: Vector3) -> bool: return at.distance_to(flame) < BLAZE_REACH + thing.half_size() * 0.6)
+	var reach := FLAME_REACH + (0.1 if thing.id == "paper" else 0.0)
+	var by_small := stuff != "wood" and small.any(func(flame: Vector3) -> bool: return at.distance_to(flame) < reach)
+	if not by_big and not by_small:
+		thing.heat = 0.0
+	elif thing.damp > 0.0:
+		thing.damp = maxf(thing.damp - delta * 9.0, 0.01)
+	elif thing.litres <= 0.05:
+		thing.heat += delta
+		if thing.heat >= CATCH_AFTER.get(stuff, 1.0):
+			if wick:
+				thing.light_up()
+			else:
 				thing.catch_fire()
 
 
-func kindle(thing: Thing) -> void:
-	thing.light_up()
+func _burn_away(thing: Thing) -> void:
+	puff(thing.look.global_position, Color("3a3634"))
+	if thing.is_inside_tree():
+		remove(thing)
+	else:
+		Inventory.current.lose(thing)
+
+
+## Puts heat on a thing: what happens depends on what it is made of.
+func heat(thing: Thing) -> void:
+	var top := at_top(thing)
+	if thing.facts.has("wick"):
+		thing.light_up()
+	elif thing.litres > 0.05:
+		puff(top, Color("e8eef2"))
+		thing.set_water(thing.litres * 0.9)
+		thing.hot = STAYS_HOT
+	elif thing.damp > 0.0:
+		puff(top, Color("e8eef2"))
+		thing.damp = 0.01
+	elif BURNS_FOR.has(thing.facts.stuff):
+		if thing.burning < 0.0:
+			thing.catch_fire()
+	elif thing.facts.stuff in METALS:
+		thing.heat_up()
+	else:
+		puff(top, Color("c9ccd0"))
+		if thing.id == "slip":
+			thing.note = "The clay has baked hard. It's no use for mending now."
+			thing.facts.erase("helps")
+
+
+## Puts heat on a spot. Loose things there feel it too.
+func heat_spot(at: Vector3, normal: Vector3, stuff: String) -> Blaze:
+	for thing in things.duplicate():
+		if thing.is_inside_tree() and thing.middle().distance_to(at) < 0.35:
+			heat(thing)
+	if stuff == "water":
+		puff(at, Color("e8eef2"))
+		puff(at + Vector3.UP * 0.2, Color("ffffff"))
+		return null
+	if blazes.size() >= Blaze.MOST:
+		blazes[0].queue_free()
+	var blaze := Blaze.new()
+	blaze.stuff = stuff
+	blaze.normal = normal
+	blaze.position = at
+	add_child(blaze)
+	return blaze
+
+
+## Puts out every fire on or near a spot.
+func douse_near(at: Vector3, reach: float) -> void:
+	for blaze in blazes:
+		if blaze.is_burning() and blaze.global_position.distance_to(at) < reach:
+			puff(blaze.global_position, Color("e8eef2"))
+			blaze.put_out()
+	for thing in things:
+		if thing.is_inside_tree() and thing.middle().distance_to(at) < reach + thing.half_size():
+			thing.wet()
+			if (thing.lit or thing.burning >= 0.0) and not thing.facts.has("sheltered"):
+				_douse(thing)
 
 
 # --- Water ------------------------------------------------------------------
@@ -177,6 +268,10 @@ func catch_water(thing: Thing, litres: float) -> float:
 		return litres - drunk
 	if thing.spell_on:
 		thing.end_spell()
+	thing.wet()
+	if thing.hot > 0.0:
+		thing.hot = 0.01
+		puff(at_top(thing), Color("e8eef2"))
 	if (thing.lit or thing.burning >= 0.0) and not thing.facts.has("sheltered"):
 		_douse(thing)
 	return litres
@@ -199,6 +294,7 @@ func blow(centre: Vector3, reach: float, heap: Vector3, speed: float) -> void:
 		var at := thing.global_position
 		if at.distance_to(centre) > reach or _is_sheltered(centre, at):
 			continue
+		thing.damp = minf(thing.damp, 3.0)
 		if thing.lit and not thing.facts.has("sheltered"):
 			thing.put_out()
 			puff(at + Vector3.UP * 0.15, Color("c9ccd0"))
@@ -242,6 +338,25 @@ func _keep_in_world(thing: Thing, delta: float) -> void:
 
 
 # --- Shared -----------------------------------------------------------------
+
+## What something solid is made of. `body` is a ray's collider.
+func stuff_of(body: Object, at: Vector3) -> String:
+	if body is Thing:
+		return body.facts.stuff
+	if body and body.has_meta("stuff"):
+		return body.get_meta("stuff")
+	if body and body.name == "GroundBody":
+		return "water" if water.depth_at(at) > 0.004 else _island.stuff_at(at)
+	return "stone"
+
+
+func ground_body() -> Node:
+	return _island.get_node("GroundBody")
+
+
+func at_top(thing: Thing) -> Vector3:
+	return thing.middle() + Vector3.UP * thing.half_size() * 0.5
+
 
 func ray(from: Vector3, to: Vector3, mask: int) -> Dictionary:
 	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, mask))

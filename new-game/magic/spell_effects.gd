@@ -16,31 +16,137 @@ static func play(spell: String, target: Dictionary, caster: SpellCaster, sheet: 
 	for thing: Thing in target.things:
 		if is_instance_valid(thing) and thing.is_inside_tree():
 			things.append(thing)
+	var thing: Thing = things[0] if things else null
+	if thing == null and target.things:
+		# It was taken or burnt up while the paper burned.
+		if sheet:
+			sheet.end_spell()
+		return
 	match spell:
 		"fire":
-			if not things.is_empty():
-				_kindle(things[0], words, caster)
+			_kindle(thing, target, words, caster)
 		"water":
-			if not things.is_empty():
-				_fill(things[0], words, caster)
+			if thing and thing.facts.has("litres") and thing.litres < thing.facts.litres - 0.05 and not thing.burning >= 0.0:
+				_fill(thing, words, caster)
+			else:
+				_drench(target.at, words, caster)
 		"earth":
-			_mend(things, words, caster)
+			if thing == null:
+				_raise(target.at, words, caster)
+			elif things.size() >= 3 and thing.facts.has("shard"):
+				_mend(things, words, caster)
+			else:
+				_hold_fast(thing, words, caster)
 		"wind":
 			_sweep(target.at, words, caster)
 		"spirit":
-			_keep_company(things[0] if things else null, target.at, words, caster, sheet)
+			if thing and not (thing.facts.has("seat") and thing.global_basis.y.y > 0.8):
+				_remember(thing, words, caster, sheet)
+			else:
+				_keep_company(thing, target.at, words, caster, sheet)
 		"barrier":
 			_threshold(target.gap, words, caster, sheet)
 		"nature":
-			if things.is_empty():
-				sheet.end_spell()
+			if thing and thing.facts.has("soil") and not thing.bloomed:
+				_quicken(thing, words, caster, sheet)
 			else:
-				_quicken(things[0], words, caster, sheet)
+				_sprout(thing, target, caster, sheet)
 
 
-static func _kindle(thing: Thing, words: Dictionary, caster: SpellCaster) -> void:
-	Matter.current.kindle(thing)
-	caster.add_child(Shapes.burst(thing.flame_point(), words.pale, 9, 0.022, 0.7, 0.9, 0.6, 0.6))
+## Spells with a sign round the mark.
+static func play_signed(both: String, power: int, target: Dictionary, caster: SpellCaster, hand: Vector3) -> void:
+	var words: Dictionary = SpellBook.SPELLS[both.get_slice("+", 0)]
+	match both:
+		"fire+push", "water+push":
+			var bolt := Bolt.new()
+			bolt.spell = both.get_slice("+", 0)
+			bolt.power = power
+			bolt.way = (target.at - hand).normalized()
+			bolt.position = hand + bolt.way * 0.15
+			caster.add_child(bolt)
+		"wind+push":
+			_gust((target.at - caster.player.global_position).normalized(), power, words, caster)
+		"earth+part":
+			_open_wall(target.door, power, words, caster)
+		"earth+rise":
+			var pillar := Mound.new()
+			pillar.pillar = true
+			pillar.tall = 1.3 + 0.5 * mini(power, 4)
+			pillar.color = Color("6f675a") if Matter.current.stuff_of(Matter.current.ground_body(), target.at) == "stone" else Color("5d4f3e")
+			pillar.position = target.at
+			pillar.rider = caster.player
+			var above := Matter.current.ray(target.at + Vector3.UP * 0.2, target.at + Vector3.UP * 6.0, Matter.GROUND)
+			if above:
+				pillar.tall = clampf(above.position.y - target.at.y - 2.0, 0.3, pillar.tall)
+			caster.add_child(pillar)
+			caster.add_child(Shapes.burst(target.at + Vector3.UP * 0.1, words.color, 18, 0.05, 1.0, 0.9, 1.4, 3.0))
+		"wind+rise":
+			var draft := Updraft.new()
+			draft.tall = 3.5 + 1.5 * mini(power, 4)
+			draft.player = caster.player
+			draft.position = target.at
+			caster.add_child(draft)
+
+
+static func _open_wall(door: Transform3D, power: int, words: Dictionary, caster: SpellCaster) -> void:
+	if Opening.current:
+		if Opening.current.is_inside(caster.player.global_position):
+			caster.hud.say("The stone won't move", "You're standing in the last wall you opened.")
+			return
+		Opening.current.free()
+	var opening := Opening.new()
+	opening.player = caster.player
+	opening.wide = 1.3 + 0.35 * mini(power - 1, 3)
+	for part: String in ["Town", "ChurchGrounds", "Castle"]:
+		opening.buildings.append(caster.get_node("../" + part))
+	caster.add_child(opening)
+	opening.global_transform = door
+	if opening.open():
+		caster.add_child(Shapes.burst(door.origin + Vector3.UP * 1.2 - door.basis.z * 0.2, words.color, 22, 0.06, 0.7, 1.0, 1.6, 3.0))
+	else:
+		opening.queue_free()
+		caster.hud.say("The wall is too thick", "It shivers, but there's no other side within reach.")
+
+
+## Hard wind in a straight line. Fires on the way go out, or run with it.
+static func _gust(way: Vector3, power: int, words: Dictionary, caster: SpellCaster) -> void:
+	var from := caster.player.global_position
+	var reach := 7.0 + 1.5 * power
+	for n in 5:
+		var side := way.cross(Vector3.UP) * (n - 2) * 0.35 + Vector3.UP * (0.3 + 0.28 * ((n * 2) % 5))
+		var lefts := PackedVector3Array()
+		var rights := PackedVector3Array()
+		for k in 21:
+			var t := k / 20.0
+			var at := side * (1.0 + t) + way * reach * t + Vector3.UP * 0.08 * sin(t * 9.0 + n)
+			var half := 0.045 * sin(PI * t)
+			lefts.append(at - Vector3.UP * half)
+			rights.append(at + Vector3.UP * half)
+		var band := ribbon([lefts, rights], words.color)
+		caster.add_child(band)
+		band.global_position = from
+		var skin: ShaderMaterial = band.material_override
+		var draw := caster.create_tween()
+		draw.tween_method(func(t: float) -> void:
+			skin.set_shader_parameter("head", t)
+			skin.set_shader_parameter("tail", t - 0.4), 0.0, 1.4, 0.7).set_delay(n * 0.06)
+		draw.tween_callback(band.queue_free)
+	for blaze: Blaze in Matter.current.blazes.duplicate():
+		var to := blaze.global_position - from
+		if blaze.is_burning() and to.length() < reach and Vector3(to.x, 0, to.z).angle_to(way) < 0.7:
+			blaze.gust(way)
+	for ticks in 60:
+		await caster.get_tree().physics_frame
+		Matter.current.blow(from + way * reach * 0.5, reach * 0.55, from + way * reach * 1.6, 11.0 + power)
+
+
+static func _kindle(thing: Thing, target: Dictionary, words: Dictionary, caster: SpellCaster) -> void:
+	if thing:
+		Matter.current.heat(thing)
+		caster.add_child(Shapes.burst(thing.flame_point(), words.pale, 9, 0.022, 0.7, 0.9, 0.6, 0.6))
+	else:
+		Matter.current.heat_spot(target.at, target.normal, target.stuff)
+		caster.add_child(Shapes.burst(target.at + target.normal * 0.1, words.pale, 12, 0.03, 0.9, 0.9, 0.8, 0.6))
 
 
 # --- Water --------------------------------------------------------------------
@@ -88,7 +194,44 @@ static func _fill(thing: Thing, words: Dictionary, caster: SpellCaster) -> void:
 		run.tween_callback(drop.queue_free)
 
 
+## Three litres fall on a spot. The water engine takes it from there.
+static func _drench(at: Vector3, words: Dictionary, caster: SpellCaster) -> void:
+	var water := Matter.current.water
+	var above := at + Vector3.UP * 1.3
+	var roof := Matter.current.ray(at + Vector3.UP * 0.1, above, Matter.GROUND)
+	if roof:
+		above.y = maxf(roof.position.y - 0.1, at.y + 0.2)
+	caster.add_child(Shapes.burst(above, words.pale, 10, 0.04, 0.2, 0.8, 1.4, 2.0))
+	for n in 60:
+		var out := Vector2.from_angle(randf() * TAU) * 0.35 * sqrt(randf())
+		water.add_drop(above + Vector3(out.x, randf_range(-0.1, 0.1), out.y), Vector3.ZERO, 0.05)
+		if n == 20:
+			Matter.current.douse_near(at, 0.6)
+		if n % 2:
+			await caster.get_tree().physics_frame
+
+
 # --- Earth --------------------------------------------------------------------
+
+static func _raise(at: Vector3, words: Dictionary, caster: SpellCaster) -> void:
+	var mound := Mound.new()
+	mound.color = Color("8d8371") if Matter.current.stuff_of(Matter.current.ground_body(), at) == "stone" else Color("5d4f3e")
+	mound.position = at
+	mound.rider = caster.player
+	caster.add_child(mound)
+	caster.add_child(Shapes.burst(at + Vector3.UP * 0.1, words.color, 16, 0.05, 0.9, 0.9, 1.4, 3.0))
+
+
+## A cracked jug stops leaking. Anything else holds to the spot where it stands.
+static func _hold_fast(thing: Thing, words: Dictionary, caster: SpellCaster) -> void:
+	if thing.leaking:
+		thing.leaking = false
+		caster.hud.say("The crack is sealed", "It holds water now.")
+	else:
+		thing.stick()
+		caster.hud.say("The %s holds fast" % thing.facts.name.to_lower(), "Nothing will shift it for a minute, unless you pick it up.")
+	caster.add_child(Shapes.burst(thing.global_position + Vector3.UP * 0.05, words.color, 12, 0.03, 0.4, 0.8, 1.4, 2.0))
+
 
 ## The pieces lift, turn and fly home along arcs, then become one jug.
 static func _mend(pieces: Array[Thing], words: Dictionary, caster: SpellCaster) -> void:
@@ -159,15 +302,18 @@ static func _sweep(heap: Vector3, words: Dictionary, caster: SpellCaster) -> voi
 	# It draws in whatever lies around the spot, a little more from their side.
 	var centre := heap + (caster.player.global_position - heap).limit_length(reach * 0.4)
 	for n in 4:
-		var ribbon := _ribbon(_curl(TAU * n / 4.0, reach * 0.55, 0.12 + 0.13 * n), words.color)
-		caster.add_child(ribbon)
-		ribbon.global_position = heap
-		var skin: ShaderMaterial = ribbon.material_override
+		var band := ribbon(_curl(TAU * n / 4.0, reach * 0.55, 0.12 + 0.13 * n), words.color)
+		caster.add_child(band)
+		band.global_position = heap
+		var skin: ShaderMaterial = band.material_override
 		var draw := caster.create_tween()
 		draw.tween_method(func(t: float) -> void:
 			skin.set_shader_parameter("head", t)
 			skin.set_shader_parameter("tail", t - 0.4), 0.0, 1.4, 1.5).set_delay(n * 0.08)
-		draw.tween_callback(ribbon.queue_free)
+		draw.tween_callback(band.queue_free)
+	for blaze: Blaze in Matter.current.blazes.duplicate():
+		if blaze.is_burning() and blaze.global_position.distance_to(centre) < reach:
+			blaze.fan()
 	var ticks := 0
 	while ticks < 90:
 		await caster.get_tree().physics_frame
@@ -189,7 +335,7 @@ static func _curl(start: float, wide: float, high: float) -> Array[PackedVector3
 	return [lefts, rights]
 
 
-static func _ribbon(sides: Array[PackedVector3Array], color: Color) -> MeshInstance3D:
+static func ribbon(sides: Array[PackedVector3Array], color: Color) -> MeshInstance3D:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	Shapes.strip(sides[0], sides[1], tool)
@@ -248,6 +394,38 @@ static func _keep_company(chair: Thing, at: Vector3, words: Dictionary, caster: 
 	leave.tween_method(func(alpha: float) -> void: skin.set_shader_parameter("alpha", alpha), 0.62, 0.0, 1.0)
 	leave.tween_callback(figure.queue_free)
 	leave.tween_callback(motes.queue_free)
+
+
+## A thing's pale copy goes back to where it was last picked up, and returns.
+static func _remember(thing: Thing, words: Dictionary, caster: SpellCaster, sheet: Thing) -> void:
+	var skin := ShaderMaterial.new()
+	skin.shader = load("res://magic/spirit.gdshader")
+	skin.set_shader_parameter("rise", 100.0)
+	var ghost := MeshInstance3D.new()
+	ghost.mesh = thing.mesh.mesh
+	ghost.material_override = skin
+	ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ghost.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	caster.add_child(ghost)
+	var now := thing.look.global_transform
+	var then := now
+	var moved := thing.came_from != Vector3.INF and thing.came_from.distance_to(now.origin) > 0.3
+	if moved:
+		then.origin = thing.came_from
+	ghost.global_transform = then
+	caster.hud.say("The %s remembers" % thing.facts.name.to_lower(), thing.story if moved else "Nobody has moved it.")
+	var go := caster.create_tween().set_loops(3)
+	go.tween_method(func(t: float) -> void:
+		ghost.global_transform = then.interpolate_with(now, smoothstep(0.35, 0.85, t)).translated(Vector3.UP * (0.02 + 0.25 * sin(PI * smoothstep(0.35, 0.85, t))))
+		skin.set_shader_parameter("alpha", 0.62 * smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.92, 1.0, t))), 0.0, 1.0, 4.0)
+	go.finished.connect(ghost.queue_free)
+	var beside := then.origin + Vector3.UP * 0.7
+	_float_to(sheet, Transform3D(caster.player.model.global_basis.orthonormalized(), beside), caster)
+	var spell := _last(sheet, 12.0, 12.0, caster)
+	spell.ended.connect(func() -> void:
+		go.kill()
+		if is_instance_valid(ghost):
+			ghost.queue_free())
 
 
 ## Starts the clock on a spell whose paper stays.
@@ -338,6 +516,38 @@ static func _flat(point: Vector2) -> Vector3:
 
 
 # --- Nature -------------------------------------------------------------------
+
+## Leaves break out of a thing, the ground or a crack in the stone, and stay.
+static func _sprout(thing: Thing, target: Dictionary, caster: SpellCaster, sheet: Thing) -> void:
+	var sprig: Sprig
+	var place: Transform3D
+	sheet.collision_layer = 0
+	sheet.mesh.scale = Vector3.ONE * 0.5
+	if thing:
+		sprig = Sprig.over(thing.mesh.mesh, clampf(thing.half_size() * 0.5, 0.05, 0.16))
+		thing.look.add_child(sprig)
+		place = Transform3D(Basis(Vector3.RIGHT, -PI / 2.0), Matter.current.at_top(thing) + Vector3.UP * 0.05)
+		caster.hud.say("The %s sprouts" % thing.facts.name.to_lower())
+	else:
+		# Wet ground grows more.
+		var lush := 1.6 if Matter.current.water.depth_at(target.at) > 0.001 else 1.0
+		var tall := (0.14 if target.stuff == "stone" else 0.28) * lush
+		sprig = Sprig.patch(0.5 * lush, tall, target.normal)
+		caster.add_child(sprig)
+		sprig.global_position = target.at
+		var turn := Shapes.upright_on(target.normal) * Basis(Vector3.RIGHT, -PI / 2.0)
+		place = Transform3D(turn, target.at + target.normal * 0.03)
+		sprig.add_to_group("sprigs")
+		var all := caster.get_tree().get_nodes_in_group("sprigs")
+		if all.size() > 16:
+			all[0].queue_free()
+	sprig.grow()
+	_float_to(sheet, place, caster)
+	var spell := _last(sheet, ROTS_IN, ROTS_IN, caster)
+	spell.ended.connect(func() -> void:
+		if is_instance_valid(sheet) and sheet.is_inside_tree():
+			Matter.current.remove.call_deferred(sheet))
+
 
 static func _quicken(plant: Thing, words: Dictionary, caster: SpellCaster, sheet: Thing) -> void:
 	var wet := plant.wet_for > 0.0

@@ -6,6 +6,23 @@ extends Node3D
 @onready var _east: CollisionShape3D = $GroundBody/East
 
 
+var _paving: Image
+
+
+## What the ground is made of here: "stone" where it is paved, "water" under the
+## sea, "soil" anywhere else.
+func stuff_at(at: Vector3) -> String:
+	if at.y < 0.02 and height_at(at.x, at.z) < 0.0:
+		return "water"
+	if _paving == null:
+		var chunk: MeshInstance3D = $Ground.get_child(0)
+		_paving = (chunk.mesh.surface_get_material(0) as ShaderMaterial).get_shader_parameter("paving").get_image()
+	var size := _paving.get_size()
+	var x := clampi(int((at.x + 256.0) * 2.0), 0, size.x - 1)
+	var y := clampi(int((at.z + 256.0) * 2.0), 0, size.y - 1)
+	return "stone" if _paving.get_pixel(x, y).r > 0.5 else "soil"
+
+
 ## Ground height in metres at a world position. Sea level is 0.
 func height_at(x: float, z: float) -> float:
 	var half := _west if x < (_west.position.x + _east.position.x) / 2.0 else _east
