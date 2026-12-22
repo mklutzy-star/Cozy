@@ -209,16 +209,22 @@ func _draw() -> void:
 		_ink(stroke)
 
 
+## The ink runs a little smoother than the finger did, without rounding off the
+## corners. A round spot at every joint keeps tight turns from growing thorns.
 func _ink(stroke: PackedVector2Array) -> void:
-	if stroke.is_empty():
-		return
-	var line := PackedVector2Array()
-	for point in stroke:
-		line.append(_to_screen(point))
-	draw_circle(line[0], 6.0, Hud.INK)
-	draw_circle(line[-1], 6.0, Hud.INK)
-	if line.size() > 1:
-		draw_polyline(line, Hud.INK, 12.0, true)
+	var from := Vector2.ZERO
+	for n in stroke.size():
+		var around := Vector2.ZERO
+		var count := 0
+		for k in range(maxi(n - 2, 0), mini(n + 3, stroke.size())):
+			if stroke[k].distance_to(stroke[n]) < 0.045:
+				around += stroke[k]
+				count += 1
+		var to := _to_screen(around / count)
+		draw_circle(to, 6.0, Hud.INK, true, -1.0, true)
+		if n > 0:
+			draw_line(from, to, Hud.INK, 12.0, true)
+		from = to
 
 
 static func draw_mark(on: CanvasItem, id: String, middle: Vector2, reach: float, color: Color, width: float) -> void:
