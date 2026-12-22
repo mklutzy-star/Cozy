@@ -92,6 +92,13 @@ func put_out() -> void:
 	fade.tween_callback(queue_free)
 
 
+## Something grows over the mark it left.
+func heal() -> void:
+	var fade := create_tween()
+	fade.tween_method(func(grown: float) -> void: _burnt.set_shader_parameter("grown", grown), 1.0, 0.0, 2.5)
+	fade.tween_callback(queue_free)
+
+
 func _physics_process(delta: float) -> void:
 	if _flame == null or Matter.current.paused:
 		return

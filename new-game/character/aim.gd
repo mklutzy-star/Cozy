@@ -31,11 +31,12 @@ static func from(player: Player) -> Aim:
 
 
 ## The thing nearest the crosshair that fits and is this close to the detective.
+## A spent paper that is rotting away doesn't count.
 func pick(reach: float, fits: Callable, cone := CONE) -> Thing:
 	var best: Thing = null
 	var least := INF
 	for thing in Matter.current.things:
-		if not thing.is_inside_tree() or not fits.call(thing):
+		if not thing.is_inside_tree() or thing.facts.has("rotting") or not fits.call(thing):
 			continue
 		var middle := thing.middle()
 		if away(middle) > reach or absf(middle.y - _chest().y) > maxf(reach, 2.0):
