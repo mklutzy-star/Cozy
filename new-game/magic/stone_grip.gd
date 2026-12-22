@@ -15,17 +15,21 @@ func _ready() -> void:
 	var box := thing.look.global_transform * thing.mesh.mesh.get_aabb()
 	var foot := Vector3(box.get_center().x, box.position.y, box.get_center().z)
 	var wide := Vector2(box.size.x, box.size.z).length() * 0.36
-	var skin := ItemModels.material()
+	# Out of the ground it stands on, or loose stones on a table.
+	var below := Matter.current.ray(foot + Vector3.UP * 0.1, foot + Vector3.DOWN * 0.3, Matter.GROUND | Matter.BIG, [thing.get_rid()])
+	var skin: Material = ItemModels.material()
+	if below and not below.collider is Thing:
+		skin = SpellEffects.floor_skin(foot, get_parent())
 	for n in COUNT:
 		var out := Vector3(cos(TAU * n / COUNT), 0, sin(TAU * n / COUNT))
-		var size := clampf(wide * randf_range(0.7, 1.0), 0.05, 0.34)
+		var size := clampf(wide * randf_range(1.5, 2.2), 0.1, 0.8)
 		var stone := MeshInstance3D.new()
 		stone.mesh = Shapes.stone()
 		stone.material_override = skin
 		add_child(stone)
 		_stones.append(stone)
 		var turn := Basis.from_euler(Vector3(randf() * TAU, randf() * TAU, 0)).scaled(Vector3.ONE * size)
-		var to := foot + out * (wide + size * 0.12) + Vector3.UP * size * 0.14
+		var to := foot + out * (wide + size * 0.1) + Vector3.UP * size * 0.1
 		var from := foot + out * (wide + 0.9) - Vector3.UP * 0.3
 		stone.global_transform = Transform3D(turn, from)
 		var fly := create_tween()

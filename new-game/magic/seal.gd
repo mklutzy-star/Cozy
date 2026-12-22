@@ -37,14 +37,15 @@ func go(to: Transform3D, seconds: float, ease_type := Tween.EASE_OUT, trans := T
 
 
 ## Lies down over whatever is there, `reach` metres from the middle to the ring.
-## The top of the drawing points along `top`. On water it floats.
-func lie_down(at: Vector3, normal: Vector3, reach: float, top: Vector3, floats := false) -> void:
+## The top of the drawing points along `top`. On water it floats. It lies under
+## the bodies in `past`, not over them.
+func lie_down(at: Vector3, normal: Vector3, reach: float, top: Vector3, floats := false, past: Array[RID] = []) -> void:
 	if floats:
 		mesh = PlaneMesh.new()
 		(mesh as PlaneMesh).size = Vector2.ONE * reach * 2.0 * SpellPaper.EDGE
 		at += Vector3.UP * 0.09
 	else:
-		mesh = Shapes.drape(at, normal, reach * SpellPaper.EDGE, clampi(int(reach * 7.0), 4, 14))
+		mesh = Shapes.drape(at, normal, reach * SpellPaper.EDGE, clampi(int(reach * 7.0), 4, 14), past)
 	global_transform = Transform3D(Basis.IDENTITY, at)
 	var along := Shapes.upright_on(normal).inverse() * top
 	paint.set_shader_parameter("turn", atan2(-along.x, -along.z))

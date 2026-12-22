@@ -244,6 +244,7 @@ func _send(seal: Seal, target: Dictionary, words: Dictionary) -> void:
 			var normal: Vector3 = target.get("normal", Vector3.UP)
 			var reach: float = clampf(target.get("wide", 0.5), 0.45, 1.6)
 			var stays := 1.2
+			var past: Array[RID] = []
 			if target.has("door"):
 				normal = -(target.door as Transform3D).basis.z
 				at += Vector3.UP * 1.2
@@ -253,11 +254,12 @@ func _send(seal: Seal, target: Dictionary, words: Dictionary) -> void:
 				var thing: Thing = target.things[0]
 				if is_instance_valid(thing) and thing.is_inside_tree():
 					reach = clampf(thing.half_size() * 1.3, 0.35, 0.9)
-					var under := Matter.current.ray(thing.middle(), thing.middle() + Vector3.DOWN * 2.0, Matter.GROUND | Matter.BIG)
-					at = under.position if under and under.collider != thing else thing.global_position
+					past.append(thing.get_rid())
+					var under := Matter.current.ray(thing.middle(), thing.middle() + Vector3.DOWN * 2.0, Matter.GROUND | Matter.BIG, past)
+					at = under.position if under else thing.global_position
 			var flat := Shapes.upright_on(normal) * Basis(Vector3.RIGHT, -PI / 2.0)
 			await seal.go(Transform3D(flat.scaled(Vector3.ONE * reach * 2.0 * SpellPaper.EDGE), at + normal * 0.06), _flight(from, at), Tween.EASE_IN, Tween.TRANS_QUAD, 0.5).finished
-			seal.lie_down(at, normal, reach, player.facing() if normal.y > 0.5 else Vector3.UP, target.has("open_water"))
+			seal.lie_down(at, normal, reach, player.facing() if normal.y > 0.5 else Vector3.UP, target.has("open_water"), past)
 			seal.leave(0.8, stays)
 			add_child(Shapes.sparks(at + normal * 0.08, words.pale, 14, 2.0 + reach, 0.5, 0.03, 5.0))
 			add_child(Shapes.flash(at + normal * 0.5, words.color, 1.8, 4.0, 0.4))

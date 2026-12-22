@@ -403,8 +403,8 @@ func at_top(thing: Thing) -> Vector3:
 	return thing.middle() + Vector3.UP * thing.half_size() * 0.5
 
 
-func ray(from: Vector3, to: Vector3, mask: int) -> Dictionary:
-	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, mask))
+func ray(from: Vector3, to: Vector3, mask: int, past: Array[RID] = []) -> Dictionary:
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, mask, past))
 
 
 ## A few puffs of smoke or steam.

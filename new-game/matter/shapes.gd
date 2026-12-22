@@ -310,7 +310,7 @@ static func _ramp(colors: Array[Color], at: Array[float]) -> Gradient:
 
 ## A sheet laid over whatever is there, following bumps and steps. Its UV runs
 ## from 0 to 1 across it. `reach` is half its width.
-static func drape(at: Vector3, normal: Vector3, reach: float, cells := 8) -> ArrayMesh:
+static func drape(at: Vector3, normal: Vector3, reach: float, cells := 8, past: Array[RID] = []) -> ArrayMesh:
 	var lie := upright_on(normal)
 	var points := PackedVector3Array()
 	var uvs := PackedVector2Array()
@@ -320,7 +320,7 @@ static func drape(at: Vector3, normal: Vector3, reach: float, cells := 8) -> Arr
 		for i in cells + 1:
 			var flat_at := Vector2(i, j) / cells * 2.0 - Vector2.ONE
 			var over := lie * Vector3(flat_at.x, 0, flat_at.y) * reach
-			var hit := Matter.current.ray(at + over + normal * 0.5, at + over - normal * 0.7, Matter.GROUND | Matter.BIG)
+			var hit := Matter.current.ray(at + over + normal * 0.5, at + over - normal * 0.7, Matter.GROUND | Matter.BIG, past)
 			var good: bool = not hit.is_empty() and hit.normal.dot(normal) > 0.3
 			points.append((hit.position - at if good else over) + normal * 0.022)
 			uvs.append(flat_at * 0.5 + Vector2(0.5, 0.5))
