@@ -1,6 +1,6 @@
 # New Game (placeholder name)
 
-An open-world detective game for Android tablets, made in Godot 4.8. So far there is one island, a walled harbour town made mostly of plain blocks, a finished church and its houses, a detective to explore them with, and seven spells to draw.
+An open-world detective game for Android tablets, made in Godot 4.8. So far there is one island, a walled harbour town made mostly of plain blocks, a finished church and its houses, the outside of the capital's castle, a detective to explore them with, and seven spells to draw.
 
 To play, import `project.godot` from this folder in the Godot 4.8 Android editor, then press Play.
 

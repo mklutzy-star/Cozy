@@ -7,14 +7,15 @@ _Last updated 22 December 2026._
 ## In the game now
 
 - **Island:** the west half, with a crag, a pool, heather, beaches and northern cliffs.
-- **Harbour town:** the east half, as plain blocks: 371 buildings (347 houses), the wall, 17 towers, 3 gates, 10 archways, a quay, 5 jetties and 2 harbour arms. No interiors.
+- **Harbour town:** the east half, as plain blocks: 369 buildings (347 houses), the wall, 17 towers, 3 gates, 10 archways, a quay, 5 jetties and 2 harbour arms. No interiors.
 - **Church grounds:** a finished, textured church, nuns' house, maids' house, priest's house and orphanage at (252, -129), with empty rooms to walk through.
+- **Castle:** the capital's castle on Castle Hill at (432, -109), textured, outsides only with shut doors: wall and towers, gatehouse, capital's office, council hall, soldiers' quarters, officers' quarters and a training yard.
 - **Detective:** an original character in the style of PlayStation 2 anime games, with a bowler hat and cape coat. They can walk, run, look around and zoom.
 - **Magic:** seven spells drawn on paper with a quill: Kindle (fire), Fill (water), Mend (earth), Sweep (wind), Keep company (spirit), Threshold (barrier) and Quicken (nature). Each burns its paper differently. The last three keep their paper while they last.
 - **Items:** a writing table in the market with the quill, ink, paper, one helper item for each spell, a broken jug and a candle. 8 hotbar slots and 24 in the bag.
 - **Physics:** Jolt moves things. Our own rules add fire, wind, floating and wetting, and our own water engine makes water flow, splash, pool and soak away.
 - **Start:** in the market, at (290, -12), facing north to the table.
-- **Download:** the zip must stay under about 7 MB, the limit for uploads to Google Drive from these chats. It is 7.25 MB now, so keep new models and textures small.
+- **Download:** the zip must stay under about 7 MB, the limit for uploads to Google Drive from these chats. It is 7.1 MB now, so keep new models and textures small.
 
 ## Not in the game yet
 
@@ -49,6 +50,7 @@ The game's name, every place name, the name "waking ink", and the late Victorian
 | Water engine | `matter/water.gd` |
 | Hotbar, bag and buttons | `ui/hud.gd` |
 | Church grounds model | `town/church-grounds/` |
+| Castle model, which shares the church's textures | `town/castle/` |
 | Rules | `CLAUDE.md` |
 | Research and sources | `docs/research/` |
 

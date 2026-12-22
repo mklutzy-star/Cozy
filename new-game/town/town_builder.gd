@@ -43,7 +43,7 @@ func _build() -> Error:
 
 	for building: Dictionary in plan.data.buildings:
 		if building.has("model"):
-			# It has a finished model of its own, in town/church-grounds.
+			# It has a finished model of its own, in town/church-grounds or town/castle.
 			_name_board(building.name, Vector3(building.x, building.ground_y + building.height + 1.5, building.z))
 		else:
 			_building(building)
@@ -64,7 +64,7 @@ func _build() -> Error:
 	var error := scene.pack(root)
 	root.free()
 	if error == OK:
-		error = ResourceSaver.save(scene, "res://town/town.scn", ResourceSaver.FLAG_COMPRESS)
+		error = ResourceSaver.save(scene, "res://town/town.scn")
 	return error
 
 
