@@ -33,6 +33,12 @@ func _init(ink: Texture2D, words: Dictionary) -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
 
+## Gives each part of the drawing a colour of its own, from PageInk.for_colors.
+func tint(colors: Texture2D) -> void:
+	paint.set_shader_parameter("tints", colors)
+	paint.set_shader_parameter("tinted", true)
+
+
 ## The lines light up one after another, as they were drawn.
 func wake(seconds: float) -> void:
 	_show("drawn", 0.0, 1.0, seconds)

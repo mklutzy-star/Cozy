@@ -162,9 +162,10 @@ static func angle(way: int) -> float:
 
 
 ## Where the pieces of one group stand: x across, y up, z ahead, in metres. With them
-## comes the radius of each, which grows when there would be too many. They are measured
-## from the middle of the lowest row, or with Orbit from the middle of the circle,
-## and there `turns` holds the seconds that each one takes for a turn.
+## comes the radius of each, which grows when there would be too many, and `fit`, how
+## many there are each way. They are measured from the middle of the lowest row, or with
+## Orbit from the middle of the circle, and there `turns` holds the seconds that each
+## one takes for a turn.
 func places(orders: Orders, size: int, sets := 1) -> Dictionary:
 	var wide := ball.radius(size)
 	var counts := Vector3i(orders.across, orders.up, orders.along)
@@ -194,7 +195,7 @@ func places(orders: Orders, size: int, sets := 1) -> Dictionary:
 			for y in fit.y:
 				for x in fit.x:
 					spots.append(Vector3((x - (fit.x - 1) / 2.0) * apart, y * apart, z * apart))
-	return {radius = radius, spots = spots, turns = turns}
+	return {radius = radius, spots = spots, turns = turns, fit = fit}
 
 
 static func _count(counts: Vector3i, bigger: float) -> int:

@@ -42,6 +42,8 @@ const SHIN := 0.42
 
 ## "" walks freely. Anything else holds the arms as listed above.
 var stance := ""
+## The left hand goes on holding the open book, whatever the right one does.
+var reads := false
 ## Where carried things go. They hang from the palms.
 var right_hand := Node3D.new()
 var left_hand := Node3D.new()
@@ -198,8 +200,8 @@ func _follow_through(delta: float) -> void:
 
 
 func _hold_arms(delta: float) -> void:
-	var pose: Array = STANCES.get(stance, [])
 	for side in 2:
+		var pose: Array = STANCES.get("read" if reads and side == 0 else stance, [])
 		var first := 3 if side == 0 else 0
 		var used: bool = pose.size() > first and pose[first] != null
 		_hold[side] = move_toward(_hold[side], 1.0 if used else 0.0, delta * haste * 0.55)

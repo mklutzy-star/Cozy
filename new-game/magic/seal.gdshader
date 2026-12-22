@@ -8,6 +8,9 @@ render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
 uniform sampler2D ink : filter_nearest, hint_default_black, repeat_disable;
 uniform vec4 color : source_color = vec4(1.0);
 uniform vec4 pale : source_color = vec4(1.0);
+// The colour of each part of the drawing, if they are not all the same.
+uniform sampler2D tints : source_color, filter_nearest, hint_default_white, repeat_disable;
+uniform bool tinted = false;
 // How much of the drawing is lit, 0 to 1.
 uniform float drawn = 1.0;
 uniform float fade = 1.0;
@@ -28,6 +31,12 @@ void fragment() {
 		discard;
 	}
 	vec3 line = texture(ink, at + 0.5).rgb;
+	vec3 glows = color.rgb;
+	vec3 shines = pale.rgb;
+	if (tinted) {
+		glows = texture(tints, at + 0.5).rgb;
+		shines = mix(glows, vec3(1.0), 0.42);
+	}
 	bool lit = line.r > 0.5 && line.b <= drawn;
 	float behind = shade * (1.0 - smoothstep(0.3, 0.46, out_by)) * drawn;
 	float halo = smoothstep(0.1, 0.62, line.g) * 0.55 * clamp(drawn * 1.5 - 0.2, 0.0, 1.0);
@@ -40,17 +49,17 @@ void fragment() {
 			ALPHA = fade;
 		} else if (line.r > 0.5) {
 			// Behind the flame it glows for a moment, and then it is char.
-			ALBEDO = to_go > -0.035 ? mix(pale.rgb, vec3(1.0, 0.45, 0.1), 0.7) : vec3(0.09, 0.07, 0.06);
+			ALBEDO = to_go > -0.035 ? mix(shines, vec3(1.0, 0.45, 0.1), 0.7) : vec3(0.09, 0.07, 0.06);
 			ALPHA = fade * 0.75;
 		} else {
 			discard;
 		}
 	} else if (lit) {
-		ALBEDO = spark > 0.84 || line.b > drawn - 0.1 && drawn < 1.0 ? mix(pale.rgb, vec3(1.0), 0.55) : pale.rgb;
+		ALBEDO = spark > 0.84 || line.b > drawn - 0.1 && drawn < 1.0 ? mix(shines, vec3(1.0), 0.55) : shines;
 		ALPHA = fade;
 	} else {
 		float both = halo + behind * (1.0 - halo);
-		ALBEDO = mix(vec3(0.03, 0.035, 0.08), color.rgb, halo / max(both, 0.001));
+		ALBEDO = mix(vec3(0.03, 0.035, 0.08), glows, halo / max(both, 0.001));
 		ALPHA = both * fade;
 	}
 }

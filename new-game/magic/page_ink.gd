@@ -36,6 +36,27 @@ static func for_shader(marks: Array[Dictionary]) -> Image:
 	return Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_RGB8, all)
 
 
+## Which mark is nearest to each spot of the page: its colour, and in the alpha which
+## element it is, from 1 of 9 for the first. Symbols and the ring are 0.
+static func for_colors(marks: Array[Dictionary], rest: Color) -> Image:
+	const ACROSS := 32
+	var picture := Image.create_empty(ACROSS, ACROSS, false, Image.FORMAT_RGBA8)
+	for y in ACROSS:
+		for x in ACROSS:
+			var at := (Vector2(x + 0.5, y + 0.5) / ACROSS * 2.0 - Vector2.ONE) * PagePlan.EDGE
+			var color := Color(rest, 0.0)
+			# The ring runs at 1.
+			var least := absf(at.length() - 1.0)
+			for mark in marks:
+				var off := at.distance_to(mark.at)
+				if off < least:
+					least = off
+					var which := Ball.ELEMENTS.find(mark.id)
+					color = Color(PageMarks.color(mark.id), (which + 1) / 9.0) if which >= 0 else Color(rest, 0.0)
+			picture.set_pixel(x, y, color)
+	return picture
+
+
 ## The page as it looks in a slot: its marks in ink over spots of their colours.
 static func for_slot(marks: Array[Dictionary]) -> Texture2D:
 	var page := Image.create_empty(SLOT, SLOT, false, Image.FORMAT_RGBA8)

@@ -13,6 +13,8 @@ const MOST_KEPT := 12
 
 static var all: Array[LastingSpell] = []
 
+## What is in it, if it comes from a page of the book.
+var ball: Ball
 ## Element and sign, such as "fire" and "rest".
 var spell := ""
 var sign_name := ""
@@ -81,11 +83,13 @@ func _end() -> void:
 ## This belongs to it. Once everything that does is gone, so is the spell.
 func join(piece: Node) -> void:
 	_pieces.append(piece)
-	var count := 0
-	for other in all:
-		count += other._pieces.size()
-	if count > MOST_PIECES and all[0] != self:
-		all[0].stop()
+	var going := all.filter(func(other: LastingSpell) -> bool: return not other._stopped)
+	var count := going.reduce(func(sum: int, other: LastingSpell) -> int: return sum + other._pieces.size(), 0) as int
+	for other: LastingSpell in going:
+		if count <= MOST_PIECES or other == self:
+			break
+		count -= other._pieces.size()
+		other.stop()
 
 
 func part(piece: Node) -> void:

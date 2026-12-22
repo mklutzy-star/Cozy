@@ -132,6 +132,8 @@ func _on_act_released() -> void:
 		return
 	if _target.has("why"):
 		hud.say(_target.why, _target.hint)
+	elif _target.has("casting"):
+		pages.cast(Inventory.current.held(), _target)
 	elif Inventory.current.held().facts.has("inside"):
 		caster.throw(Inventory.current.held(), _target)
 	else:
@@ -152,6 +154,7 @@ func _point(held: Thing) -> void:
 	_target = {}
 	var marked: Array[Thing] = []
 	var spell: String = held.facts.get("spell", held.facts.get("inside", {}).get("spell", "")) if held else ""
+	var outlines := {}
 	hud.crosshair.visible = not player.casting and not hud.panel_open()
 	if player.busy or player.stalk or hud.panel_open():
 		hud.crosshair.show_target("", false)
@@ -162,7 +165,12 @@ func _point(held: Thing) -> void:
 			_near = seen
 		elif not player.aiming:
 			_fixture = Furnishings.pick(aim, DoorsAndWindows.pick(aim))
-		if spell and held.facts.get("wraps", false):
+		if player.aiming and held and held.facts.has("page"):
+			_target = pages.aim_at(held, aim)
+			marked.assign(_target.things)
+			outlines = _target
+			hud.crosshair.show_target(_target.label, true, _target.color)
+		elif spell and held.facts.get("wraps", false):
 			hud.crosshair.show_target("Wrap it up", true, SpellBook.SPELLS[spell].color)
 		elif spell:
 			_target = SpellBook.target(spell, held.facts.sign, aim, market) if held.facts.has("sign") else _where_to_throw(aim)
@@ -179,7 +187,8 @@ func _point(held: Thing) -> void:
 			hud.crosshair.show_target(_fixture.name, true)
 		else:
 			hud.crosshair.show_target(seen.facts.name + ", too far to reach" if seen else "", false)
-	if _target.has("label"):
+	pages.show_outlines(outlines)
+	if spell and _target.has("label"):
 		_aim_mark.show_for(_target, SpellBook.SPELLS[spell].color)
 	else:
 		_aim_mark.clear()
