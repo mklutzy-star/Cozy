@@ -27,6 +27,8 @@ func _ready() -> void:
 	_sheet.mesh = quad
 	_sheet_skin.shader = load("res://magic/burning_sheet.gdshader")
 	_sheet.material_override = _sheet_skin
+	_sheet.visible = false
+	player.model.left_hand.add_child(_sheet)
 
 
 func _process(_delta: float) -> void:
@@ -45,8 +47,6 @@ func begin() -> void:
 		return
 	player.busy = true
 	player.model.stance = "write"
-	if _sheet.get_parent() == null:
-		player.model.left_hand.add_child(_sheet)
 	_sheet_skin.set_shader_parameter("burn", 0.0)
 	_sheet_skin.set_shader_parameter("element", SpellBook.SPELLS.size())
 	_sheet_skin.set_shader_parameter("ink", null)
