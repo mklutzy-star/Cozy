@@ -69,7 +69,8 @@ func _build() -> Error:
 	var error := scene.pack(root)
 	root.free()
 	if error == OK:
-		error = ResourceSaver.save(scene, "res://island/island.scn", ResourceSaver.FLAG_COMPRESS)
+		# Not compressed here: the download's zip packs it smaller by itself.
+		error = ResourceSaver.save(scene, "res://island/island.scn")
 	return error
 
 
@@ -358,7 +359,7 @@ func _paint_mask() -> Image:
 
 
 ## One tiling texture with four patterns: R grass, G rock, B sand ripples, A mottling.
-func _detail_texture() -> ImageTexture:
+func _detail_texture() -> Texture2D:
 	const N := 512
 	var grass := _noise(0.07, 5, 11).get_seamless_image(N, N)
 	var cracks_noise := _noise(0.022, 3, 12)
@@ -373,16 +374,20 @@ func _detail_texture() -> ImageTexture:
 			var ripple := 0.5 + 0.5 * sin(TAU * (12.0 * y / N) + m * 9.0)
 			var rock := clampf(cracks.get_pixel(x, y).r * 0.7 + grass.get_pixel(x, y).r * 0.3, 0.0, 1.0)
 			image.set_pixel(x, y, Color(grass.get_pixel(x, y).r, rock, ripple, m))
-	image.generate_mipmaps()
-	return ImageTexture.create_from_image(image)
+	return _saved_picture(image, "res://island/ground_detail.png")
+
+
+## Keeps a picture in its own PNG, which packs far smaller than one inside the
+## scene. Its import settings leave every pixel as it is and add the mipmaps.
+func _saved_picture(image: Image, path: String) -> Texture2D:
+	image.save_png(path)
+	return load(path)
 
 
 func _add_ground(root: Node3D, mask: Image) -> void:
 	var material := ShaderMaterial.new()
 	material.shader = load("res://island/ground.gdshader")
-	var mask_mipmapped: Image = mask.duplicate()
-	mask_mipmapped.generate_mipmaps()
-	material.set_shader_parameter("mask", ImageTexture.create_from_image(mask_mipmapped))
+	material.set_shader_parameter("mask", _saved_picture(mask, "res://island/ground_mask.png"))
 	material.set_shader_parameter("detail", _detail_texture())
 	var paving := Image.create_from_data(MASK_COLUMNS, MASK_ROWS, false, Image.FORMAT_R8, town.paving)
 	paving.generate_mipmaps()
@@ -400,7 +405,7 @@ func _add_ground(root: Node3D, mask: Image) -> void:
 					var x := _to_world(ci * CHUNK_CELLS + i)
 					var z := _to_world(cj * CHUNK_CELLS + j)
 					highest = maxf(highest, height(x, z))
-					vertices.append(Vector3(x, height(x, z), z))
+					vertices.append(Vector3(x, snappedf(height(x, z), 1.0 / 256.0), z)) # 2 mm, to pack smaller
 					normals.append(normal(x, z))
 			if highest < -6.0: # the sea hides it completely
 				continue
@@ -453,8 +458,7 @@ func _add_water(root: Node3D) -> void:
 	var depth_texture := ImageTexture.create_from_image(depth)
 	var ripples := _noise(0.02, 3, 21).get_seamless_image(256, 256)
 	ripples.bump_map_to_normal_map(6.0)
-	ripples.generate_mipmaps()
-	var ripple_texture := ImageTexture.create_from_image(ripples)
+	var ripple_texture := _saved_picture(ripples, "res://island/ripples.png")
 	var water := _group(root, "Water")
 	for tarn: bool in [false, true]:
 		var material := ShaderMaterial.new()
@@ -576,9 +580,14 @@ func _add_multimesh(parent: Node3D, root: Node3D, label: String, mesh: Mesh, spo
 	for n in spots.size():
 		var spot: Transform3D = spots[n]
 		spot.origin -= centre
+		if tints.is_empty():
+			multimesh.set_instance_transform(n, spot)
+			continue
+		# Grass is most of the island's file. Rounding each tuft by up to
+		# three centimetres lets it pack much smaller.
+		spot.origin = spot.origin.snapped(Vector3(1.0 / 16.0, 1.0 / 32.0, 1.0 / 16.0))
 		multimesh.set_instance_transform(n, spot)
-		if not tints.is_empty():
-			multimesh.set_instance_color(n, tints[n])
+		multimesh.set_instance_color(n, tints[n])
 	var instance := MultiMeshInstance3D.new()
 	instance.name = label
 	instance.multimesh = multimesh
@@ -608,14 +617,20 @@ func _add_grass(parent: Node3D, root: Node3D, mask: Image) -> void:
 				if bare > 0.45 or rng.randf() < bare:
 					continue
 				var tall := rng.randf_range(0.6, 1.25) * (1.0 + m.b * 0.9) * (1.0 - m.a * 0.25)
-				var turn := Basis(Vector3.UP, rng.randf() * TAU)
-				spots.append(Transform3D(turn.scaled(Vector3(1.0, tall, 1.0)), Vector3(p.x, h - 0.03, p.y)))
-				var tint := Color(0.23, 0.28, 0.16).lerp(Color(0.38, 0.37, 0.24), rng.randf())
-				tint = tint.lerp(Color(0.44, 0.42, 0.31), m.b)
+				var turn := Basis(Vector3.UP, snappedf(rng.randf(), 1.0 / 16.0) * TAU)
+				spots.append(Transform3D(turn.scaled(Vector3(1.0, snappedf(tall, 0.125), 1.0)), Vector3(p.x, h - 0.03, p.y)))
+				var tint := Color(0.23, 0.28, 0.16).lerp(Color(0.38, 0.37, 0.24), snappedf(rng.randf(), 0.125))
+				tint = tint.lerp(Color(0.44, 0.42, 0.31), snappedf(m.b, 0.125))
 				if rng.randf() < m.a * 0.75:
-					tint = Color(0.35, 0.26, 0.32).lerp(Color(0.31, 0.25, 0.21), rng.randf())
+					tint = Color(0.35, 0.26, 0.32).lerp(Color(0.31, 0.25, 0.21), snappedf(rng.randf(), 0.125))
 				tints.append(tint)
 			if spots.size() > 8:
+				# Neighbours in the list that are turned alike also pack smaller.
+				var order := range(spots.size())
+				order.sort_custom(func(a: int, b: int) -> bool:
+					return spots[a].basis.x < spots[b].basis.x if spots[a].basis.x != spots[b].basis.x else spots[a].basis.y.y < spots[b].basis.y.y)
+				spots = order.map(func(k: int) -> Transform3D: return spots[k])
+				tints = order.map(func(k: int) -> Color: return tints[k])
 				_add_multimesh(parent, root, "Grass_%d_%d" % [si, sj], mesh, spots, tints, 52.0)
 
 
@@ -671,7 +686,7 @@ func _gorse_mesh(leaves: Material) -> ArrayMesh:
 
 
 ## A spray of small leaves: brightness in the colour, shape in the alpha.
-func _leaf_texture() -> ImageTexture:
+func _leaf_texture() -> Texture2D:
 	const N := 128
 	var image := Image.create_empty(N, N, false, Image.FORMAT_RGBA8)
 	image.fill(Color(0.5, 0.5, 0.5, 0.0))
