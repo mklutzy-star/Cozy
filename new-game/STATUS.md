@@ -13,6 +13,7 @@ _Last updated 22 December 2026._
 - **Detective:** an original character in the style of PlayStation 2 anime games, with a bowler hat and cape coat. They can walk, run, look around and zoom.
 - **Magic:** seven spells drawn on paper with a quill: Kindle (fire), Fill (water), Mend (earth), Sweep (wind), Keep company (spirit), Threshold (barrier) and Quicken (nature). A drawn spell is kept as an item until it is cast. Each burns its paper differently. The last three keep their paper while they last.
 - **Crosshair:** in the middle of the screen. It names and outlines what Take would pick up (within 2.5 m) or what a held spell would act on (within 8 m). Holding Cast aims, letting go casts.
+- **Debug menu:** a Debug button at the top left gives any item or ready-drawn spell, sorted into six kinds. It is for testing and is left out of release builds. New items need adding to the list in `debug/debug_menu.gd`.
 - **Items:** a writing table in the market with the quill, ink, paper, one helper item for each spell, a broken jug and a candle. 8 hotbar slots and 24 in the bag.
 - **Physics:** Jolt moves things. Our own rules add fire, wind, floating and wetting, and our own water engine makes water flow, splash, pool and soak away.
 - **Start:** in the market, at (290, -12), facing north to the table.

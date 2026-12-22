@@ -126,7 +126,7 @@ func _point(held: Thing) -> void:
 	_target = {}
 	var marked: Array[Thing] = []
 	var spell: String = held.facts.get("spell", "") if held else ""
-	if player.busy or hud.bag_open():
+	if player.busy or hud.panel_open():
 		hud.crosshair.show_target("", false)
 	else:
 		var aim := Aim.from(player)

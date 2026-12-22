@@ -84,21 +84,10 @@ func _close_page() -> void:
 
 ## The ring is closed: the drawn sheet goes into the bag, ready to cast.
 func _keep() -> void:
-	var spell := page.paper.mark
-	var words: Dictionary = SpellBook.SPELLS[spell]
-	var ink := _draw_on_sheet(page.paper.strokes(), words.color)
-	_sheet_skin.set_shader_parameter("element", SpellBook.SPELLS.keys().find(spell))
+	var words: Dictionary = SpellBook.SPELLS[page.paper.mark]
+	var drawn := _make_spell(page.paper.mark, page.paper.strokes())
 	Inventory.current.use_sheet_and_dip()
 	_stop_drawing()
-	var drawn := Items.make("spell")
-	drawn.facts.spell = spell
-	drawn.facts.name = words.name
-	drawn.note = words.does + " Hold Cast to aim, and let go to cast."
-	drawn.skin = _sheet_skin.duplicate()
-	drawn.mesh.mesh = _sheet.mesh
-	drawn.mesh.material_override = drawn.skin
-	drawn.picture = _picture(ink, words.color)
-	drawn.home = player.global_position + Vector3.UP * 0.5
 	market.add_child(drawn)
 	Inventory.current.take(drawn)
 	var slot := Inventory.current.slots.find(drawn)
@@ -107,6 +96,38 @@ func _keep() -> void:
 		hud.say(words.name, "Point the crosshair, hold Cast to aim, and let go. Or keep it for later.")
 	else:
 		hud.say(words.name, "It's in your bag. Tap it there to bring it to the hotbar.")
+
+
+## A spell with its mark drawn perfectly, for testing.
+func ready_made(spell: String) -> Thing:
+	var strokes: Array[PackedVector2Array] = []
+	for line: PackedVector2Array in MarkReader.marks[spell]:
+		strokes.append(line * Transform2D(0.0, Vector2.ONE * 0.6, 0.0, Vector2.ZERO))
+	var ring := PackedVector2Array()
+	for n in 49:
+		ring.append(Vector2.from_angle(TAU * n / 48.0))
+	strokes.append(ring)
+	return _make_spell(spell, strokes)
+
+
+## A drawn sheet as an item.
+func _make_spell(spell: String, strokes: Array[PackedVector2Array]) -> Thing:
+	var words: Dictionary = SpellBook.SPELLS[spell]
+	var ink := _ink_on_sheet(strokes)
+	var drawn := Items.make("spell")
+	drawn.facts.spell = spell
+	drawn.facts.name = words.name
+	drawn.note = words.does + " Hold Cast to aim, and let go to cast."
+	drawn.skin = _sheet_skin.duplicate()
+	drawn.skin.set_shader_parameter("ink", ImageTexture.create_from_image(ink))
+	drawn.skin.set_shader_parameter("glow", words.color)
+	drawn.skin.set_shader_parameter("element", SpellBook.SPELLS.keys().find(spell))
+	drawn.skin.set_shader_parameter("burn", 0.0)
+	drawn.mesh.mesh = _sheet.mesh
+	drawn.mesh.material_override = drawn.skin
+	drawn.picture = _picture(ink, words.color)
+	drawn.home = player.global_position + Vector3.UP * 0.5
+	return drawn
 
 
 ## Casts a drawn spell, and uses it up.
@@ -265,9 +286,9 @@ func _clear_later(thing: Thing, seconds: float) -> void:
 		Matter.current.remove(thing)
 
 
-## Copies the drawing onto the sheet in the detective's hand. Red holds the ink,
+## The drawing as the sheet's shader reads it. Red holds the ink,
 ## green how near a line is, blue the order the lines were drawn in.
-func _draw_on_sheet(strokes: Array[PackedVector2Array], color: Color) -> Image:
+func _ink_on_sheet(strokes: Array[PackedVector2Array]) -> Image:
 	const SIDE := 64
 	var ink := Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RGB8)
 	var order := Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RGB8)
@@ -287,8 +308,6 @@ func _draw_on_sheet(strokes: Array[PackedVector2Array], color: Color) -> Image:
 	for y in SIDE:
 		for x in SIDE:
 			ink.set_pixel(x, y, Color(ink.get_pixel(x, y).r, near.get_pixel(x, y).r, order.get_pixel(x, y).r))
-	_sheet_skin.set_shader_parameter("ink", ImageTexture.create_from_image(ink))
-	_sheet_skin.set_shader_parameter("glow", color)
 	return ink
 
 

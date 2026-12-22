@@ -14,6 +14,7 @@
 [ext_resource type="PackedScene" path="res://town/church-grounds/church-grounds.glb" id="12_church"]
 [ext_resource type="Script" path="res://town/church-grounds/church_grounds.gd" id="13_grounds"]
 [ext_resource type="PackedScene" path="res://town/castle/castle.glb" id="14_castle"]
+[ext_resource type="Script" path="res://debug/debug_menu.gd" id="15_debug"]
 
 [sub_resource type="FastNoiseLite" id="cloud_noise"]
 noise_type = 1
@@ -110,6 +111,13 @@ market = NodePath("../Market")
 
 [node name="Hands" type="Node" parent="." node_paths=PackedStringArray("player", "hud", "market", "caster")]
 script = ExtResource("9_hands")
+player = NodePath("../Player")
+hud = NodePath("../Hud")
+market = NodePath("../Market")
+caster = NodePath("../SpellCaster")
+
+[node name="DebugMenu" type="Node" parent="." node_paths=PackedStringArray("player", "hud", "market", "caster")]
+script = ExtResource("15_debug")
 player = NodePath("../Player")
 hud = NodePath("../Hud")
 market = NodePath("../Market")

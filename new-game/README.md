@@ -15,6 +15,8 @@ To play, import `project.godot` from this folder in the Godot 4.8 Android editor
 
 To cast a spell, take the quill, ink and paper from the market table, hold the quill, and press Draw. Draw a mark in the middle of the paper, then a ring around it. The drawn spell goes on your hotbar. Hold it, point the crosshair, press and hold Cast to aim, and let go to cast. Slide to Cancel to keep it.
 
+To get any item or a ready-drawn spell for testing, tap Debug at the top left.
+
 ## Changing things
 
 - The island's shape is in `island/island_builder.gd`. After changing it, open `tools/rebuild_island.gd` and choose File > Run.

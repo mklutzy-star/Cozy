@@ -27,6 +27,7 @@ var page: Control: set = _set_page
 
 var _root := Control.new()
 var _bag_panel := Control.new()
+var _open_panel: Control
 var _ghost := TextureRect.new()
 var _title := Label.new()
 var _body := Label.new()
@@ -106,8 +107,34 @@ func refresh() -> void:
 		slot.queue_redraw()
 
 
-func bag_open() -> bool:
-	return _bag_panel.visible
+func panel_open() -> bool:
+	return _open_panel != null
+
+
+## Opens the bag or another panel over the game, closing any other. Null closes.
+func open_panel(panel: Control) -> void:
+	if _open_panel:
+		_open_panel.visible = false
+	_open_panel = panel
+	if panel:
+		panel.visible = true
+	crosshair.visible = panel == null
+	bag.text = "Close" if _bag_panel.visible else "Bag"
+	_root.queue_redraw()
+
+
+## Adds a button at a corner of the screen, for parts of the game kept elsewhere.
+func add_button(button: RoundButton, at: Vector2) -> void:
+	button.position = at
+	_root.add_child(button)
+
+
+## Adds a panel, centred, this far from the top.
+func add_panel(panel: Control, top: float) -> void:
+	_root.add_child(panel)
+	var centre := func() -> void: panel.position = Vector2((_root.size.x - panel.size.x) / 2.0, top)
+	_root.resized.connect(centre)
+	centre.call()
 
 
 func _set_page(value: Control) -> void:
@@ -161,10 +188,7 @@ func _draw_panel() -> void:
 
 
 func _toggle_bag() -> void:
-	_bag_panel.visible = not _bag_panel.visible
-	crosshair.visible = not _bag_panel.visible
-	bag.text = "Close" if _bag_panel.visible else "Bag"
-	_root.queue_redraw()
+	open_panel(null if _bag_panel.visible else _bag_panel)
 
 
 # --- Slots --------------------------------------------------------------------
