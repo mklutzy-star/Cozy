@@ -280,6 +280,10 @@ func _first_words() -> String:
 			does.append("forms where you aim and stays there")
 		elif first.up > 1:
 			does.append("rises in front of you")
+		elif ball.can("floating_rock"):
+			does.append("comes up under you and carries you")
+		elif ball.can("air") and first.size > 0 and first.balls() == 1:
+			does.append("goes with you, all round you")
 		else:
 			does.append("drops in front of you" if ball.falls() > 0.12 else "floats in front of you")
 	elif first.homing:

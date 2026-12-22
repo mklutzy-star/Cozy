@@ -50,6 +50,24 @@ func pick(reach: float, fits: Callable, cone := CONE) -> Thing:
 	return best
 
 
+## The ball of an earlier spell that the crosshair is on, if there is one this close. What is
+## solid stops the crosshair by itself.
+func ball(reach: float) -> SpellBall:
+	var best: SpellBall = null
+	var nearest := (_chest() - eye).dot(way)
+	var least := eye.distance_to(point)
+	for one in SpellBall.all:
+		if not one.is_there() or one.group.how in ["hand", "round"] or one.group.circles is Player:
+			continue
+		var to := one.global_position - eye
+		var along := to.dot(way)
+		var off := away(one.global_position)
+		if along > nearest and along < least and off < reach and off > one.radius + 0.3 and (to - way * along).length() < one.radius * 1.2:
+			least = along
+			best = one
+	return best
+
+
 ## Distance from the detective, on the level.
 func away(place: Vector3) -> float:
 	return Vector2(place.x - feet.x, place.z - feet.z).length()

@@ -223,7 +223,9 @@ func cast(item: Thing, target: Dictionary) -> void:
 	var seal := Seal.new(skin.get_shader_parameter("ink"), words)
 	seal.tint(skin.get_shader_parameter("tints"))
 	add_child(seal)
-	seal.global_transform = ink.global_transform.orthonormalized().scaled_local(Vector3.ONE * SHEET.y)
+	# By now something else can be in their hand.
+	var sheet: Node3D = ink if is_instance_valid(ink) and ink.is_inside_tree() else model.left_hand
+	seal.global_transform = sheet.global_transform.orthonormalized().scaled_local(Vector3.ONE * SHEET.y)
 	seal.wake(0.34)
 	var burn := create_tween()
 	burn.tween_method(func(amount: float) -> void: skin.set_shader_parameter("burn", amount), 0.0, 1.0, 0.85)

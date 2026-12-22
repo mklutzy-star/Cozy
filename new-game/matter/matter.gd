@@ -14,6 +14,8 @@ const BARRIER := 8
 const PLAYER := 16
 ## Round the air that the detective carries along. It only stops drops, balls and wind.
 const SHELL := 32
+## Metres a second from which a loose thing is `quick`.
+const QUICK := 1.5
 
 const AIR_DENSITY := 1.21
 ## A flat plate facing the wind.
@@ -58,6 +60,8 @@ signal blown(centre: Vector3, reach: float, wind: Vector3)
 static var current: Matter
 
 var things: Array[Thing] = []
+## The loose ones that go so fast that whoever looks round four times a second can miss them.
+var quick: Array[Thing] = []
 ## True while the book is open: everything waits.
 var paused := false: set = _set_paused
 
@@ -108,6 +112,7 @@ func add(thing: Thing) -> void:
 
 func remove(thing: Thing) -> void:
 	things.erase(thing)
+	quick.erase(thing)
 	thing.return_look()
 	thing.queue_free()
 
@@ -120,6 +125,7 @@ func _set_paused(value: bool) -> void:
 func _physics_process(delta: float) -> void:
 	if paused:
 		return
+	quick.clear()
 	for thing in things.duplicate():
 		thing.settle(delta)
 		if thing.wet_for > 0.0:
@@ -131,6 +137,8 @@ func _physics_process(delta: float) -> void:
 			_water_rules(thing, delta)
 		if thing.is_inside_tree():
 			_keep_in_world(thing, delta)
+			if not thing.freeze and thing.linear_velocity.length() > QUICK:
+				quick.append(thing)
 	_since_fire += delta
 	if _since_fire >= 0.1:
 		_fire_rules(_since_fire)

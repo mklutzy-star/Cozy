@@ -52,8 +52,10 @@ const TRAIL := 0.12
 const SINKS := 0.35
 ## Metres a second that a door of earth goes through a wall.
 const BORES := 5.0
-## Side by side they look this much bigger, so that a wall of them has no gaps.
+## Side by side they look this much bigger, so that a wall of them has no gaps. What flies
+## between two of them is still in reach at this many times their radius.
 const FILLS := 1.18
+const REACHES := 1.35
 
 static var all: Array[SpellBall] = []
 
@@ -106,6 +108,7 @@ var _is_gone := false
 ## What it lies on or sticks to: {position, normal, collider}, once that is known.
 var _on := {}
 var _since_touch := 0.0
+var _since_catch := INF
 var _touches := 0
 var _since_blown := 1.0
 var _pierced := 0
@@ -282,6 +285,9 @@ func _live(delta: float) -> void:
 	if _since_touch > Touch.EVERY and group.how != "hand" and _does != Does.SEEK and not (wall and wall.is_moving()) and not _is_shut_in():
 		_since_touch = 0.0
 		_brush()
+	_since_catch += delta
+	if _since_catch > Touch.EVERY and is_there() and group.how != "hand" and not _is_shut_in():
+		_catch()
 	if _light and ball.can("blow") and not ball.can("field"):
 		_breathe(delta)
 	if group.orders.homing:
@@ -334,6 +340,17 @@ func _brush() -> void:
 	var lives := minf(cast.clock.lasts, 60.0) if is_instance_valid(cast.clock) else Ball.LIVES
 	touch.share = Touch.EVERY / lives if _touches % maxi(group.balls.size(), 1) == _which % maxi(group.balls.size(), 1) else 0.0
 	touch.go()
+
+
+## What flies through it between two touches feels it too, and nothing else does.
+func _catch() -> void:
+	for thing in Matter.current.quick:
+		if thing.middle().distance_to(global_position) < radius * REACHES + thing.half_size() * 0.7:
+			_since_catch = 0.0
+			var touch := Touch.of(self, {position = thing.middle(), normal = Vector3.UP}).at_thing(thing, thing.linear_velocity)
+			touch.share = 0.0
+			touch.go()
+			return
 
 
 ## Its wall has taken it somewhere else.

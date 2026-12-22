@@ -97,6 +97,8 @@ class Group:
 	var beams: Array[Vector3] = []
 	## With Homing, what the ball in the middle goes for first. The others find their own.
 	var scent: Scent
+	## It carries somebody or gives them air, so it lasts as long as what is put in its place.
+	var is_leaned_on := false
 	## True for what happens outside the ring of the page, once the first ones have landed.
 	var landed := false
 	## Which of the ways round the page this one goes, and which of the balls that all do the
@@ -149,7 +151,11 @@ func look(aim: Aim) -> Dictionary:
 	elif orders.goes():
 		var far := 25.0 if orders.bolts or orders.zaps else 14.0
 		var struck := aim.pick(far, func(thing: Thing) -> bool: return not thing.id in Aim.TOO_SMALL)
-		if struck:
+		var into := aim.ball(far)
+		if into and (struck == null or aim.eye.distance_to(into.global_position) < aim.eye.distance_to(struck.middle())):
+			struck = null
+			found.at = into.global_position
+		elif struck:
 			found.things.append(struck)
 			found.at = struck.middle()
 		elif aim.hit.is_empty():
@@ -159,7 +165,7 @@ func look(aim: Aim) -> Dictionary:
 		if orders.orbits:
 			_swing_first(found.groups, orders, plan.first.size, player, Vector3.ZERO, turn)
 		var it := "it" if found.groups.size() == 1 else "them"
-		var there := "at the %s" % (struck.facts.name as String).to_lower() if struck else "here"
+		var there := "at the %s" % (struck.facts.name as String).to_lower() if struck else _told(into.ball) if into else "here"
 		found.label = "%s %s %s" % ["Shoot" if orders.bolts else "Send" if orders.zaps else "Throw", it, there]
 	elif orders.orbits:
 		if orders.stays:
@@ -191,6 +197,13 @@ func look(aim: Aim) -> Dictionary:
 		found.groups[n].number = n
 		_point_beams(found.groups[n], hand, found.at if orders.goes() else aim.point)
 	return found
+
+
+## An earlier spell that something is thrown at.
+static func _told(what: Ball) -> String:
+	if what.has("space"):
+		return "into the door" if what.apart else "at the force field"
+	return "into the %s" % (BookPages.name_of(what).to_lower() if what.kinds() < 5 else "ball")
 
 
 ## With Homing: to what is aimed at, or else to the nearest thing that it wants.
@@ -299,7 +312,9 @@ func _let_go(orders: PagePlan.Orders, size: int, feet: Vector3, turn: Basis) -> 
 	var radius: float = set_out.radius
 	if plan.ball.can("floating_rock") and not orders.homing:
 		# It comes up under their feet and carries them.
-		return _stood(orders, set_out, feet, Vector3.UP, turn, true)
+		var rock := _stood(orders, set_out, feet, Vector3.UP, turn, true)
+		rock.is_leaned_on = true
+		return rock
 	var hand := feet + Vector3.UP * HAND
 	var middle := feet + Vector3.UP * maxf(HAND, radius + 0.15) + turn * Vector3.FORWARD * maxf(AHEAD, radius + 0.55)
 	var group := _group(set_out, orders, middle, turn)
@@ -307,6 +322,7 @@ func _let_go(orders: PagePlan.Orders, size: int, feet: Vector3, turn: Basis) -> 
 	if plan.ball.can("air") and radius >= SpellField.ROOM and group.spots.size() == 1 and not orders.homing:
 		# Air that goes with them.
 		group.how = "round"
+		group.is_leaned_on = true
 		group.spots[0] = feet + Vector3.UP * Bubble.MIDDLE
 		return group
 	for n in group.spots.size():
@@ -324,6 +340,7 @@ func _bridgehead(orders: PagePlan.Orders, size: int, aim: Aim, turn: Basis) -> G
 	at.y = _ground(at, aim.feet.y) - (set_out.radius as float) * 0.75
 	var group := _group(set_out, orders, at, turn)
 	group.how = "stand"
+	group.is_leaned_on = true
 	group.cell = Vector3.ONE * group.radius * 1.9
 	return group
 
@@ -555,7 +572,7 @@ func keep(ball: SpellBall) -> void:
 		var orders := ball.group.orders
 		clock = LastingSpell.new()
 		clock.ball = plan.ball
-		clock.lasts = plan.ball.lives(orders.stays, orders.linger)
+		clock.lasts = plan.ball.lives(orders.stays or ball.group.is_leaned_on, orders.linger)
 		clock.ended.connect(_over)
 		world.add_child(clock)
 	elif plan.ball.can("door"):
@@ -842,7 +859,7 @@ func _change(group: Group, those: Array[SpellBall]) -> void:
 		if orders.size != 0:
 			ball.grow_to(ball.ball.radius(plan.size_after()))
 	if is_instance_valid(clock) and (orders.linger or orders.stays):
-		clock.lasts = plan.ball.lives(orders.stays or group.orders.stays, orders.linger + group.orders.linger)
+		clock.lasts = plan.ball.lives(orders.stays or group.orders.stays or group.is_leaned_on, orders.linger + group.orders.linger)
 	if orders.pull:
 		those[0].add_child(SpellPull.new(those[0], orders.pull))
 	if orders.lasers or orders.area or orders.homing:

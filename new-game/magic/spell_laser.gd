@@ -46,7 +46,7 @@ var _is_bar := false
 var _wide := 0.0
 var _body: AnimatableBody3D
 var _box := BoxShape3D.new()
-var _part := CollisionShape3D.new()
+var _part: CollisionShape3D
 var _is_gone := false
 ## How far it could get now.
 var _far := 0.0
@@ -81,6 +81,7 @@ func _ready() -> void:
 		_body.collision_mask = 0
 		_body.sync_to_physics = false
 		_body.set_meta("passing", true)
+		_part = CollisionShape3D.new()
 		_part.shape = _box
 		_body.add_child(_part)
 		add_child(_body)
