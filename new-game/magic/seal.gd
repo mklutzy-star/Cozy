@@ -72,6 +72,7 @@ func burn_down(left: float) -> void:
 		_end = Flame.new()
 		_end.tall = 0.17
 		_end.shines = false
+		_end.warms = false
 		add_child(_end)
 		var sparks := Shapes.sparks(Vector3.UP * 0.05, Color("ffe08a"), 12, 1.3, 0.5, 0.03, 4.0)
 		sparks.one_shot = false

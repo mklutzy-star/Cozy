@@ -42,6 +42,7 @@ func _ready() -> void:
 			_body.scale = Vector3.ONE * 0.6
 			var flame := Flame.new()
 			flame.tall = wide * 3.3
+			flame.warms = false
 			flame.position.y = -wide * 1.3
 			add_child(flame)
 			tail = 3.2

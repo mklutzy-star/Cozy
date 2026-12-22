@@ -2,7 +2,8 @@ class_name Ice
 extends StaticBody3D
 ## Ice on the sea or the tarn, made of plates that fit together. It spreads from
 ## where Freeze lands, and while the spell goes on it keeps forming under the
-## detective's feet, so they can walk across. Then it cracks and melts.
+## detective's feet, so they can walk across. It melts from its rim inwards, and
+## anywhere a fire comes near.
 
 const STAYS := 40.0
 ## From one plate's middle to the next.
@@ -12,6 +13,12 @@ const MOST := 170
 ## Ice forms this far round the detective.
 const ROUND_FEET := 1.9
 const SPREADS := 7.0
+## Over the last seconds of the spell its rim starts to go.
+const RIM_GOES := 9.0
+## Nothing this near to the detective melts before the spell is over.
+const SAFE := 1.9
+## A plate melts after this many seconds right beside a fire.
+const STANDS_FIRE := 0.7
 const NEVER := 1.0e6
 
 static var current: Ice
@@ -19,7 +26,8 @@ static var current: Ice
 var player: Player
 var spell: LastingSpell
 
-## Each frozen cell: {n, level, melts, owner}. Cells lie in a honeycomb.
+## Each frozen cell: {n, level, melts, holder, born, touched, warm}. Cells lie in a
+## honeycomb.
 var _plates: Dictionary[Vector2i, Dictionary] = {}
 var _free: Array[int] = []
 var _many := MultiMesh.new()
@@ -30,6 +38,7 @@ var _from := Vector3.ZERO
 var _reach := 0.0
 var _began := 0.0
 var _since_look := 0.0
+var _since_warm := 0.0
 var _carrying := false
 
 
@@ -84,6 +93,8 @@ func spread(at: Vector3, reach: float) -> void:
 
 ## Fire melts the ice round it.
 func melt_near(at: Vector3, reach: float) -> void:
+	if _is_kept():
+		return
 	for cell: Vector2i in _plates:
 		var plate := _plates[cell]
 		if _middle(cell).distance_to(Vector2(at.x, at.z)) < reach and absf(plate.level - at.y) < 1.0:
@@ -110,6 +121,12 @@ func _physics_process(delta: float) -> void:
 		var feet := player.global_position
 		var ahead := feet + Vector3(player.velocity.x, 0, player.velocity.z) * 0.22
 		_freeze_round(ahead, ROUND_FEET, 5)
+	_since_warm += delta
+	if _since_warm > 0.2:
+		_feel_warmth(_since_warm)
+		if going and spell.left() < RIM_GOES:
+			_lose_rim()
+		_since_warm = 0.0
 	_melt_old()
 	_carry()
 	if not going and _plates.is_empty():
@@ -159,7 +176,7 @@ func _add_plate(cell: Vector2i, level: float) -> void:
 	var holder := create_shape_owner(self)
 	shape_owner_add_shape(holder, _slab)
 	shape_owner_set_transform(holder, Transform3D(Basis.IDENTITY, at))
-	_plates[cell] = {n = n, level = level + 0.05, melts = NEVER, holder = holder, born = _time, touched = _time}
+	_plates[cell] = {n = n, level = level + 0.05, melts = NEVER, holder = holder, born = _time, touched = _time, warm = 0.0}
 	_many.set_instance_transform(n, Transform3D(Basis.IDENTITY, at))
 	_many.set_instance_custom_data(n, Color(_time, NEVER, 0, 0))
 	if n % 3 == 0:
@@ -192,6 +209,7 @@ func _melt_old() -> void:
 		if plate.holder >= 0 and _time > plate.melts + 0.4:
 			remove_shape_owner(plate.holder)
 			plate.holder = -1
+			Matter.current.stir(Vector3(_middle(cell).x, plate.level, _middle(cell).y), APART * 1.6)
 		if _time > plate.melts + 1.6:
 			_many.set_instance_transform(plate.n, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 			_free.append(plate.n)
@@ -200,9 +218,54 @@ func _melt_old() -> void:
 		_melt_oldest()
 
 
-func _break_up() -> void:
+func _is_kept() -> bool:
+	return is_instance_valid(spell) and spell.manner and spell.manner.is_kept()
+
+
+## How far a plate's middle is from the detective, over the ice.
+func _from_feet(cell: Vector2i) -> float:
+	return _middle(cell).distance_to(Vector2(player.global_position.x, player.global_position.z))
+
+
+## Beside a fire it goes soft, and then it melts.
+func _feel_warmth(delta: float) -> void:
+	if _is_kept():
+		return
+	for spot in Matter.current.warm_spots:
+		var at := Vector3(spot.x, spot.y, spot.z)
+		var steps := ceili(spot.w / APART)
+		for r in range(-steps, steps + 1):
+			for q in range(-steps, steps + 1):
+				var cell := _cell(at) + Vector2i(q, r)
+				var plate: Dictionary = _plates.get(cell, {})
+				if plate.is_empty() or plate.melts < NEVER or _from_feet(cell) < SAFE:
+					continue
+				var middle := Vector3(_middle(cell).x, plate.level, _middle(cell).y)
+				plate.warm += maxf(1.0 - middle.distance_to(at) / spot.w, 0.0) * delta
+				if plate.warm > STANDS_FIRE:
+					_melt(plate, randf_range(0.3, 1.0))
+					Matter.current.puff(middle + Vector3.UP * 0.05, Color("eef4f7"), 0.2)
+
+
+## Now and then a plate on the open side of the ice melts by itself.
+func _lose_rim() -> void:
 	for cell: Vector2i in _plates:
-		_melt(_plates[cell], randf_range(1.6, 3.6))
+		var plate := _plates[cell]
+		if plate.melts < NEVER or _from_feet(cell) < SAFE or randf() > 0.07:
+			continue
+		for way: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(1, -1)]:
+			if not _plates.has(cell + way):
+				_melt(plate, randf_range(1.8, 2.4))
+				break
+
+
+## The rest goes from the outside in, and what the detective stands on goes last.
+func _break_up() -> void:
+	var farthest := 1.0
+	for cell: Vector2i in _plates:
+		farthest = maxf(farthest, _from_feet(cell))
+	for cell: Vector2i in _plates:
+		_melt(_plates[cell], lerpf(5.0, 1.8, _from_feet(cell) / farthest) + randf_range(-0.3, 0.3))
 
 
 ## Ice that forms round somebody wading lifts them out of the water.

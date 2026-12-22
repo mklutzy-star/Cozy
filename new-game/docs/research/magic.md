@@ -57,6 +57,12 @@ The spells, items and their real-life sources were researched in the magic threa
 - **Parcel:** paper parcels tied with string go back to at least 1745: [IK Foundation](https://ikfoundation.org/itextilis/parcels-and-boxes.html).
 - **Fire baskets:** a cresset is an iron basket on a pole that burns pitch, oil or rope soaked in rosin: [Wikipedia](https://en.wikipedia.org/wiki/Cresset), [English Heritage](https://www.english-heritage.org.uk/visit/inspire-me/blog/blog-posts/history-of-lighting/), [street lighting](https://buildingconservation.com/articles/street-lighting/street-lighting.htm). They are older than the late Victorian setting, like the castle and the town wall.
 
+## Ice that melts
+
+- Snow left in patches melts from its edges. In one study in Norway the side facing the wind lost 23 cm while the far side lost 3 cm, because air warmed over the bare ground beside it blows onto the edge ([TU Delft](https://repository.tudelft.nl/record/uuid:c3b5b5cc-cf56-4ec3-8304-bf2a09c66a42)). So frost here is thickest in the middle and goes from the rim inwards.
+- Every flame, red-hot thing and fire spell is a warm spot with a reach that grows with its height: 0.5 m for a candle, 1.6 m for a burning chair. Ice in reach goes up to 15 times as fast, and what faces the fire goes first.
+- Thin things thaw before thick ones. What melts drips off as water, too little to put a fire out.
+
 ## The camera in tight rooms
 
 - A camera that only pulls in when something is behind it ends up against the character's head indoors. Usual answers are to let thin things pass, fade what is in the way, and move the camera somewhere better instead of only closer ([Unreal's notes on third-person cameras](https://www.unrealengine.com/tech-blog/six-ingredients-for-a-dynamic-third-person-camera), [common camera problems and fixes](https://www.gamedeveloper.com/design/third-person-camera-view-in-games-a-record-of-the-most-common-problems-in-modern-games-solutions-taken-from-new-and-retro-games)).

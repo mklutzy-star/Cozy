@@ -17,7 +17,7 @@ const SPELLS := {
 const SIGNED := {
 	"fire+rest": {name = "Wisp", says = "A wisp", gesture = "cup", seal = "hands", does = "It hatches a small living flame that follows you."},
 	"fire+push": {name = "Fire bolt", says = "A bolt of fire", gesture = "throw", seal = "throw", does = "It flies straight and lights whatever can burn."},
-	"water+rest": {name = "Freeze", says = "Frost", gesture = "press", does = "It turns water to ice you can walk on, and frosts anything else."},
+	"water+rest": {name = "Freeze", says = "Frost", gesture = "press", does = "It turns water to ice you can walk on, and frosts anything else. Fire melts it."},
 	"water+push": {name = "Water bolt", says = "A bolt of water", gesture = "throw", seal = "throw", does = "It flies straight and puts out fires."},
 	"spirit+join": {name = "Wake", says = "A waking", gesture = "cup", does = "It wakes a loose thing, which follows you and does what it is for."},
 	"barrier+pull": {name = "Bubble", says = "A bubble", gesture = "blow", seal = "land", keeps_paper = false, does = "It blows a bubble round you to walk under water, or round a thing to make it float."},
@@ -244,6 +244,8 @@ static func _on_thing(spell: String, thing: Thing) -> Dictionary:
 				label = "Light the %s" if not thing.lit else "The %s is already lit"
 			elif thing.litres > 0.05:
 				label = "Warm the water in the %s"
+			elif thing.cold > 3.0 and thing.burning < 0.0:
+				label = "Melt the frost off the %s"
 			elif thing.damp > 0.0:
 				label = "Dry the %s"
 			elif Matter.BURNS_FOR.has(thing.facts.stuff):

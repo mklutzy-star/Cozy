@@ -17,6 +17,8 @@ const SOAK := 1.2e-5
 const FLOW_KEPT := 0.976
 const DROP_LITRES := 0.02
 const MOST_DROPS := 300
+## Ice lets water through in more and more places over its last seconds.
+const THAWS_OVER := 9.0
 ## A step down of more than this turns the water into falling drops.
 const FALL := 0.3
 const MOST_SQUARES := 1600
@@ -43,8 +45,10 @@ var _flow_e := PackedFloat32Array()
 var _flow_s := PackedFloat32Array()
 var _links: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
 var _spill: Dictionary[int, float] = {}
-## Squares that are ice, and how many seconds they stay so.
+## Squares that are ice, and how many seconds they stay so. And how far they reach.
 var _frozen: Dictionary[int, float] = {}
+var _ice_from := Vector3.ZERO
+var _ice_to := Vector3.ZERO
 ## Spots round which nothing soaks away: [middle, reach]. And the squares there.
 var _held: Array[Array] = []
 var _staying: Dictionary[int, bool] = {}
@@ -133,13 +137,19 @@ func is_frozen(at: Vector3) -> bool:
 	return _frozen.has(_square_at(at))
 
 
-## Sets the water round a spot hard. It keeps its place and its litres.
+## Sets the water round a spot hard. It keeps its place and its litres. Where it is
+## shallow it thaws first.
 func freeze(at: Vector3, reach: float, seconds: float) -> int:
 	var count := 0
+	if _frozen.is_empty():
+		_ice_from = at
+		_ice_to = at
+	_ice_from = _ice_from.min(at - Vector3.ONE * reach)
+	_ice_to = _ice_to.max(at + Vector3.ONE * reach)
 	for where: Vector3i in _index:
 		var n := _index[where]
 		if _depth[n] > FILM * 0.5 and _middle(n).distance_to(at) < reach:
-			_frozen[n] = seconds * randf_range(0.85, 1.1)
+			_frozen[n] = seconds * (0.5 + 0.5 * smoothstep(0.0, 0.01, _depth[n])) * randf_range(0.94, 1.06)
 			for way in 4:
 				var other := _links[way][n]
 				if other >= 0:
@@ -155,6 +165,27 @@ func melt(at: Vector3, reach: float) -> void:
 	for n: int in _frozen:
 		if _middle(n).distance_to(at) < reach:
 			_frozen[n] = minf(_frozen[n], randf_range(0.05, 0.6))
+
+
+## Ice that would have lasted for ever goes the usual way from now on.
+func let_thaw(at: Vector3, reach: float) -> void:
+	for n: int in _frozen:
+		if _frozen[n] == INF and _middle(n).distance_to(at) < reach:
+			_frozen[n] = randf_range(0.6, 1.0) * THAWS_OVER
+
+
+## Fires thaw the ice round them by up to this many seconds.
+func warm(spots: Array[Vector4], seconds: float) -> void:
+	if _frozen.is_empty():
+		return
+	for spot in spots:
+		var at := Vector3(spot.x, spot.y, spot.z)
+		if (at - at.clamp(_ice_from, _ice_to)).length() > spot.w:
+			continue
+		for n: int in _frozen:
+			var near := 1.0 - _middle(n).distance_to(at) / spot.w
+			if near > 0.0:
+				_frozen[n] -= near * seconds
 
 
 func _thaw(delta: float) -> void:
@@ -541,18 +572,21 @@ func _draw_surface() -> void:
 		if not wet:
 			continue
 		var first := points.size()
+		var ice_here := clampf(_frozen.get(n, 0.0) / THAWS_OVER, 0.0, 1.0)
 		for corner: Vector2i in [Vector2i(-1, -1), Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, 1)]:
 			var depth := _depth[n]
 			var high := _ground[n]
+			var ice := ice_here
 			var met := 1
 			for step: Vector2i in [Vector2i(corner.x, 0), Vector2i(0, corner.y), corner]:
 				var other: int = _index.get(Vector3i(where.x + step.x, where.y, where.z + step.y), -1)
 				if other >= 0:
 					depth += _depth[other]
 					high += _ground[other]
+					ice += clampf(_frozen.get(other, 0.0) / THAWS_OVER, 0.0, 1.0)
 					met += 1
 			points.append(Vector3((where.x + 0.5 + corner.x * 0.5) * SIDE, (high + depth) / met + 0.008, (where.z + 0.5 + corner.y * 0.5) * SIDE))
-			depths.append(Vector2(depth / 4.0, 1.0 if _frozen.has(n) else 0.0))
+			depths.append(Vector2(depth / 4.0, ice / met))
 		order.append_array([first, first + 1, first + 2, first, first + 2, first + 3])
 	_surface_mesh.clear_surfaces()
 	if points.is_empty():

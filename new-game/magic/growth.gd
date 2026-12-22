@@ -30,6 +30,7 @@ const MOST := 14
 const RUNS := 2.4
 ## Seconds before fire in one patch reaches the next.
 const FIRE_SPREADS := 0.9
+const FROST_STAYS := 24.0
 
 static var _all: Array[Growth] = []
 static var _cards: Array[ArrayMesh] = []
@@ -50,6 +51,8 @@ var manner: Manner
 var _skin := ShaderMaterial.new()
 var _moss: ShaderMaterial
 var _now := 0.0
+## How much frost is on the plants, from 1 down to 0.
+var _frost := 0.0
 var _size := 1.0
 var _wither := 0.0
 var _gust := Vector3.ZERO
@@ -289,6 +292,9 @@ func _physics_process(delta: float) -> void:
 	_skin.set_shader_parameter("wither", _wither)
 	_skin.set_shader_parameter("gust", _gust)
 	_skin.set_shader_parameter("feet", player.global_position if host == null else Vector3.DOWN * 1000.0)
+	if _frost > 0.0:
+		_frost -= delta / FROST_STAYS * (1.0 + Matter.FIRE_THAWS * Matter.current.warmth_at(global_position))
+		_skin.set_shader_parameter("frost", maxf(_frost, 0.0))
 	if _moss:
 		_moss.set_shader_parameter("grown", clampf(_now / 1.1, 0.0, 1.0) * minf(_size, 1.0))
 		_moss.set_shader_parameter("wither", _wither)
@@ -357,6 +363,7 @@ func _burn_at(root: Vector3, wait: float) -> void:
 	await get_tree().create_timer(wait).timeout
 	var flame := Flame.new()
 	flame.shines = false
+	flame.warms = false
 	flame.tall = randf_range(0.35, 0.7) * minf(reach, 1.0)
 	flame.position = to_local(root) if host == null else root - position
 	add_child(flame)
@@ -373,7 +380,7 @@ func _on_doused(at: Vector3, near: float) -> void:
 	if _going or not is_inside_tree():
 		return
 	if Frost.slippery(global_position):
-		_skin.set_shader_parameter("frost", 1.0)
+		_frost = 1.0
 	elif not lush:
 		lush = true
 		refresh()

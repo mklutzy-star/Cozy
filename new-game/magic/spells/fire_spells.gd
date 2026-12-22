@@ -71,6 +71,7 @@ static func _ring_of_flames(at: Vector3, normal: Vector3, wide: float, caster: S
 		var flame := Flame.new()
 		flame.tall = randf_range(0.2, 0.3)
 		flame.shines = false
+		flame.warms = false
 		caster.add_child(flame)
 		var from: Vector3 = hit.position if hit else at + out
 		flame.global_position = from

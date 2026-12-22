@@ -8,16 +8,26 @@ const MOST_LIGHTS := 4
 ## Flames taller than this have more than one tongue, and throw embers.
 const BIG := 0.2
 
+## Every flame that gives off heat.
+static var all: Array[Flame] = []
+
 static var _lights := 0
 static var _sheet: QuadMesh
 
 ## Height in metres.
 var tall := 0.06
 var shines := true
+## Some are only for show, and don't warm what is round them.
+var warms := true
 var skins: Array[ShaderMaterial] = []
 
 var _light: OmniLight3D
 var _time := randf() * 10.0
+
+
+func _enter_tree() -> void:
+	if warms:
+		all.append(self)
 
 
 func _ready() -> void:
@@ -46,9 +56,15 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	all.erase(self)
 	if _light and is_queued_for_deletion():
 		_lights -= 1
 		_light = null
+
+
+## How far off it is felt, in metres.
+func reach() -> float:
+	return 0.3 + tall * global_basis.get_scale().y * 3.2
 
 
 ## Leaps up from nothing, a little too high, and settles.

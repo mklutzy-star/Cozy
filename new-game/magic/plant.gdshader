@@ -14,14 +14,18 @@ uniform vec3 feet = vec3(0.0, -1000.0, 0.0);
 uniform vec3 gust = vec3(0.0);
 uniform float wither = 0.0;
 uniform float burnt = 0.0;
+// How much of the frost on them is left. One plant thaws before another, and
+// each from its foot up.
 uniform float frost = 0.0;
 
 varying flat float which;
 varying flat float flat_down;
+varying flat float own;
 
 void vertex() {
 	which = INSTANCE_CUSTOM.x;
 	flat_down = INSTANCE_CUSTOM.z;
+	own = INSTANCE_CUSTOM.w;
 	vec3 root = MODEL_MATRIX[3].xyz;
 	float seed = INSTANCE_CUSTOM.w;
 	float since = now - INSTANCE_CUSTOM.y;
@@ -58,7 +62,9 @@ void fragment() {
 	vec3 color = leaf.rgb * mix(0.58, 1.0, max(smoothstep(0.0, 0.5, 1.0 - UV.y), flat_down));
 	float light = dot(color, vec3(0.35, 0.5, 0.15));
 	color = mix(color, vec3(0.86, 0.68, 0.40) * (light * 0.9 + 0.12), wither);
-	color = mix(color, vec3(0.82, 0.93, 1.0) * (light * 0.55 + 0.5), frost);
+	if (frost > 0.0 && UV.y < frost * 2.6 - fract(own * 7.3) * 1.3) {
+		color = vec3(0.82, 0.93, 1.0) * (light * 0.55 + 0.5);
+	}
 	color = mix(color, vec3(0.09, 0.08, 0.08), burnt);
 	// Lit like the grass, whichever way the card faces.
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);

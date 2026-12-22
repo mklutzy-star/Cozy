@@ -3,6 +3,11 @@ extends RigidBody3D
 ## Anything loose in the world. Jolt moves it; Matter burns it, wets it and
 ## blows it about. Picked up, it leaves the world but keeps its state.
 
+const WATER := Color("7fc3e8")
+const ICE := Color("dff1fa")
+## Melting frost comes off in drops of this many litres.
+const MELT_DROP := 0.004
+
 var id := ""
 var facts: Dictionary
 ## What you see. The detective's hand borrows this while the thing is held.
@@ -40,6 +45,12 @@ var stuck := 0.0
 ## Seconds its water stays frozen, and seconds of frost left on it.
 var frozen := 0.0
 var cold := 0.0
+## Which way the nearest fire is while there is ice on it. The longer, the warmer.
+var fire_near := Vector3.ZERO
+## Seconds the frost on it lasts in all. Thin things thaw first.
+var cold_for := Matter.STAYS_FROZEN
+## Seconds left of looking wet, once the frost has gone.
+var sheen := 0.0
 ## How the last spell that touched it was cast, which says how fast all this wears
 ## off.
 var manner: Manner
@@ -48,6 +59,10 @@ var came_from := Vector3.INF
 var story := ""
 
 var _flame: Flame
+var _held_by_ice := false
+## Litres of its frost that have melted and not dripped off yet.
+var _melted := 0.0
+var _since_steam := 0.0
 var _water: MeshInstance3D
 var _soil: MeshInstance3D
 
@@ -144,7 +159,7 @@ func set_water(amount: float) -> void:
 	weigh()
 	var shape: Array = facts.water
 	if _water == null:
-		_water = _disc(1.0, Color("7fc3e8"))
+		_water = _disc(1.0, WATER)
 	var full := litres / float(facts.litres)
 	_water.visible = litres > 0.02
 	_water.position.y = lerpf(shape[0], shape[2], full)
@@ -153,25 +168,69 @@ func set_water(amount: float) -> void:
 
 
 func freeze_water() -> void:
-	frozen = Matter.STAYS_FROZEN
-	_paint(_water, Color("dff1fa"))
+	frozen = Matter.STAYS_FROZEN * 1.15
+	_paint(_water, ICE)
 
 
 func thaw() -> void:
 	frozen = 0.0
-	cold = minf(cold, 0.01)
-	_paint(_water, Color("7fc3e8"))
+	cold = minf(cold, 1.5)
+	_paint(_water, WATER)
 
 
 ## Frost settles on it. If it is wet, it freezes to whatever it stands on.
 func chill() -> void:
-	cold = Matter.STAYS_FROZEN
+	cold_for = Matter.STAYS_FROZEN * clampf(0.5 + half_size(), 0.55, 1.1) * randf_range(0.88, 1.08)
+	cold = cold_for
 	if litres > 0.05:
 		freeze_water()
 	if damp > 0.0 and is_inside_tree():
 		damp = 0.01
-		stuck = Matter.STAYS_FROZEN
+		stuck = cold_for
+		_held_by_ice = true
 		freeze = true
+
+
+## The frost shrinks and drips. A fire beside it makes that many times as fast.
+func _thaw_a_little(delta: float) -> void:
+	var by := delta * (1.0 + Matter.FIRE_THAWS * fire_near.length())
+	if frozen > 0.0:
+		frozen -= by
+		_paint(_water, WATER.lerp(ICE, clampf(frozen / 9.0, 0.0, 1.0)))
+		if frozen <= 0.0:
+			thaw()
+	if cold <= 0.0:
+		return
+	cold -= by
+	skin.set_shader_parameter("frost", clampf(cold / cold_for, 0.0, 1.0))
+	if is_seen():
+		skin.set_shader_parameter("fire_near", look.global_basis.orthonormalized().inverse() * fire_near)
+		_melted += by / cold_for * 0.25 * half_size()
+		if _melted > MELT_DROP:
+			_drip()
+	_since_steam += delta
+	if fire_near.length() > 0.3 and _since_steam > 0.45 and is_seen():
+		_since_steam = 0.0
+		Matter.current.puff(Matter.current.at_top(self), Color("eef4f7"), 0.06 + 0.1 * half_size())
+	if cold <= 0.0:
+		sheen = 14.0
+		# A fire dries it as well.
+		if Matter.BURNS_FOR.has(facts.stuff) and fire_near.length() < 0.2:
+			damp = maxf(damp, 10.0)
+		if _held_by_ice:
+			stuck = minf(stuck, 0.01)
+		_held_by_ice = false
+
+
+## One drop is seen to run down it, and the water comes off at its foot.
+func _drip() -> void:
+	var box := mesh.mesh.get_aabb()
+	var turn := randf() * TAU
+	var out := box.get_center() + Vector3(cos(turn) * box.size.x, 0.0, sin(turn) * box.size.z) * 0.52
+	var from := look.global_transform * Vector3(out.x, box.position.y + box.size.y * randf_range(0.2, 0.9), out.z)
+	Matter.current.water.add_drop(from, Vector3.ZERO, 0.0)
+	Matter.current.water.add_drop(look.global_transform * Vector3(out.x, box.position.y + 0.02, out.z), Vector3.ZERO, minf(_melted, MELT_DROP * 1.5))
+	_melted = 0.0
 
 
 func soak() -> void:
@@ -267,13 +326,11 @@ func settle(delta: float) -> void:
 	if hot > 0.0:
 		hot -= delta
 		skin.set_shader_parameter("heat", 0.8 * clampf(hot / Matter.STAYS_HOT, 0.0, 1.0))
-	if frozen > 0.0:
-		frozen -= delta
-		if frozen <= 0.0:
-			thaw()
-	if cold > 0.0:
-		cold -= delta
-		skin.set_shader_parameter("frost", clampf(cold / 6.0, 0.0, 1.0))
+	if frozen > 0.0 or cold > 0.0:
+		_thaw_a_little(delta)
+	elif sheen > 0.0:
+		sheen -= delta
+		skin.set_shader_parameter("wet", clampf(sheen / 8.0, 0.0, 1.0))
 	if stuck > 0.0:
 		stuck -= delta
 		if stuck <= 0.0 and is_inside_tree():

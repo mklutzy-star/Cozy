@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
+#include "res://magic/fx.gdshaderinc"
 // Water on the ground in flat bands of colour, with a pale rim. Where it is only
 // a film, the stones look darker instead.
 
@@ -36,11 +37,15 @@ void fragment() {
 		color = vec3(0.23, 0.44, 0.66);
 		alpha = 0.82;
 	}
-	if (UV.y > 0.5 && depth > 0.0009) {
-		// Frozen: chalky, with veins, and still.
-		vec2 at = (floor(world.xz * 30.0) + 0.5) / 30.0;
+	// Frozen: chalky, with veins, and still. It thaws in patches with a dark rim.
+	vec2 at = (floor(world.xz * 30.0) + 0.5) / 30.0;
+	float ice = UV.y * 1.12 - noise(at * 3.2) * 0.7 - noise(at * 9.0) * 0.3;
+	if (ice > 0.0 && depth > 0.0004) {
 		float vein = abs(sin(at.x * 9.0 + sin(at.y * 13.0) * 1.3) * cos(at.y * 7.0 - sin(at.x * 5.0)));
 		color = vein < 0.09 ? vec3(0.97, 0.995, 1.0) : (speck > 0.5 ? vec3(0.74, 0.87, 0.95) : vec3(0.68, 0.83, 0.92));
+		if (ice < 0.05 && UV.y < 0.97) {
+			color = vec3(0.45, 0.66, 0.80);
+		}
 		alpha = 0.93;
 	}
 	ALBEDO = OUTPUT_IS_SRGB ? color : pow(color, vec3(2.2));

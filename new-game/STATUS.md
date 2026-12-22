@@ -37,7 +37,7 @@ _Last updated 22 December 2026._
 | Barrier | **Threshold** stands a wall that nothing passes, and bolts bounce off | **Bubble** lets the detective walk under water and fall softly, or makes a thing float |
 | Nature | **Quicken** grows what suits the place: meadows, fireweed on burnt ground, toadflax on walls, lilies on water, snowdrops through frost, blossom on old wood | **Beanstalk** can be climbed, or carries up whoever stands on it. Water makes it taller, and fire runs up it |
 
-The spells act on each other: water puts out fire, wind drives it, frost holds water, and flowers grow when watered and burn when lit.
+The spells act on each other: water puts out fire, wind drives it, frost holds water, and flowers grow when watered and burn when lit. Frost and ice melt by themselves within half a minute, from the edge inwards, and drip. Any flame melts them in a few seconds, on things, on the ground, in puddles and on the sea.
 
 ## Modifiers
 

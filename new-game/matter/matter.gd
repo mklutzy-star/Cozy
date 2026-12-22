@@ -25,6 +25,9 @@ const SOIL_STAYS_WET := 300.0
 const FLAME_REACH := 0.13
 ## A burning chair or a blaze on the ground heats things from further off.
 const BLAZE_REACH := 0.45
+## Seconds that a fire spell goes on warming the spot it struck, and how far round.
+const STRIKE_WARMS := 1.2
+const STRIKE_REACH := 1.5
 ## Seconds each stuff burns for. Anything not listed doesn't burn.
 const BURNS_FOR := {"paper": 3.0, "leaf": 3.0, "thread": 3.0, "feather": 3.0, "leather": 12.0, "wood": 25.0}
 ## Seconds beside a flame before each catches. Wood needs a big flame.
@@ -33,7 +36,9 @@ const METALS := ["iron", "brass"]
 const STAYS_DAMP := 90.0
 const STAYS_HOT := 20.0
 const STAYS_STUCK := 60.0
-const STAYS_FROZEN := 45.0
+const STAYS_FROZEN := 30.0
+## How many times as fast ice goes in the heart of a fire.
+const FIRE_THAWS := 14.0
 ## Kilograms per cubic metre, for floating.
 const DENSITY := {
 	"feather": 300.0, "paper": 800.0, "leaf": 500.0, "thread": 900.0, "wood": 600.0, "leather": 850.0, "tallow": 900.0,
@@ -57,6 +62,10 @@ var paused := false: set = _set_paused
 
 var blazes: Array[Blaze] = []
 var water := Water.new()
+## Everything that gives off heat: where it is, and how far off it is felt.
+var warm_spots: Array[Vector4] = []
+## Where a fire spell has just struck, and how many seconds that goes on warming.
+var _struck: Array[Vector4] = []
 var _since_fire := 0.0
 @onready var _island: Island = get_node_or_null("../Island")
 
@@ -67,6 +76,7 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	add_child(water)
+	heated.connect(func(at: Vector3) -> void: _struck.append(Vector4(at.x, at.y, at.z, STRIKE_WARMS)))
 
 
 func _exit_tree() -> void:
@@ -115,6 +125,8 @@ func _physics_process(delta: float) -> void:
 # --- Fire -------------------------------------------------------------------
 
 func _fire_rules(delta: float) -> void:
+	_find_warm_spots(delta)
+	water.warm(warm_spots, delta * FIRE_THAWS)
 	var small: Array[Vector3] = []
 	var big: Array[Vector3] = []
 	for blaze in blazes:
@@ -134,6 +146,41 @@ func _fire_rules(delta: float) -> void:
 				_burn_away(thing)
 		elif thing.is_seen():
 			_warm(thing, small, big, delta)
+		if (thing.cold > 0.0 or thing.frozen > 0.0) and thing.is_seen():
+			thing.fire_near = _nearest_fire(thing.middle(), thing.half_size() * 0.7)
+
+
+func _find_warm_spots(delta: float) -> void:
+	warm_spots.clear()
+	for flame in Flame.all:
+		var at := flame.global_position
+		warm_spots.append(Vector4(at.x, at.y, at.z, flame.reach()))
+	for thing in things:
+		if thing.hot > 4.0 and thing.is_seen():
+			var at := thing.middle()
+			warm_spots.append(Vector4(at.x, at.y, at.z, 0.4 + thing.half_size()))
+	for n in range(_struck.size() - 1, -1, -1):
+		_struck[n].w -= delta
+		if _struck[n].w <= 0.0:
+			_struck.remove_at(n)
+		else:
+			warm_spots.append(Vector4(_struck[n].x, _struck[n].y, _struck[n].z, STRIKE_REACH))
+
+
+## Which way the nearest fire is from here. The longer, the warmer, up to 1.
+func _nearest_fire(at: Vector3, half: float) -> Vector3:
+	var best := Vector3.ZERO
+	for spot in warm_spots:
+		var to := Vector3(spot.x, spot.y, spot.z) - at
+		var felt := clampf(1.0 - (to.length() - half) / spot.w, 0.0, 1.0)
+		if felt > best.length():
+			best = to.normalized() * felt if to.length() > 0.01 else Vector3.UP * felt
+	return best
+
+
+## How warm it is at a spot, from 0 to 1.
+func warmth_at(at: Vector3) -> float:
+	return _nearest_fire(at, 0.0).length()
 
 
 ## Beside a flame for long enough, a dry thing catches and a candle lights.
@@ -147,6 +194,9 @@ func _warm(thing: Thing, small: Array[Vector3], big: Array[Vector3], delta: floa
 	var reach := FLAME_REACH + (0.1 if thing.id == "paper" else 0.0)
 	var by_small := stuff != "wood" and small.any(func(flame: Vector3) -> bool: return at.distance_to(flame) < reach)
 	if not by_big and not by_small:
+		thing.heat = 0.0
+	elif thing.cold > 0.0:
+		# The frost on it has to go first.
 		thing.heat = 0.0
 	elif thing.damp > 0.0:
 		thing.damp = maxf(thing.damp - delta * 9.0, 0.01)
@@ -198,6 +248,10 @@ func heat(thing: Thing, manner: Manner = null) -> void:
 		puff(top, Color("e8eef2"))
 		thing.set_water(thing.litres * 0.9)
 		thing.hot = STAYS_HOT
+	elif thing.cold > 3.0 and thing.burning < 0.0:
+		# The frost goes first, and the thing after that.
+		puff(top, Color("e8eef2"))
+		thing.cold = minf(thing.cold, thing.cold_for * 0.4)
 	elif thing.damp > 0.0:
 		puff(top, Color("e8eef2"))
 		thing.damp = 0.01
@@ -312,6 +366,11 @@ func catch_water(thing: Thing, litres: float, manner: Manner = null) -> float:
 		thing.soil_water += drunk
 		thing.soak()
 		return litres - drunk
+	if litres < Water.DROP_LITRES * 0.5:
+		# A drop of melted frost doesn't put anything out. It hisses and is gone.
+		if thing.lit or thing.burning >= 0.0 or thing.hot > 0.0:
+			return 0.0
+		return litres
 	if thing.spell_on:
 		thing.end_spell()
 	thing.wet()
@@ -444,6 +503,13 @@ func ray(from: Vector3, to: Vector3, mask: int, past: Array[RID] = []) -> Dictio
 
 
 ## A few puffs of smoke or steam.
+## What stood here has gone, so whatever rested on it falls.
+func stir(at: Vector3, reach: float) -> void:
+	for thing in things:
+		if thing.is_inside_tree() and thing.global_position.distance_to(at) < reach:
+			thing.sleeping = false
+
+
 func puff(at: Vector3, color: Color, wide := 0.16) -> void:
 	add_child(Shapes.smoke(at, color, 6, wide, wide * 3.6, 1.1))
 

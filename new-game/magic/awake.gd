@@ -134,7 +134,7 @@ func _physics_process(delta: float) -> void:
 	if _time < 1.0:
 		_wake_up(delta)
 		return
-	if thing.stuck > 0.0 or thing.cold > Matter.STAYS_FROZEN - 12.0:
+	if thing.stuck > 0.0 or thing.cold > thing.cold_for * 0.6:
 		# Held fast or frozen: all it can do is shake.
 		_pose(_from, Vector3(0, 0, 0.05 * sin(_time * 42.0)))
 		return
