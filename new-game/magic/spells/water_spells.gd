@@ -12,7 +12,7 @@ static func cast(sign_name: String, power: int, target: Dictionary, thing: Thing
 			if thing and thing.facts.has("litres") and thing.litres < thing.facts.litres - 0.05 and thing.burning < 0.0 and thing.frozen <= 0.0:
 				_fill(thing, caster)
 			else:
-				_drench(target.at, caster)
+				_drench(target.at, thing, caster)
 		"rest":
 			_freeze(target, power, caster)
 		"push":
@@ -33,8 +33,9 @@ static func _fill(thing: Thing, caster: SpellCaster) -> void:
 	ball.queue_free()
 
 
-## Water gathers over a spot and drops. The water engine takes it from there.
-static func _drench(at: Vector3, caster: SpellCaster) -> void:
+## Water gathers over a spot and drops. A thing there takes in what it can, and
+## the water engine has the rest.
+static func _drench(at: Vector3, thing: Thing, caster: SpellCaster) -> void:
 	var water := Matter.current.water
 	var ball := WaterBall.new()
 	ball.litres = DRENCH
@@ -46,10 +47,13 @@ static func _drench(at: Vector3, caster: SpellCaster) -> void:
 	Matter.current.douse_near(at, 0.75)
 	caster.player.arm().shake(0.04)
 	_crown(at + Vector3.UP * 0.02, caster)
+	var left := DRENCH
+	if is_instance_valid(thing) and thing.is_seen():
+		left = Matter.current.catch_water(thing, DRENCH)
 	for n in 60:
 		var out := Vector2.from_angle(randf() * TAU)
 		var fast := randf_range(0.2, 1.7)
-		water.add_drop(at + Vector3(out.x * 0.12, 0.08 + randf() * 0.12, out.y * 0.12), Vector3(out.x * fast, randf_range(0.6, 2.6), out.y * fast), DRENCH / 60.0)
+		water.add_drop(at + Vector3(out.x * 0.12, 0.08 + randf() * 0.12, out.y * 0.12), Vector3(out.x * fast, randf_range(0.6, 2.6), out.y * fast), left / 60.0)
 
 
 ## The ring of water that a splash throws up.

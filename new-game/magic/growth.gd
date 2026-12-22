@@ -19,7 +19,7 @@ const PAVING := [[FERN, 15, 0.5], [THRIFT, 12, 0.32], [BLUEBELL, 5, 0.4]]
 const WALL := [[TRAIL, 40, 0.6], [FERN, 7, 0.45], [THRIFT, 8, 0.32]]
 const TIMBER := [[MUSHROOM, 12, 0.2], [TRAIL, 4, 0.3], [FERN, 3, 0.3]]
 const POOL := [[PAD, 17, 0.72], [LILY, 8, 0.42]]
-const COLD := [[SNOWDROP, 34, 0.26]]
+const COLD := [[SNOWDROP, 46, 0.44]]
 ## And on a loose thing, where the heights are shares of its size.
 const ON_WOOD := [[TWIG, 22, 0.5]]
 const ON_SCRAP := [[DAISY, 5, 0.6], [GRASS, 5, 0.6]]
@@ -149,7 +149,11 @@ func _what_grows() -> Array:
 			return PAVING
 	if ash:
 		return AFTER_FIRE
-	return SHORE if global_position.y < 1.7 else MEADOWS.pick_random()
+	return SHORE if by_the_sea() else MEADOWS.pick_random()
+
+
+func by_the_sea() -> bool:
+	return global_position.y < 1.7
 
 
 ## Finds a spot for one plant, near the middle more often than not.

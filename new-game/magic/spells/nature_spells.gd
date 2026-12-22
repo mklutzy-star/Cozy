@@ -62,7 +62,7 @@ static func _grow(thing: Thing, target: Dictionary, caster: SpellCaster, sheet: 
 		growth.normal = normal
 		if thing:
 			growth.stuff = thing.facts.stuff
-			growth.reach = thing.half_size()
+			growth.reach = maxf(thing.half_size(), 0.16)
 			growth.lush = thing.damp > 0.0
 			growth.position = thing.mesh.mesh.get_aabb().get_center()
 			thing.look.add_child(growth)
@@ -105,6 +105,8 @@ static func _tell(growth: Growth, caster: SpellCaster) -> void:
 		more = "It is always the first to come back after a fire."
 	elif growth.stuff != "soil":
 		title = "Mushrooms come up through the wood" if growth.stuff == "wood" else "Ferns and moss take hold"
+	elif growth.by_the_sea():
+		title = "Sea pinks come up through the sand"
 	caster.hud.say(title, more)
 
 
