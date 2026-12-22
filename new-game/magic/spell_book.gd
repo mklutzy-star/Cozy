@@ -27,6 +27,8 @@ const SIGNED := {
 	"nature+rise": {name = "Beanstalk", gesture = "raise", keeps_paper = false, does = "It grows a beanstalk you can climb. Cast it at your feet to be carried up."},
 	"wind+rise": {name = "Updraft", gesture = "raise", does = "It carries you and anything light into the air."},
 }
+## The second basic spell of each element. The first is its mark alone.
+const BASIC := {"fire": "rest", "water": "rest", "earth": "part", "wind": "pull", "spirit": "join", "barrier": "pull", "nature": "rise"}
 const REACH := 8.0
 const BOLT_REACH := 30.0
 ## Leaves and scraps are too small to aim at. A spell on the ground takes them in.
@@ -65,6 +67,15 @@ static func target(spell: String, sign_name: String, aim: Aim, market: Market) -
 		"spirit":
 			return _on_ground(aim.spot(REACH), 0.5, "See who was here")
 	return _on_surface(spell, aim)
+
+
+## Every sign that works on an element, with its two basic spells first.
+static func signs_for(element: String) -> Array[String]:
+	var signs: Array[String] = ["", BASIC[element]]
+	for both: String in SIGNED:
+		if both.get_slice("+", 0) == element and both.get_slice("+", 1) != BASIC[element]:
+			signs.append(both.get_slice("+", 1))
+	return signs
 
 
 ## A spell's name, colours and what it does, with its sign.

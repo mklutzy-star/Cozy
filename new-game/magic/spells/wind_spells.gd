@@ -77,6 +77,23 @@ static func _draw_in_dust(heap: Vector3, reach: float, under: String, caster: Sp
 	caster.add_child(dust)
 
 
+## Dust jumps off the ground as the wind goes over it.
+static func _raise_dust(from: Vector3, way: Vector3, reach: float, caster: SpellCaster) -> void:
+	for n in 5:
+		var at := from + way * reach * (n + 0.8) / 5.0
+		var under := Matter.current.ray(at + Vector3.UP * 1.5, at + Vector3.DOWN * 3.0, Matter.GROUND)
+		if under:
+			var tones: Array = Whirl.TONES.get(Matter.current.stuff_of(under.collider, under.position), Whirl.TONES.stone)
+			var dust := Shapes.smoke(under.position + Vector3.UP * 0.15, tones[1], 7, 0.45, 0.5, 0.8)
+			dust.emission_sphere_radius = 0.6
+			dust.direction = (way + Vector3.UP * 0.25).normalized()
+			dust.spread = 18.0
+			dust.initial_velocity_min = 2.5
+			dust.initial_velocity_max = 5.0
+			caster.add_child(dust)
+		await caster.get_tree().create_timer(0.05).timeout
+
+
 static func _curl(start: float, wide: float, high: float) -> Array[PackedVector3Array]:
 	var lefts := PackedVector3Array()
 	var rights := PackedVector3Array()
@@ -94,6 +111,16 @@ static func _curl(start: float, wide: float, high: float) -> Array[PackedVector3
 static func _gust(way: Vector3, power: int, words: Dictionary, caster: SpellCaster) -> void:
 	var from := caster.player.global_position
 	var reach := 7.0 + 1.5 * power
+	# A cone of torn air, lying on its side.
+	var cone := Whirl.new("air")
+	cone.tall = reach
+	cone.wide = 1.25
+	cone.torn = 0.8
+	cone.flecks = 54
+	cone.transform = Transform3D(Shapes.upright_on(way), from + way * 0.7 + Vector3.UP * 1.05)
+	caster.add_child(cone)
+	cone.pass_by(0.3)
+	_raise_dust(from, way, reach, caster)
 	for n in 5:
 		var side := way.cross(Vector3.UP) * (n - 2) * 0.35 + Vector3.UP * (0.3 + 0.28 * ((n * 2) % 5))
 		var lefts := PackedVector3Array()

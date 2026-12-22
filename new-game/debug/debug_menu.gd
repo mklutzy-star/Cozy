@@ -5,15 +5,16 @@ extends Node
 
 ## [title, things]. "spell:" gives a drawn spell; "full:" gives it full of water.
 const KINDS := [
-	["Spells", ["spell:fire", "spell:water", "spell:earth", "spell:wind", "spell:spirit", "spell:barrier", "spell:nature"]],
-	["Signed spells", ["spell:fire+push", "spell:water+push", "spell:wind+push", "spell:earth+part", "spell:earth+rise", "spell:wind+rise"]],
+	["Basic spells", ["spell:fire", "spell:water", "spell:earth", "spell:wind", "spell:spirit", "spell:barrier", "spell:nature",
+		"spell:fire+rest", "spell:water+rest", "spell:earth+part", "spell:wind+pull", "spell:spirit+join", "spell:barrier+pull", "spell:nature+rise"]],
+	["Other spells", ["spell:fire+push", "spell:water+push", "spell:earth+rise", "spell:wind+push", "spell:wind+rise"]],
 	["Writing", ["quill", "ink", "paper"]],
 	["Spell helpers", ["lantern", "pail", "slip", "besom", "locket", "thread", "plant"]],
 	["Vessels", ["pail", "full:pail", "jug", "full:jug", "candle", "lantern"]],
 	["Broken jug", ["shard_1", "shard_2", "shard_3", "shard_4"]],
 	["Scenery", ["chair", "leaf"]],
 ]
-const PANEL := Vector2(880, 270)
+const WIDE := 880.0
 const COLUMNS := 7
 
 @export var player: Player
@@ -36,7 +37,7 @@ func _ready() -> void:
 		return
 	hud.add_button(open_button, Vector2(18, 18))
 	open_button.pressed.connect(func() -> void: hud.open_panel(null if _panel.visible else _panel))
-	_panel.size = PANEL
+	_panel.size = Vector2(WIDE, 270)
 	_panel.visible = false
 	_panel.draw.connect(_draw_panel)
 	_panel.visibility_changed.connect(_on_shown)
@@ -49,7 +50,6 @@ func _ready() -> void:
 		tab.tapped.connect(_show_kind.bind(n))
 		tabs.append(tab)
 		_panel.add_child(tab)
-	empty_button.position = PANEL - empty_button.size - Vector2(16, 14)
 	empty_button.tapped.connect(_empty_bag)
 	_panel.add_child(empty_button)
 
@@ -70,6 +70,9 @@ func _show_kind(kind: int) -> void:
 		cell.queue_free()
 	cells.clear()
 	var wanted: Array = KINDS[kind][1]
+	_panel.size.y = 140.0 + (DebugCell.SIZE.y + 8.0) * ceilf(wanted.size() / float(COLUMNS))
+	empty_button.position = _panel.size - empty_button.size - Vector2(16, 14)
+	_panel.queue_redraw()
 	for n in wanted.size():
 		var sample := _make(wanted[n])
 		var title: String = sample.facts.name
@@ -120,4 +123,4 @@ func _draw_panel() -> void:
 	box.bg_color = Color(Hud.INK, 0.9)
 	box.set_corner_radius_all(14)
 	_panel.draw_style_box(box, Rect2(Vector2.ZERO, _panel.size))
-	_panel.draw_string(Hud.font(), Vector2(18, PANEL.y - 28), "Tap a thing to get it.", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Hud.CREAM)
+	_panel.draw_string(Hud.font(), Vector2(18, _panel.size.y - 28), "Tap a thing to get it.", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Hud.CREAM)

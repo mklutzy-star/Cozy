@@ -5,6 +5,7 @@ extends Node3D
 
 ## Pale, middle and dark for each thing it can be made of.
 const TONES := {
+	"air": [Color("f7f4e8"), Color("dcd9c6"), Color("b3b29c")],
 	"stone": [Color("fbf0d3"), Color("d9c598"), Color("a08c66")],
 	"soil": [Color("f4f2cd"), Color("c4c08a"), Color("7f8557")],
 	"fire": [Color("fff3b0"), Color("ff9f33"), Color("c23a1a")],

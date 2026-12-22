@@ -101,7 +101,9 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	_say_for -= delta
+	# On the drawing page the words stay up, because they say what to do next.
+	if page == null:
+		_say_for -= delta
 	_title.modulate.a = clampf(_say_for * 2.0, 0.0, 1.0)
 	_body.modulate.a = _title.modulate.a
 	_show_dials()

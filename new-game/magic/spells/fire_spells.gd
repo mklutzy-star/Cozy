@@ -40,7 +40,7 @@ static func _ring_of_flames(at: Vector3, normal: Vector3, wide: float, caster: S
 		var out := lie * Vector3(cos(TAU * n / 8.0), 0, sin(TAU * n / 8.0)) * wide
 		var hit := Matter.current.ray(at + out + normal * 0.4, at + out - normal * 0.5, Matter.GROUND | Matter.BIG)
 		var flame := Flame.new()
-		flame.tall = randf_range(0.13, 0.19)
+		flame.tall = randf_range(0.2, 0.3)
 		flame.shines = false
 		caster.add_child(flame)
 		var from: Vector3 = hit.position if hit else at + out
@@ -66,4 +66,4 @@ static func _wisp(count: int, hand: Vector3, caster: SpellCaster) -> void:
 	caster.add_child(Shapes.sparks(hand, SpellBook.SPELLS.fire.pale, 18, 2.2, 0.7, 0.03, 1.0))
 	caster.add_child(Shapes.flash(hand, Flame.LIGHT, 1.8, 5.0, 0.4))
 	caster.hud.say("A wisp hops out of the paper" if count == 1 else "%d wisps hop out of the paper" % count,
-		"It follows you and lights what you look at. With empty hands, point at something and press Send.")
+		("It follows you and lights" if count == 1 else "They follow you and light") + " what you look at. With empty hands, point at something and press Send.")

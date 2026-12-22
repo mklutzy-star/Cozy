@@ -87,8 +87,9 @@ static func _end(stroke: PackedVector2Array, outer: bool) -> Vector2:
 	return stroke[0] if (stroke[0].length() > stroke[-1].length()) == outer else stroke[-1]
 
 
-## The strokes of a sign as it should be drawn, in this many places round the ring.
-static func model(sign_name: String) -> Array[PackedVector2Array]:
+## The strokes of a sign as it should be drawn round this mark. Some signs take two
+## places on the ring.
+static func model(sign_name: String, spell := "") -> Array[PackedVector2Array]:
 	var shape: Array = {
 		"push": [[[-0.09, 0.62], [0.0, 0.74], [0.09, 0.62]]],
 		"pull": [[[-0.09, 0.75], [0.0, 0.63], [0.09, 0.75]]],
@@ -98,12 +99,14 @@ static func model(sign_name: String) -> Array[PackedVector2Array]:
 		"rest": [[[-0.1, 0.69], [0.1, 0.69]]],
 	}[sign_name]
 	var places: Array = [-PI / 2.0, PI / 2.0] if sign_name in ["part", "join"] else [0.0]
+	# Nature's mark has arms where the others leave room, so its signs go between.
+	var aside := PI / 4.0 if spell == "nature" else 0.0
 	var strokes: Array[PackedVector2Array] = []
 	for place: float in places:
 		for line: Array in shape:
 			var stroke := PackedVector2Array()
 			for point: Array in line:
 				# y is down on the paper, so out from the middle is up at the top.
-				stroke.append(Vector2(point[0], -point[1]).rotated(place))
+				stroke.append(Vector2(point[0], -point[1]).rotated(place + aside))
 			strokes.append(stroke)
 	return strokes

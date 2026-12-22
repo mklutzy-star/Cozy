@@ -10,12 +10,24 @@ var player: Player
 
 var _time := 0.0
 var _since_ribbon := 1.0
+var _shape := Whirl.new("air")
+
+
+func _ready() -> void:
+	_shape.tall = tall
+	_shape.wide = WIDE
+	_shape.torn = 0.96
+	_shape.flecks = 40
+	add_child(_shape)
+	_shape.grow(0.0)
+	add_child(Shapes.dust_ring(Vector3.UP * 0.1, _shape.tones[1], 1.2, 16))
 
 
 func _physics_process(delta: float) -> void:
 	if Matter.current.paused:
 		return
 	_time += delta
+	_shape.grow(minf(_time / 0.4, (STAYS - _time) / 0.7))
 	_since_ribbon += delta
 	if _since_ribbon > 0.35 and _time < STAYS - 0.8:
 		_since_ribbon = 0.0

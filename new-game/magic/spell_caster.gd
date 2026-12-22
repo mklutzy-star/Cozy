@@ -30,6 +30,7 @@ func _ready() -> void:
 	page.paper.ring_closed.connect(_keep)
 	page.paper.signs_read.connect(_on_signs_read)
 	page.paper.hint.connect(hud.say)
+	page.hint.connect(hud.say)
 	var quad := QuadMesh.new()
 	quad.size = SHEET
 	_sheet.mesh = quad
@@ -68,7 +69,7 @@ func begin() -> void:
 	Matter.current.paused = true
 	hud.page = page
 	page.open()
-	hud.say("Draw a mark", "Then draw a ring around it. Tap a mark below to see it on the paper.")
+	hud.say("Draw a mark, then a ring round it", "Tap an element to see its spells and how to draw them.")
 
 
 func _on_mark_read(spell: String) -> void:
@@ -124,7 +125,7 @@ func ready_made(spell: String, sign_name := "") -> Thing:
 	for line: PackedVector2Array in MarkReader.marks[spell]:
 		strokes.append(line * Transform2D(0.0, Vector2.ONE * 0.6, 0.0, Vector2.ZERO))
 	if sign_name:
-		strokes.append_array(SignReader.model(sign_name))
+		strokes.append_array(SignReader.model(sign_name, spell))
 	var ring := PackedVector2Array()
 	for n in 49:
 		ring.append(Vector2.from_angle(TAU * n / 48.0))

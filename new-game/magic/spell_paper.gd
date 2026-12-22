@@ -200,11 +200,11 @@ func _draw() -> void:
 	if guide and not mark:
 		draw_mark(self, guide, size / 2.0, radius * 0.6, Color(0.24, 0.28, 0.4, 0.22), 9.0)
 	if guide_sign and _sign_strokes.is_empty():
-		for stroke in SignReader.model(guide_sign):
+		for stroke in SignReader.model(guide_sign, guide):
 			var line := PackedVector2Array()
 			for point in stroke:
 				line.append(_to_screen(point))
-			draw_polyline(line, Color(0.5, 0.18, 0.12, 0.3), 9.0, true)
+			draw_polyline(line, Color(SpellCard.SIGN, 0.42), 9.0, true)
 	for stroke in strokes() + [_live]:
 		_ink(stroke)
 
