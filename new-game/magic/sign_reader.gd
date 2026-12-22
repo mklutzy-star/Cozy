@@ -5,55 +5,120 @@ extends RefCounted
 
 ## Turned over, a sign means the opposite.
 const NAMES := {"push": "Push", "pull": "Pull", "part": "Part", "join": "Join", "rise": "Rise", "rest": "Rest"}
+## These are drawn on both sides of the mark, and the two together count as one.
+const ON_BOTH_SIDES := ["part", "join"]
 ## How far round the ring two strokes can be and still make one sign.
 const PAIRED := 0.5
-const BENT := 0.22
+## How far a V's corner stands out, as a share of its width.
+const V_BEND := 0.66
+## How much wider apart two strokes are at one end than at the other, as a share
+## of both: 0 is side by side, 1 is touching.
+const LEAN := 0.44
+## How much likelier a sign is when it works on the element. A shaky hand is read
+## as what it was most likely meant to be.
+const LIKELIER := 0.45
 
 
 ## Every sign found, one name for each.
-static func read(strokes: Array[PackedVector2Array]) -> Array[String]:
+static func read(strokes: Array[PackedVector2Array], spell := "") -> Array[String]:
 	var found: Array[String] = []
-	var bars: Array[PackedVector2Array] = []
-	for stroke in strokes:
-		var seen := _from_middle(stroke)
-		var chord := seen[-1] - seen[0]
-		var most := 0.0
-		for point in seen:
-			var off := (point - seen[0]).cross(chord) / maxf(chord.length(), 0.01)
-			if absf(off) > absf(most):
-				most = off
-		if absf(most) > BENT * chord.length():
-			# Bent like a V: the corner points out from the middle, or in.
-			var corner := (seen[0] + seen[-1]) / 2.0 + chord.orthogonal().normalized() * most
-			found.append("push" if corner.y > (seen[0].y + seen[-1].y) / 2.0 else "pull")
-		else:
-			bars.append(stroke)
-	while not bars.is_empty():
-		var bar: PackedVector2Array = bars.pop_back()
-		var twin := -1
-		for n in bars.size():
-			if absf(middle(bar).angle_to(middle(bars[n]))) < PAIRED:
-				twin = n
-		if twin >= 0:
-			var other: PackedVector2Array = bars.pop_at(twin)
-			var outer := _end(bar, true).distance_to(_end(other, true))
-			var inner := _end(bar, false).distance_to(_end(other, false))
-			found.append("part" if outer > inner else "join")
-		else:
-			var line := _from_middle(bar)
-			var way := (line[-1] - line[0]).abs()
-			found.append("rise" if way.y > way.x else "rest")
+	var left := strokes.duplicate()
+	while not left.is_empty():
+		var stroke: PackedVector2Array = left.pop_back()
+		var twin := _twin(stroke, left)
+		if twin < 0 and _is_half(stroke, spell):
+			continue
+		var gaps := _one(stroke) if twin < 0 else _two(stroke, left.pop_at(twin))
+		var best := ""
+		for sign_name: String in gaps:
+			if SpellBook.SIGNED.has(spell + "+" + sign_name):
+				gaps[sign_name] -= LIKELIER
+			if best == "" or gaps[sign_name] < gaps[best]:
+				best = sign_name
+		found.append(best)
 	return found
 
 
-## The sign drawn most often, and how many times: ["push", 3].
-static func strongest(strokes: Array[PackedVector2Array]) -> Array:
-	var best := ["", 0]
-	var found := read(strokes)
+## The sign drawn most often, and how many times: ["push", 3]. It is "half" while
+## there is only one line of a sign that takes two.
+static func strongest(strokes: Array[PackedVector2Array], spell := "") -> Array:
+	var best := ["" if strokes.is_empty() else "half", 0]
+	var found := read(strokes, spell)
 	for sign_name in found:
 		if found.count(sign_name) > best[1]:
 			best = [sign_name, found.count(sign_name)]
+	if best[0] in ON_BOTH_SIDES:
+		best[1] = ceili(best[1] / 2.0)
 	return best
+
+
+## How far a single stroke is from each sign: 0 is just like it.
+static func _one(stroke: PackedVector2Array) -> Dictionary:
+	var bend := _bend(stroke)
+	var across := _across(stroke)
+	return {
+		"push": maxf(1.0 - bend, 0.0),
+		"pull": maxf(1.0 + bend, 0.0),
+		"rise": absf(bend) + across,
+		"rest": absf(bend) + 1.0 - across,
+	}
+
+
+## The same for two strokes that stand side by side. A V can be drawn as two.
+static func _two(a: PackedVector2Array, b: PackedVector2Array) -> Dictionary:
+	var outer := _end(a, true).distance_to(_end(b, true))
+	var inner := _end(a, false).distance_to(_end(b, false))
+	var lean := (outer - inner) / maxf(outer + inner, 0.01)
+	return {
+		"part": absf(lean - LEAN),
+		"join": absf(lean + LEAN),
+		"pull": absf(lean - 1.0),
+		"push": absf(lean + 1.0),
+		"rise": absf(lean) + LEAN,
+	}
+
+
+## The stroke that makes one sign with this one, or -1.
+static func _twin(stroke: PackedVector2Array, others: Array[PackedVector2Array]) -> int:
+	var nearest := -1
+	var least := PAIRED
+	if _is_bar(stroke):
+		for n in others.size():
+			var away := absf(middle(stroke).angle_to(middle(others[n])))
+			if away < least and _is_bar(others[n]):
+				least = away
+				nearest = n
+	return nearest
+
+
+## Straight enough, and running more out than across.
+static func _is_bar(stroke: PackedVector2Array) -> bool:
+	return _across(stroke) < 0.6 and absf(_bend(stroke)) < 0.75
+
+
+## A lone bar means nothing on an element whose only use for it is in a pair.
+static func _is_half(stroke: PackedVector2Array, spell: String) -> bool:
+	var paired := SpellBook.SIGNED.has(spell + "+part") or SpellBook.SIGNED.has(spell + "+join")
+	return paired and not SpellBook.SIGNED.has(spell + "+rise") and _is_bar(stroke)
+
+
+## 1 for a V that points out from the middle, -1 for one that points in, 0 for a
+## straight line. It goes by the space under the stroke, so that a wobble or a
+## hook at the end doesn't count for much.
+static func _bend(stroke: PackedVector2Array) -> float:
+	var line := _from_middle(stroke)
+	var chord := line[-1] - line[0]
+	var space := 0.0
+	for n in range(1, line.size()):
+		space += (line[n - 1] - line[0]).cross(line[n] - line[0])
+	return clampf(chord.orthogonal().normalized().y * space / maxf(chord.length_squared(), 0.0001) / V_BEND, -1.2, 1.2)
+
+
+## 0 for a stroke that runs out from the middle, 1 for one that lies across.
+static func _across(stroke: PackedVector2Array) -> float:
+	var line := _from_middle(stroke)
+	var way := (line[-1] - line[0]).abs()
+	return way.x / maxf(way.x + way.y, 0.001)
 
 
 static func middle(stroke: PackedVector2Array) -> Vector2:
@@ -87,8 +152,7 @@ static func _end(stroke: PackedVector2Array, outer: bool) -> Vector2:
 	return stroke[0] if (stroke[0].length() > stroke[-1].length()) == outer else stroke[-1]
 
 
-## The strokes of a sign as it should be drawn round this mark. Some signs take two
-## places on the ring.
+## The strokes of a sign as it should be drawn round this mark.
 static func model(sign_name: String, spell := "") -> Array[PackedVector2Array]:
 	var shape: Array = {
 		"push": [[[-0.09, 0.62], [0.0, 0.74], [0.09, 0.62]]],
@@ -98,7 +162,7 @@ static func model(sign_name: String, spell := "") -> Array[PackedVector2Array]:
 		"rise": [[[0.0, 0.6], [0.0, 0.78]]],
 		"rest": [[[-0.1, 0.69], [0.1, 0.69]]],
 	}[sign_name]
-	var places: Array = [-PI / 2.0, PI / 2.0] if sign_name in ["part", "join"] else [0.0]
+	var places: Array = [-PI / 2.0, PI / 2.0] if sign_name in ON_BOTH_SIDES else [0.0]
 	# Nature's mark has arms where the others leave room, so its signs go between.
 	var aside := PI / 4.0 if spell == "nature" else 0.0
 	var strokes: Array[PackedVector2Array] = []

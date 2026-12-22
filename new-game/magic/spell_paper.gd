@@ -12,7 +12,7 @@ const EDGE := 1.2
 ## A stroke this far out on average is part of the ring.
 const RING_FROM := 0.86
 ## Signs sit between here and the ring.
-const SIGNS_FROM := 0.5
+const SIGNS_FROM := 0.45
 const BINS := 72
 const WAIT_AFTER_STROKE := 0.85
 
@@ -110,7 +110,7 @@ func _process(delta: float) -> void:
 		if _wait <= 0.0:
 			_judge()
 			if mark and not _sign_strokes.is_empty():
-				var signs := SignReader.strongest(_sign_strokes)
+				var signs := SignReader.strongest(_sign_strokes, mark)
 				signs_read.emit(signs[0], signs[1])
 
 
@@ -127,7 +127,7 @@ func _is_ring(stroke: PackedVector2Array) -> bool:
 
 ## Small, off to the side, and drawn once the mark is finished.
 func _is_sign(stroke: PackedVector2Array) -> bool:
-	if SignReader.middle(stroke).length() < SIGNS_FROM or SignReader.extent(stroke) > 0.45:
+	if SignReader.middle(stroke).length() < SIGNS_FROM or SignReader.extent(stroke) > 0.5:
 		return false
 	return mark != "" or (not _mark_strokes.is_empty() and MarkReader.read(_mark_strokes) != "")
 
@@ -148,7 +148,7 @@ func _judge() -> void:
 
 ## If the ring closes before the signs were judged, ones with no use are left out.
 func _drop_useless_signs() -> void:
-	if not _sign_strokes.is_empty() and not SpellBook.SIGNED.has(mark + "+" + SignReader.strongest(_sign_strokes)[0]):
+	if not _sign_strokes.is_empty() and not SpellBook.SIGNED.has(mark + "+" + SignReader.strongest(_sign_strokes, mark)[0]):
 		_sign_strokes.clear()
 
 

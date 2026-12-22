@@ -82,6 +82,8 @@ func _on_signs_read(sign_name: String, count: int) -> void:
 	if SpellBook.SIGNED.has(spell + "+" + sign_name):
 		var words := SpellBook.words(spell, sign_name)
 		hud.say(words.name if count < 2 else "%s, %d signs" % [words.name, count], words.does + " Now draw the ring.")
+	elif sign_name == "half":
+		hud.say("That's half of a sign", "Draw its other line beside it.")
 	else:
 		page.paper.forget_signs()
 		hud.say("Nothing happens to the ink", "%s doesn't change %s yet." % [SignReader.NAMES[sign_name], SpellBook.SPELLS[spell].name])
@@ -104,7 +106,7 @@ func _close_page() -> void:
 
 ## The ring is closed: the drawn sheet goes into the bag, ready to cast.
 func _keep() -> void:
-	var signs := SignReader.strongest(page.paper.sign_strokes())
+	var signs := SignReader.strongest(page.paper.sign_strokes(), page.paper.mark)
 	var drawn := _make_spell(page.paper.mark, page.paper.strokes(), signs[0], signs[1])
 	var words := SpellBook.words(page.paper.mark, signs[0])
 	Inventory.current.use_sheet_and_dip()
