@@ -45,7 +45,9 @@ The game's name, every place name, the name "waking ink", and the late Victorian
 | Town blocks | `town/town_builder.gd` |
 | Land shape and plants | `island/island_builder.gd` |
 | Detective's look | `character/detective_builder.gd` |
-| Movement and camera | `character/player.gd` |
+| Movement | `character/player.gd` |
+| Camera, and how it copes with tight rooms | `character/follow_camera.gd` |
+| Matching a new shape to a wall or floor | `matter/surface.gd` |
 | Picking up, pouring, putting down | `character/hands.gd` |
 | Every item's weight, shape and use | `items/items.gd` |
 | What is on the market table | `market/market.gd` |

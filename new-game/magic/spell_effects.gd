@@ -72,7 +72,7 @@ static func play_signed(both: String, power: int, target: Dictionary, caster: Sp
 			var pillar := Mound.new()
 			pillar.pillar = true
 			pillar.tall = 1.3 + 0.5 * mini(power, 4)
-			pillar.color = Color("6f675a") if Matter.current.stuff_of(Matter.current.ground_body(), target.at) == "stone" else Color("5d4f3e")
+			pillar.skin = _floor_skin(target.at, caster)
 			pillar.position = target.at
 			pillar.rider = caster.player
 			var above := Matter.current.ray(target.at + Vector3.UP * 0.2, target.at + Vector3.UP * 6.0, Matter.GROUND)
@@ -88,6 +88,23 @@ static func play_signed(both: String, power: int, target: Dictionary, caster: Sp
 			caster.add_child(draft)
 
 
+static func _buildings(caster: SpellCaster) -> Array[Node]:
+	var all: Array[Node] = []
+	for part: String in ["Town", "ChurchGrounds", "Castle", "DetectivesHouse"]:
+		all.append(caster.get_node("../" + part))
+	return all
+
+
+## Paint to match whatever is underfoot, indoors or out.
+static func _floor_skin(at: Vector3, caster: SpellCaster) -> Material:
+	var under := Matter.current.ray(at + Vector3.UP * 0.3, at + Vector3.DOWN * 0.5, Matter.GROUND)
+	if under and under.collider != Matter.current.ground_body():
+		var skin := Surface.matching(_buildings(caster), PackedVector3Array([at]), Vector3.UP)
+		if skin:
+			return skin
+	return Matter.current.raised_ground()
+
+
 static func _open_wall(door: Transform3D, power: int, words: Dictionary, caster: SpellCaster) -> void:
 	if Opening.current:
 		if Opening.current.is_inside(caster.player.global_position):
@@ -97,8 +114,7 @@ static func _open_wall(door: Transform3D, power: int, words: Dictionary, caster:
 	var opening := Opening.new()
 	opening.player = caster.player
 	opening.wide = 1.3 + 0.35 * mini(power - 1, 3)
-	for part: String in ["Town", "ChurchGrounds", "Castle", "DetectivesHouse"]:
-		opening.buildings.append(caster.get_node("../" + part))
+	opening.buildings = _buildings(caster)
 	caster.add_child(opening)
 	opening.global_transform = door
 	if opening.open():
@@ -215,7 +231,7 @@ static func _drench(at: Vector3, words: Dictionary, caster: SpellCaster) -> void
 
 static func _raise(at: Vector3, words: Dictionary, caster: SpellCaster) -> void:
 	var mound := Mound.new()
-	mound.color = Color("8d8371") if Matter.current.stuff_of(Matter.current.ground_body(), at) == "stone" else Color("5d4f3e")
+	mound.skin = _floor_skin(at, caster)
 	mound.position = at
 	mound.rider = caster.player
 	caster.add_child(mound)

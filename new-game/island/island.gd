@@ -23,6 +23,14 @@ func stuff_at(at: Vector3) -> String:
 	return "stone" if _paving.get_pixel(x, y).r > 0.5 else "soil"
 
 
+## The ground's own paint, for something raised out of it.
+func raised_ground() -> ShaderMaterial:
+	var chunk: MeshInstance3D = $Ground.get_child(0)
+	var paint: ShaderMaterial = chunk.mesh.surface_get_material(0).duplicate()
+	paint.set_shader_parameter("raised", true)
+	return paint
+
+
 ## Ground height in metres at a world position. Sea level is 0.
 func height_at(x: float, z: float) -> float:
 	var half := _west if x < (_west.position.x + _east.position.x) / 2.0 else _east

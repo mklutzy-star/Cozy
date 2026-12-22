@@ -28,6 +28,7 @@ var _swapped: Array = []
 var _shapes: Array[CollisionShape3D] = []
 var _leaves: Array[MeshInstance3D] = []
 var _time := 0.0
+var _skin: StandardMaterial3D
 var _closing := false
 
 
@@ -39,6 +40,7 @@ func open() -> bool:
 	if _deep < 0.0:
 		return false
 	_find_far_floor()
+	_skin = _find_skin()
 	current = self
 	collision_layer = Matter.GROUND
 	collision_mask = 0
@@ -309,16 +311,14 @@ func _solid(faces: PackedVector3Array) -> void:
 
 # --- The way through -------------------------------------------------------------
 
-func _stone() -> StandardMaterial3D:
-	var stone := StandardMaterial3D.new()
-	stone.albedo_texture = load("res://town/church-grounds/church-grounds_stone.png")
-	stone.albedo_color = Color(0.72, 0.71, 0.7)
-	stone.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
-	stone.uv1_triplanar = true
-	stone.uv1_scale = Vector3.ONE * 0.5
-	stone.roughness = 1.0
-	stone.cull_mode = BaseMaterial3D.CULL_DISABLED
-	return stone
+## Paint that matches the wall around the hole.
+func _find_skin() -> StandardMaterial3D:
+	var spots := PackedVector3Array()
+	for side: float in [-0.6, 0.0, 0.6]:
+		for high: float in [0.5, 1.2, 1.9]:
+			spots.append(global_transform * Vector3(side, high, 0.0))
+	var skin := Surface.matching(buildings, spots, -global_basis.z.normalized())
+	return skin if skin else StandardMaterial3D.new()
 
 
 ## Sides, a top and a floor, which slopes if one side is higher.
@@ -358,7 +358,7 @@ func _line() -> void:
 	tool.generate_normals()
 	var lining := MeshInstance3D.new()
 	lining.mesh = tool.commit()
-	lining.material_override = _stone()
+	lining.material_override = _skin
 	add_child(lining)
 	_solid(faces)
 
@@ -371,7 +371,7 @@ func _part_curtain() -> void:
 		slab.size = Vector3(wide / 2.0, _top(), 0.1)
 		var leaf := MeshInstance3D.new()
 		leaf.mesh = slab
-		leaf.material_override = _stone()
+		leaf.material_override = _skin
 		leaf.position = Vector3(side * wide / 4.0, _top() / 2.0, 0.03)
 		leaf.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(leaf)

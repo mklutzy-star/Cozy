@@ -16,18 +16,24 @@ uniform vec3 sand : source_color = vec3(0.48, 0.45, 0.38);
 uniform vec3 rock_dark : source_color = vec3(0.17, 0.18, 0.19);
 uniform vec3 rock_light : source_color = vec3(0.43, 0.42, 0.39);
 
+// Ground raised by a spell carries its paint up with it: its UV says which
+// patch of ground to copy, in metres from its middle.
+uniform bool raised = false;
+
+varying vec2 patch;
 varying vec3 world;
 varying vec3 world_normal;
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	world_normal = NORMAL;
+	world_normal = raised ? vec3(0.0, 1.0, 0.0) : NORMAL;
+	patch = raised ? MODEL_MATRIX[3].xz + UV : world.xz;
 }
 
 void fragment() {
-	vec4 m = texture(mask, (world.xz - land_origin) / land_size);
-	vec4 near = texture(detail, world.xz * 0.31);
-	vec4 far = texture(detail, world.xz * 0.021);
+	vec4 m = texture(mask, (patch - land_origin) / land_size);
+	vec4 near = texture(detail, patch * 0.31);
+	vec4 far = texture(detail, patch * 0.021);
 
 	vec3 color = mix(grass_low, grass_dry, smoothstep(0.3, 0.7, far.a * 0.75 + near.r * 0.25));
 	color *= 0.8 + near.r * 0.4;
@@ -39,17 +45,17 @@ void fragment() {
 	vec2 facing = abs(world_normal.xz);
 	vec2 side_uv = facing.x > facing.y ? world.zy : world.xy;
 	float columns = texture(detail, side_uv * vec2(0.16, 0.035)).g;
-	float slabs = texture(detail, world.xz * 0.11).g;
+	float slabs = texture(detail, patch * 0.11).g;
 	float stone = mix(slabs, columns, smoothstep(0.35, 0.7, 1.0 - world_normal.y + 0.2));
 	vec3 rock = mix(rock_dark, rock_light, smoothstep(0.1, 0.75, stone * 0.75 + far.a * 0.35));
 	color = mix(color, rock, smoothstep(0.3, 0.7, m.g + near.a * 0.4 - 0.2));
 
-	float paved = texture(paving, (world.xz - land_origin) / land_size).r;
-	float stones = texture(detail, world.xz * 0.55).g;
+	float paved = texture(paving, (patch - land_origin) / land_size).r;
+	float stones = texture(detail, patch * 0.55).g;
 	color = mix(color, cobble * (0.72 + stones * 0.45), smoothstep(0.35, 0.65, paved));
 
 	// Wet, darker ground at the waterline.
-	color *= mix(0.62, 1.0, smoothstep(-0.1, 0.55, world.y));
+	color *= mix(0.62, 1.0, raised ? 1.0 : smoothstep(-0.1, 0.55, world.y));
 	ALBEDO = color;
 	ROUGHNESS = 1.0;
 }

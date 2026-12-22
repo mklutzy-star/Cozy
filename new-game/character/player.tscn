@@ -2,13 +2,11 @@
 
 [ext_resource type="Script" path="res://character/player.gd" id="1_player"]
 [ext_resource type="PackedScene" path="res://character/detective.scn" id="2_model"]
+[ext_resource type="Script" path="res://character/follow_camera.gd" id="3_camera"]
 
 [sub_resource type="CapsuleShape3D" id="body"]
 radius = 0.3
 height = 1.66
-
-[sub_resource type="SphereShape3D" id="camera_ball"]
-radius = 0.25
 
 [node name="Player" type="CharacterBody3D"]
 script = ExtResource("1_player")
@@ -26,11 +24,9 @@ shape = SubResource("body")
 [node name="CameraYaw" type="Node3D" parent="."]
 position = Vector3(0, 1.4, 0)
 
-[node name="Arm" type="SpringArm3D" parent="CameraYaw"]
+[node name="Arm" type="Node3D" parent="CameraYaw"]
 rotation = Vector3(-0.2, 0, 0)
-shape = SubResource("camera_ball")
-spring_length = 3.6
-margin = 0.1
+script = ExtResource("3_camera")
 
 [node name="Camera" type="Camera3D" parent="CameraYaw/Arm"]
 current = true

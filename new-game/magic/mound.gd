@@ -8,7 +8,8 @@ const STAYS := 60.0
 
 static var _all: Array[Mound] = []
 
-var color := Color("5d4f3e")
+## Matches the ground or floor it comes out of.
+var skin: Material
 var tall := 0.45
 ## A pillar has steep sides and a flat top to stand on.
 var pillar := false
@@ -39,13 +40,15 @@ func _ready() -> void:
 		var next := (n + 1) % SIDES
 		for k in 2:
 			for corner: int in [k * SIDES + n, k * SIDES + next, (k + 1) * SIDES + n, k * SIDES + next, (k + 1) * SIDES + next, (k + 1) * SIDES + n]:
+				tool.set_uv(_patch(points[corner]))
 				tool.add_vertex(points[corner])
 		for corner: int in [2 * SIDES + n, 2 * SIDES + next, 3 * SIDES]:
+			tool.set_uv(_patch(points[corner]))
 			tool.add_vertex(points[corner])
 	tool.generate_normals()
 	var part := MeshInstance3D.new()
 	part.mesh = tool.commit()
-	part.material_override = Shapes.flat(color, 1.0, true)
+	part.material_override = skin
 	add_child(part)
 	var hull := ConvexPolygonShape3D.new()
 	hull.points = points
@@ -74,6 +77,12 @@ func _physics_process(_delta: float) -> void:
 	if Vector2(off.x, off.z).length() < (0.85 if pillar else 0.6) and off.y < tall + 0.05 and off.y > -0.5:
 		rider.global_position.y = global_position.y + tall + 0.01
 		rider.velocity.y = 0.0
+
+
+## Which bit of ground is painted here, as if the sides were folded out flat.
+func _patch(point: Vector3) -> Vector2:
+	var flat := Vector2(point.x, point.z)
+	return flat + flat.normalized() * (tall - point.y)
 
 
 func _exit_tree() -> void:

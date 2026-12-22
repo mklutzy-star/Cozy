@@ -11,3 +11,15 @@ func _ready() -> void:
 		var reach := part.get_aabb().get_longest_axis_size() / 2.0
 		part.visibility_range_end = ROOMS_SEEN_FROM + reach
 	DoorsAndWindows.fit(self)
+	_clear_the_view()
+
+
+## Beams, posts and rails right in front of the camera melt away.
+func _clear_the_view() -> void:
+	for part: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		for surface in part.mesh.get_surface_count():
+			var material := part.mesh.surface_get_material(surface) as BaseMaterial3D
+			if material and material.resource_name in ["timber", "iron", "gold"]:
+				material.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+				material.distance_fade_min_distance = 0.5
+				material.distance_fade_max_distance = 1.3

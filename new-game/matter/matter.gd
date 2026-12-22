@@ -354,6 +354,10 @@ func ground_body() -> Node:
 	return _island.get_node("GroundBody")
 
 
+func raised_ground() -> ShaderMaterial:
+	return _island.raised_ground()
+
+
 func at_top(thing: Thing) -> Vector3:
 	return thing.middle() + Vector3.UP * thing.half_size() * 0.5
 
