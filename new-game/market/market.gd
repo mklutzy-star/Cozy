@@ -140,8 +140,8 @@ func untie_thread() -> void:
 
 # --- Gaps that Threshold can shut -------------------------------------------------
 
-## The nearest gap in front: {at, turn, wide, tall}, or empty.
-func nearest_gap(feet: Vector3, ahead: Vector3) -> Dictionary:
+## The gap under the crosshair, or the closest to it: {at, turn, wide, tall}, or empty.
+func aimed_gap(aim: Aim, reach: float) -> Dictionary:
 	if _gaps.is_empty():
 		_find_archways()
 	var gaps := _gaps.duplicate()
@@ -150,12 +150,16 @@ func nearest_gap(feet: Vector3, ahead: Vector3) -> Dictionary:
 		var b := _on_ground(POSTS[1])
 		gaps.append({at = (a + b) / 2.0, turn = Basis.IDENTITY, wide = POSTS[0].distance_to(POSTS[1]) - 0.1, tall = POST_HEIGHT - 0.1})
 	var best := {}
-	var least := 4.5
+	var least := INF
 	for gap: Dictionary in gaps:
-		var way: Vector3 = gap.at - feet
-		way.y = 0.0
-		if way.length() < least and (way.length() < 0.5 or way.angle_to(ahead) < SpellBook.ASIDE):
-			least = way.length()
+		if aim.away(gap.at) > reach:
+			continue
+		var middle: Vector3 = gap.at + Vector3.UP * gap.tall / 2.0
+		var to := middle - aim.eye
+		var off := to.angle_to(aim.way)
+		# Straight through the opening counts, however wide it is.
+		if off < least and off < 0.12 + atan(gap.wide / 2.0 / to.length()):
+			least = off
 			best = gap
 	return best
 

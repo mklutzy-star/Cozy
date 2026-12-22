@@ -1,7 +1,7 @@
 class_name SpellCaster
 extends Node3D
-## Runs a spell from the first stroke to the last ash: the paper comes out, the
-## mark is drawn, the ink burns through the sheet and the effect begins.
+## Draws spells and casts them. A drawn sheet is an item like any other. Cast,
+## the ink burns through it and the effect begins where the crosshair was.
 
 const SHEET := Vector2(0.2, 0.25)
 
@@ -10,7 +10,6 @@ const SHEET := Vector2(0.2, 0.25)
 @export var market: Market
 
 var page := SpellPage.new()
-var _target := {}
 var _sheet := MeshInstance3D.new()
 var _sheet_skin := ShaderMaterial.new()
 
@@ -20,7 +19,7 @@ func _ready() -> void:
 	hud.add_child(page)
 	page.closed.connect(_stop_drawing)
 	page.paper.mark_read.connect(_on_mark_read)
-	page.paper.ring_closed.connect(_cast)
+	page.paper.ring_closed.connect(_keep)
 	page.paper.hint.connect(hud.say)
 	var quad := QuadMesh.new()
 	quad.size = SHEET
@@ -45,11 +44,15 @@ func begin() -> void:
 	if not missing.is_empty():
 		hud.say("You need " + " and ".join(missing), "Look on the market table.")
 		return
+	if Inventory.current.slots.find(null) < 0:
+		hud.say("Your bag is full", "Make room for the spell first.")
+		return
 	player.busy = true
 	player.model.stance = "write"
 	_sheet_skin.set_shader_parameter("burn", 0.0)
 	_sheet_skin.set_shader_parameter("element", SpellBook.SPELLS.size())
 	_sheet_skin.set_shader_parameter("ink", null)
+	_hold_sheet_in(player.model.left_hand)
 	_sheet.transform = Transform3D(Basis.from_euler(Vector3(-0.35, 0, 0)), Vector3(0.09, -0.04, -0.1))
 	_sheet.visible = true
 	player.look_over_shoulder(true)
@@ -60,18 +63,8 @@ func begin() -> void:
 
 
 func _on_mark_read(spell: String) -> void:
-	_outline(false)
-	_target = SpellBook.target(spell, player, market)
 	var words: Dictionary = SpellBook.SPELLS[spell]
-	if _target.has("why"):
-		hud.say(_target.why, _target.hint)
-		page.paper.forget_mark()
-		return
-	_outline(true)
-	var what: String = words.does
-	if what.contains("%s"):
-		what = what % (_target.things[0] as Thing).facts.name.to_lower()
-	hud.say("%s: %s" % [words.element, words.name], what + " Now draw the ring.")
+	hud.say("%s: %s" % [words.element, words.name], words.does + " Now draw the ring.")
 
 
 func _stop_drawing() -> void:
@@ -83,40 +76,66 @@ func _stop_drawing() -> void:
 
 
 func _close_page() -> void:
-	_outline(false)
-	_target = {}
 	page.visible = false
 	hud.page = null
 	Matter.current.paused = false
 	player.model.pen = Vector2.ZERO
 
 
-func _outline(on: bool) -> void:
-	for thing in _target.get("things", []):
-		if is_instance_valid(thing):
-			thing.outline(on)
-
-
-func _cast() -> void:
+## The ring is closed: the drawn sheet goes into the bag, ready to cast.
+func _keep() -> void:
 	var spell := page.paper.mark
-	var target := _target
 	var words: Dictionary = SpellBook.SPELLS[spell]
-	_draw_on_sheet(page.paper.strokes(), words.color)
-	Inventory.current.use_sheet_and_dip()
-	_close_page()
-	hud.say(words.name)
+	var ink := _draw_on_sheet(page.paper.strokes(), words.color)
 	_sheet_skin.set_shader_parameter("element", SpellBook.SPELLS.keys().find(spell))
-	# The detective holds the sheet out at arm's length, mark facing the target.
+	Inventory.current.use_sheet_and_dip()
+	_stop_drawing()
+	var drawn := Items.make("spell")
+	drawn.facts.spell = spell
+	drawn.facts.name = words.name
+	drawn.note = words.does + " Hold Cast to aim, and let go to cast."
+	drawn.skin = _sheet_skin.duplicate()
+	drawn.mesh.mesh = _sheet.mesh
+	drawn.mesh.material_override = drawn.skin
+	drawn.picture = _picture(ink, words.color)
+	drawn.home = player.global_position + Vector3.UP * 0.5
+	market.add_child(drawn)
+	Inventory.current.take(drawn)
+	var slot := Inventory.current.slots.find(drawn)
+	if slot < Inventory.HOTBAR:
+		Inventory.current.select(slot)
+		hud.say(words.name, "Point the crosshair, hold Cast to aim, and let go. Or keep it for later.")
+	else:
+		hud.say(words.name, "It's in your bag. Tap it there to bring it to the hotbar.")
+
+
+## Casts a drawn spell, and uses it up.
+func cast(drawn: Thing, target: Dictionary) -> void:
+	var spell: String = drawn.facts.spell
+	var words: Dictionary = SpellBook.SPELLS[spell]
+	player.busy = true
+	for name_of_it: String in ["ink", "glow", "element"]:
+		_sheet_skin.set_shader_parameter(name_of_it, drawn.skin.get_shader_parameter(name_of_it))
+	_sheet_skin.set_shader_parameter("burn", 0.0)
+	_hold_sheet_in(player.model.right_hand)
+	_sheet.transform = drawn.look.transform
+	_sheet.visible = true
+	Inventory.current.lose(drawn)
+	hud.say(words.name)
+	var way: Vector3 = target.at - player.global_position
+	if Vector2(way.x, way.z).length() > 0.3:
+		var turn := player.model.rotation.y
+		create_tween().tween_property(player.model, "rotation:y", turn + angle_difference(turn, atan2(-way.x, -way.z)), 0.2)
+	# The detective holds the sheet out at arm's length, mark facing them.
 	player.model.stance = "cast"
-	var reach := create_tween().set_parallel()
-	reach.tween_property(_sheet, "position", Vector3(0.05, -0.1, -0.03), 0.3)
-	reach.tween_property(_sheet, "rotation", Vector3(-1.5, 0, 0), 0.3)
 	await get_tree().create_timer(0.4).timeout
 	var burn := create_tween()
 	burn.tween_method(_burn, 0.0, 1.0, 1.1)
 	if spell in ["fire", "spirit", "barrier", "nature"]:
 		add_child(Shapes.burst(_sheet.global_position, words.color, 10, 0.02, 0.5, 0.8))
-	await get_tree().create_timer(0.5).timeout
+	await get_tree().create_timer(0.4).timeout
+	if spell in ["fire", "water", "earth"]:
+		await _send_spark(target.at, words.color)
 	if words.has("keeps_paper"):
 		SpellEffects.play(spell, target, self, _let_sheet_go(words))
 	else:
@@ -129,10 +148,34 @@ func _cast() -> void:
 	await get_tree().create_timer(0.25).timeout
 	player.model.stance = ""
 	player.busy = false
-	# Leave the view on the spell for a moment, unless they start another.
-	await get_tree().create_timer(1.4).timeout
-	if not player.busy:
-		player.look_over_shoulder(false)
+
+
+## A fleck of the burning ink flies from the sheet to where the spell lands.
+func _send_spark(to: Vector3, color: Color) -> void:
+	var spark := MeshInstance3D.new()
+	var ball := SphereMesh.new()
+	ball.radius = 0.035
+	ball.height = 0.07
+	ball.radial_segments = 6
+	ball.rings = 3
+	spark.mesh = ball
+	spark.material_override = Shapes.flat(color)
+	spark.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(spark)
+	var from := _sheet.global_position
+	to += Vector3.UP * 0.12
+	var high := from.distance_to(to) * 0.08
+	var fly := create_tween()
+	fly.tween_method(func(t: float) -> void: spark.global_position = from.lerp(to, t) + Vector3.UP * high * sin(t * PI),
+		0.0, 1.0, clampf(from.distance_to(to) / 14.0, 0.1, 0.6))
+	await fly.finished
+	spark.queue_free()
+
+
+## The left hand holds it to be drawn on, the right hand to be cast.
+func _hold_sheet_in(hand: Node3D) -> void:
+	_sheet.reparent(hand, false)
+	_sheet.reset_physics_interpolation()
 
 
 func _burn(amount: float) -> void:
@@ -224,7 +267,7 @@ func _clear_later(thing: Thing, seconds: float) -> void:
 
 ## Copies the drawing onto the sheet in the detective's hand. Red holds the ink,
 ## green how near a line is, blue the order the lines were drawn in.
-func _draw_on_sheet(strokes: Array[PackedVector2Array], color: Color) -> void:
+func _draw_on_sheet(strokes: Array[PackedVector2Array], color: Color) -> Image:
 	const SIDE := 64
 	var ink := Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RGB8)
 	var order := Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RGB8)
@@ -246,3 +289,15 @@ func _draw_on_sheet(strokes: Array[PackedVector2Array], color: Color) -> void:
 			ink.set_pixel(x, y, Color(ink.get_pixel(x, y).r, near.get_pixel(x, y).r, order.get_pixel(x, y).r))
 	_sheet_skin.set_shader_parameter("ink", ImageTexture.create_from_image(ink))
 	_sheet_skin.set_shader_parameter("glow", color)
+	return ink
+
+
+## The sheet as seen in a slot: the drawing on paper, edged in the spell's colour.
+func _picture(ink: Image, color: Color) -> Texture2D:
+	var side := ink.get_width()
+	var sheet := Image.create_empty(side, side, false, Image.FORMAT_RGBA8)
+	for y in side:
+		for x in range(6, side - 6):
+			var edge := x < 9 or x > side - 10 or y < 3 or y > side - 4
+			sheet.set_pixel(x, y, color if edge else (Hud.INK if ink.get_pixel(x, y).r > 0.5 else Color("e6dcc0")))
+	return ImageTexture.create_from_image(sheet)

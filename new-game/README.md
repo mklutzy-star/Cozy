@@ -13,7 +13,7 @@ To play, import `project.godot` from this folder in the Godot 4.8 Android editor
 | Pick up, draw, pour, put down | Round buttons on the right | Click |
 | Put any item down | Drag it out of its slot | Drag |
 
-To cast a spell, take the quill, ink and paper from the market table, hold the quill, and press Draw. Draw a mark in the middle of the paper, then a ring around it.
+To cast a spell, take the quill, ink and paper from the market table, hold the quill, and press Draw. Draw a mark in the middle of the paper, then a ring around it. The drawn spell goes on your hotbar. Hold it, point the crosshair, press and hold Cast to aim, and let go to cast. Slide to Cancel to keep it.
 
 ## Changing things
 

@@ -3,9 +3,13 @@ extends TouchZone
 
 signal pressed
 signal released
+## The finger that pressed it has moved, by this much.
+signal slid(by: Vector2)
 
 var text := "": set = _set_text
 var down := false
+
+var _finger := Vector2.ZERO
 
 
 func _init(label := "", radius := 40.0) -> void:
@@ -20,13 +24,25 @@ func _set_text(value: String) -> void:
 		queue_redraw()
 
 
-func touch_down(_at: Vector2) -> void:
+func touch_down(at: Vector2) -> void:
 	down = true
+	_finger = at
 	queue_redraw()
 	pressed.emit()
 
 
-func touch_up(_at: Vector2) -> void:
+func touch_move(at: Vector2) -> void:
+	slid.emit(at - _finger)
+	_finger = at
+
+
+## Where the finger on it is, or was.
+func finger() -> Vector2:
+	return _finger
+
+
+func touch_up(at: Vector2) -> void:
+	_finger = at
 	down = false
 	queue_redraw()
 	released.emit()

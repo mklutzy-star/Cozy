@@ -1,18 +1,24 @@
 class_name Hands
 extends Node
-## Picking up, holding, pouring and putting down.
+## Picking up, holding, pouring, putting down and aiming spells, all by the crosshair.
 
 @export var player: Player
 @export var hud: Hud
 @export var market: Market
 @export var caster: SpellCaster
 
-const ARM := 1.6
+const ARM := 2.5
+## Things further than an arm's length are named up to here.
+const SEEN := 6.0
 ## How far ahead of the feet things are put down and poured.
 const AHEAD := 0.7
 
 var _shown: Thing
 var _near: Thing
+var _outlined: Array[Thing] = []
+## What the held spell would act on, from SpellBook.target.
+var _target := {}
+var _aim_mark := AimMark.new()
 var _pouring := false
 var _stream: MeshInstance3D
 
@@ -20,7 +26,12 @@ var _stream: MeshInstance3D
 func _ready() -> void:
 	Inventory.current.changed.connect(_show_held)
 	hud.act_pressed.connect(_on_act)
-	hud.act_released.connect(func() -> void: _pouring = false)
+	hud.act_released.connect(_on_act_released)
+	hud.act.slid.connect(func(by: Vector2) -> void:
+		if player.aiming and not player.busy:
+			player.look(by))
+	hud.cancel.pressed.connect(_stop_aiming)
+	add_child(_aim_mark)
 	hud.take_pressed.connect(_on_take)
 	hud.put_down.connect(_put_down)
 	_stream = MeshInstance3D.new()
@@ -31,7 +42,7 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	var held := Inventory.current.held()
-	_look_for_things(held)
+	_point(held)
 	hud.act.text = _act_name(held)
 	hud.act.visible = hud.act.text != ""
 	_pour(held, delta)
@@ -42,6 +53,8 @@ func _physics_process(delta: float) -> void:
 func _stance(held: Thing) -> String:
 	if held == null:
 		return ""
+	if player.aiming:
+		return "cast"
 	return "pour" if _pouring else held.facts.get("stance", "carry")
 
 
@@ -50,6 +63,8 @@ func _act_name(held: Thing) -> String:
 		return ""
 	if held == null:
 		return "Untie" if market.thread_tied and market.near_posts(player.global_position) else ""
+	if held.facts.has("spell"):
+		return "Cast"
 	if held.id == "quill":
 		return "Draw"
 	if held.id == "thread" and market.near_posts(player.global_position) and not market.thread_tied:
@@ -61,6 +76,9 @@ func _act_name(held: Thing) -> String:
 
 func _on_act() -> void:
 	match hud.act.text:
+		"Cast":
+			player.aiming = true
+			hud.cancel.visible = true
 		"Draw":
 			caster.begin()
 		"Tie":
@@ -81,29 +99,73 @@ func _on_act() -> void:
 			_put_down(Inventory.current.selected)
 
 
-# --- Picking up ------------------------------------------------------------------
+func _on_act_released() -> void:
+	_pouring = false
+	if not player.aiming:
+		return
+	var kept := hud.cancel.get_global_rect().has_point(hud.act.finger())
+	_stop_aiming()
+	if kept or player.busy:
+		return
+	if _target.has("why"):
+		hud.say(_target.why, _target.hint)
+	else:
+		caster.cast(Inventory.current.held(), _target)
 
-func _look_for_things(held: Thing) -> void:
-	var found: Thing = null
-	if not player.busy:
-		found = SpellBook.nearest(player.global_position, player.facing(), ARM,
-			func(t: Thing) -> bool: return not t.facts.has("fixed") and t.burning < 0.0)
-	if found != _near:
-		if is_instance_valid(_near):
-			_near.outline(false)
-		_near = found
-		if _near:
-			_near.outline(true)
+
+func _stop_aiming() -> void:
+	player.aiming = false
+	hud.cancel.visible = false
+
+
+# --- The crosshair -----------------------------------------------------------------
+
+## Works out what the crosshair is on, for the hand and for a held spell.
+func _point(held: Thing) -> void:
+	_near = null
+	_target = {}
+	var marked: Array[Thing] = []
+	var spell: String = held.facts.get("spell", "") if held else ""
+	if player.busy or hud.bag_open():
+		hud.crosshair.show_target("", false)
+	else:
+		var aim := Aim.from(player)
+		var seen := aim.pick(SEEN, func(t: Thing) -> bool: return not t.facts.has("fixed") and t.burning < 0.0)
+		if seen and aim.away(seen.middle()) < ARM and not player.aiming:
+			_near = seen
+		if spell:
+			_target = SpellBook.target(spell, aim, market)
+			marked.assign(_target.get("things", []))
+			hud.crosshair.show_target(_target.get("label", _target.get("why", "")), not _target.has("why"), SpellBook.SPELLS[spell].color)
+		elif _near:
+			marked.append(_near)
+			hud.crosshair.show_target(_near.facts.name, true)
+		else:
+			hud.crosshair.show_target(seen.facts.name + ", too far to reach" if seen else "", false)
+	if spell and not _target.is_empty() and not _target.has("why"):
+		_aim_mark.show_for(_target, SpellBook.SPELLS[spell].color)
+	else:
+		_aim_mark.clear()
+	for thing in _outlined:
+		if is_instance_valid(thing) and not marked.has(thing):
+			thing.outline(false)
+	for thing in marked:
+		if not _outlined.has(thing):
+			thing.outline(true)
+	_outlined = marked
 	hud.take.visible = _near != null
-	if _near:
-		hud.take.text = "Take"
+	hud.take.text = "Take"
 
+
+# --- Picking up ------------------------------------------------------------------
 
 func _on_take() -> void:
 	if _near == null:
 		return
 	var thing := _near
 	_near = null
+	_outlined.erase(thing)
+	thing.outline(false)
 	var title: String = thing.facts.name
 	var words := thing.about()
 	if thing.spell_on:
@@ -125,6 +187,7 @@ func _show_held() -> void:
 		_shown.return_look()
 	_shown = held
 	_pouring = false
+	_stop_aiming()
 	if held:
 		held.lend_look(player.model.right_hand)
 

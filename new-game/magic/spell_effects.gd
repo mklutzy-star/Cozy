@@ -156,7 +156,8 @@ static func _seams(color: Color, count: int) -> MeshInstance3D:
 
 static func _sweep(heap: Vector3, words: Dictionary, caster: SpellCaster) -> void:
 	var reach := 6.0 if Inventory.current.find("besom") else 3.0
-	var centre := caster.player.global_position
+	# It draws in whatever lies around the spot, a little more from their side.
+	var centre := heap + (caster.player.global_position - heap).limit_length(reach * 0.4)
 	for n in 4:
 		var ribbon := _ribbon(_curl(TAU * n / 4.0, reach * 0.55, 0.12 + 0.13 * n), words.color)
 		caster.add_child(ribbon)

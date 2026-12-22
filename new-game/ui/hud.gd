@@ -18,6 +18,9 @@ signal put_down(slot: int)
 var act := RoundButton.new("", 52.0)
 var take := RoundButton.new("Take", 42.0)
 var bag := RoundButton.new("Bag", 38.0)
+## Shown while aiming. Letting go on it, or tapping it, keeps the spell.
+var cancel := RoundButton.new("Cancel", 44.0)
+var crosshair := Crosshair.new()
 var slots: Array[ItemSlot] = []
 ## A page that covers the game, such as the drawing paper. Only it gets touches.
 var page: Control: set = _set_page
@@ -57,8 +60,11 @@ func _ready() -> void:
 		slot.dropped.connect(_on_slot_dropped)
 		slots.append(slot)
 		(_root if n < Inventory.HOTBAR else _bag_panel).add_child(slot)
+	_root.add_child(crosshair)
+	_root.move_child(crosshair, 0)
 	_root.add_child(_bag_panel)
-	for button: RoundButton in [act, take, bag]:
+	cancel.visible = false
+	for button: RoundButton in [act, take, bag, cancel]:
 		_root.add_child(button)
 	act.pressed.connect(act_pressed.emit)
 	act.released.connect(act_released.emit)
@@ -127,6 +133,8 @@ func _arrange() -> void:
 	act.position = Vector2(wide.x - 134.0, wide.y - 146.0)
 	bag.position = Vector2(wide.x - 226.0, wide.y - 98.0)
 	take.position = Vector2(wide.x - 124.0, wide.y - 244.0)
+	cancel.position = Vector2(wide.x - 124.0, 96.0)
+	crosshair.position = wide / 2.0
 	_move_words()
 
 
@@ -154,6 +162,7 @@ func _draw_panel() -> void:
 
 func _toggle_bag() -> void:
 	_bag_panel.visible = not _bag_panel.visible
+	crosshair.visible = not _bag_panel.visible
 	bag.text = "Close" if _bag_panel.visible else "Bag"
 	_root.queue_redraw()
 

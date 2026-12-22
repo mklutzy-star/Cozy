@@ -11,7 +11,8 @@ _Last updated 22 December 2026._
 - **Church grounds:** a finished, textured church, nuns' house, maids' house, priest's house and orphanage at (252, -129), with empty rooms to walk through.
 - **Castle:** the capital's castle on Castle Hill at (432, -109), textured, outsides only with shut doors: wall and towers, gatehouse, capital's office, council hall, soldiers' quarters, officers' quarters and a training yard.
 - **Detective:** an original character in the style of PlayStation 2 anime games, with a bowler hat and cape coat. They can walk, run, look around and zoom.
-- **Magic:** seven spells drawn on paper with a quill: Kindle (fire), Fill (water), Mend (earth), Sweep (wind), Keep company (spirit), Threshold (barrier) and Quicken (nature). Each burns its paper differently. The last three keep their paper while they last.
+- **Magic:** seven spells drawn on paper with a quill: Kindle (fire), Fill (water), Mend (earth), Sweep (wind), Keep company (spirit), Threshold (barrier) and Quicken (nature). A drawn spell is kept as an item until it is cast. Each burns its paper differently. The last three keep their paper while they last.
+- **Crosshair:** in the middle of the screen. It names and outlines what Take would pick up (within 2.5 m) or what a held spell would act on (within 8 m). Holding Cast aims, letting go casts.
 - **Items:** a writing table in the market with the quill, ink, paper, one helper item for each spell, a broken jug and a candle. 8 hotbar slots and 24 in the bag.
 - **Physics:** Jolt moves things. Our own rules add fire, wind, floating and wetting, and our own water engine makes water flow, splash, pool and soak away.
 - **Start:** in the market, at (290, -12), facing north to the table.
@@ -44,6 +45,7 @@ The game's name, every place name, the name "waking ink", and the late Victorian
 | Picking up, pouring, putting down | `character/hands.gd` |
 | Every item's weight, shape and use | `items/items.gd` |
 | What is on the market table | `market/market.gd` |
+| What the crosshair is on | `character/aim.gd`, `ui/crosshair.gd` |
 | Spells: names, targets, effects | `magic/spell_book.gd`, `magic/spell_effects.gd` |
 | Fire, wind and wetting rules | `matter/matter.gd` |
 | Water engine | `matter/water.gd` |

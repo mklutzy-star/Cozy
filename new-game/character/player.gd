@@ -13,15 +13,21 @@ const WADING_DEPTH := 0.9
 const LOOK_SPEED := 0.0045
 const MIN_ZOOM := 1.8
 const MAX_ZOOM := 7.0
+## The camera sits this far to the right, so the crosshair has a clear view.
+const SHOULDER := 0.5
+const AIM_ZOOM := 2.2
 
 ## True while drawing or casting: the detective stands still.
 var busy := false
+## True while aiming a spell: they face where the camera looks, and walk.
+var aiming := false
 
 var _look_touches: Dictionary[int, Vector2] = {}
 var _zoom := 3.6
 var _zoom_before := 3.6
 var _yaw_before := 0.0
 var _over_shoulder := false
+var _shoulder := SHOULDER
 var _last_dry_spot := Vector3.ZERO
 
 @onready var model: DetectiveModel = $Detective
@@ -41,7 +47,7 @@ func _physics_process(delta: float) -> void:
 		stick = Vector2.ZERO
 	var push := stick.length()
 	var speed := RUN_SPEED if push > 0.85 else WALK_SPEED * clampf(push / 0.6, 0.0, 1.0)
-	if Input.is_action_pressed("walk_slowly"):
+	if aiming or Input.is_action_pressed("walk_slowly"):
 		speed = minf(speed, WALK_SPEED)
 	var direction := (_yaw.global_basis * Vector3(stick.x, 0, stick.y)).normalized()
 
@@ -53,7 +59,9 @@ func _physics_process(delta: float) -> void:
 	_climb_out_of_deep_water()
 
 	var travelled := Vector2(get_real_velocity().x, get_real_velocity().z).length()
-	if flat.length() > 0.2:
+	if aiming:
+		model.rotation.y = lerp_angle(model.rotation.y, _yaw.rotation.y, minf(TURN_SPEED * delta, 1.0))
+	elif flat.length() > 0.2:
 		model.rotation.y = lerp_angle(model.rotation.y, atan2(-flat.x, -flat.z), minf(TURN_SPEED * delta, 1.0))
 	model.animate(travelled, delta)
 
@@ -61,6 +69,10 @@ func _physics_process(delta: float) -> void:
 ## Which way the detective faces, on the level.
 func facing() -> Vector3:
 	return -model.global_basis.z.normalized()
+
+
+func camera() -> Camera3D:
+	return _camera
 
 
 ## Swings the camera over the right shoulder for drawing, and back again.
@@ -77,7 +89,7 @@ func look_over_shoulder(on: bool) -> void:
 		turn.tween_property(_arm, "rotation:x", -0.42, 0.4)
 	else:
 		turn.tween_property(_yaw, "rotation:y", _yaw_before, 0.4)
-	turn.tween_property(_camera, "h_offset", 0.75 if on else 0.0, 0.4)
+	turn.tween_property(self, "_shoulder", 0.75 if on else SHOULDER, 0.4)
 	_zoom = 2.3 if on else _zoom_before
 
 
@@ -96,9 +108,20 @@ func _push_things(move: Vector3) -> void:
 
 
 func _process(delta: float) -> void:
-	_arm.spring_length = lerpf(_arm.spring_length, _zoom, minf(delta * 8.0, 1.0))
+	var zoom := minf(_zoom, AIM_ZOOM) if aiming else _zoom
+	_arm.spring_length = lerpf(_arm.spring_length, zoom, minf(delta * 8.0, 1.0))
+	_camera.h_offset = minf(_camera.h_offset + delta * 2.0, _room_beside())
 	# In tight rooms the camera ends up against their head, so look past them.
 	model.visible = _arm.get_hit_length() > 0.6 or _arm.spring_length < 0.6
+
+
+## How far right the camera can sit without going into a wall.
+func _room_beside() -> float:
+	var from := _camera.global_position
+	var side := _camera.global_basis.x
+	var ray := PhysicsRayQueryParameters3D.create(from, from + side * (_shoulder + 0.25), 1, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	return clampf(from.distance_to(hit.position) - 0.25, 0.0, _shoulder) if hit else _shoulder
 
 
 ## Puts the detective back on their last footing if they tumble off a cliff into the sea.
@@ -143,7 +166,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_look_touches.erase(event.index)
 	elif event is InputEventScreenDrag and _look_touches.has(event.index):
 		if _look_touches.size() == 1:
-			_look(event.relative)
+			look(event.relative)
 		else:
 			_pinch(event)
 		_look_touches[event.index] = event.position
@@ -154,7 +177,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_set_zoom(_zoom + 0.4)
 
 
-func _look(drag: Vector2) -> void:
+func look(drag: Vector2) -> void:
 	_yaw.rotation.y -= drag.x * LOOK_SPEED
 	_arm.rotation.x = clampf(_arm.rotation.x - drag.y * LOOK_SPEED, -1.2, 0.5)
 

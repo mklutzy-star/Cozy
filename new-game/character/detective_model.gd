@@ -11,7 +11,8 @@ const STANCES := {
 	"hang": [0.1, 0.42, 0.12],
 	"pour": [0.95, 0.1, 0.45],
 	"write": [0.75, -0.3, 1.15, 0.7, 0.25, 1.05],
-	"cast": [0.5, 0.35, 0.9, 1.45, 0.12, 0.08],
+	"spell": [0.35, 0.2, 1.25],
+	"cast": [1.35, 0.14, 0.12],
 }
 
 ## "" walks freely. Anything else holds the arms as listed above.

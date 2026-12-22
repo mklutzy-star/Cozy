@@ -24,6 +24,8 @@ var dribble := 0.0
 var spell_on := false
 ## Words that replace the usual description.
 var note := ""
+## A picture for its slot, if it isn't one of the usual things.
+var picture: Texture2D
 var bloomed := false
 ## Seconds spent next to a flame, then seconds spent burning.
 var heat := 0.0
@@ -92,7 +94,18 @@ func badge() -> String:
 		return str(dips)
 	if litres > 0.05:
 		return "%.1f L" % litres
+	if facts.has("spell"):
+		return SpellBook.SPELLS[facts.spell].element
 	return "lit" if lit else ""
+
+
+## The middle of what you see, for aiming at.
+func middle() -> Vector3:
+	return look.global_transform * mesh.mesh.get_aabb().get_center()
+
+
+func half_size() -> float:
+	return mesh.mesh.get_aabb().size.length() / 2.0
 
 
 func is_seen() -> bool:

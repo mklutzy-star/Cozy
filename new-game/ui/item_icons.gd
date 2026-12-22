@@ -14,6 +14,8 @@ func _enter_tree() -> void:
 
 
 func icon(thing: Thing) -> Texture2D:
+	if thing.picture:
+		return thing.picture
 	var model: String = "pot_bloom" if thing.bloomed else thing.facts.get("model", thing.id)
 	if thing.id == "spell_sheet":
 		model = "paper"

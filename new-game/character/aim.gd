@@ -1,0 +1,69 @@
+class_name Aim
+extends RefCounted
+## Where the crosshair points: a line from the camera through the middle of the
+## screen, and the thing closest to it. A little to the side still counts,
+## because a thumb on glass is not exact.
+
+## How far off the crosshair a thing can be, in radians: about 5 degrees.
+const CONE := 0.09
+const FAR := 30.0
+
+var eye: Vector3
+var way: Vector3
+var feet: Vector3
+## The first solid surface under the crosshair, or empty air at FAR metres.
+var point: Vector3
+
+
+static func from(player: Player) -> Aim:
+	var aim := Aim.new()
+	var camera := player.camera()
+	aim.eye = camera.get_camera_transform().origin
+	aim.way = -camera.global_basis.z.normalized()
+	aim.feet = player.global_position
+	# Start level with the detective, so nothing between them and the camera counts.
+	var start := aim.eye + aim.way * maxf((aim._chest() - aim.eye).dot(aim.way), 0.0)
+	var hit := Matter.current.ray(start, start + aim.way * FAR, Matter.GROUND | Matter.BIG)
+	aim.point = hit.position if hit else start + aim.way * FAR
+	return aim
+
+
+## The thing nearest the crosshair that fits and is this close to the detective.
+func pick(reach: float, fits: Callable, cone := CONE) -> Thing:
+	var best: Thing = null
+	var least := INF
+	for thing in Matter.current.things:
+		if not thing.is_inside_tree() or not fits.call(thing):
+			continue
+		var middle := thing.middle()
+		if away(middle) > reach or absf(middle.y - _chest().y) > maxf(reach, 2.0):
+			continue
+		var to := middle - eye
+		var off := to.angle_to(way)
+		if off < least and off < cone + atan(thing.half_size() * 0.6 / to.length()) and _is_clear(middle):
+			least = off
+			best = thing
+	return best
+
+
+## Distance from the detective, on the level.
+func away(spot: Vector3) -> float:
+	return Vector2(spot.x - feet.x, spot.z - feet.z).length()
+
+
+## The spot under the crosshair, brought to within reach and out of any wall.
+func spot(reach: float) -> Vector3:
+	var flat := Vector3(point.x - feet.x, 0, point.z - feet.z)
+	var level := flat.limit_length(maxf(minf(flat.length() - 0.2, reach), 0.6))
+	var top := feet + level + Vector3.UP * (lerpf(1.2, point.y - feet.y + 1.2, clampf(level.length() / maxf(flat.length(), 0.01), 0.0, 1.0)))
+	top.y = clampf(top.y, feet.y + 0.6, feet.y + 4.0)
+	var hit := Matter.current.ray(top, top + Vector3.DOWN * 6.0, Matter.GROUND)
+	return hit.position if hit else feet + level
+
+
+func _chest() -> Vector3:
+	return feet + Vector3.UP * 1.2
+
+
+func _is_clear(spot_there: Vector3) -> bool:
+	return Matter.current.ray(_chest(), spot_there, Matter.GROUND).is_empty()
