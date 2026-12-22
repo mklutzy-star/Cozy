@@ -43,32 +43,45 @@ var _skin: StandardMaterial3D
 var _closing := false
 
 
-## Cuts the hole. Place the opening first: its origin at the foot of the wall,
-## z pointing in. False if there is no other side within reach.
+## Place the opening first: its origin at the foot of the wall, z pointing in.
+## False if there is no other side within reach.
 func open() -> bool:
 	var meshes := _meshes_near()
 	_deep = _find_depth(meshes)
 	if _deep < 0.0:
 		return false
 	_find_far_floor()
-	_skin = _find_skin()
 	current = self
 	collision_layer = Matter.GROUND
 	collision_mask = 0
+	_cut(meshes)
+	return true
+
+
+## Cuts the hole. It is done over several frames, so that the game doesn't stop.
+func _cut(meshes: Array[MeshInstance3D]) -> void:
+	set_physics_process(false)
 	var low := minf(_far_floor, 0.0) + 0.02
 	var hole := AABB(Vector3(-wide / 2.0, low, -BEFORE), Vector3(wide, _top() - low, _deep + BEFORE + 0.15))
+	_skin = _find_skin()
+	await get_tree().physics_frame
+	var cuts: Dictionary[MeshInstance3D, ArrayMesh] = {}
 	for part in meshes:
 		var cut := _cut_mesh(part, hole)
 		if cut:
-			_swapped.append([part, part.mesh])
-			part.mesh = cut
+			cuts[part] = cut
+			await get_tree().physics_frame
 	for shape in _shapes_near():
-		_cut_shape(shape, hole)
+		if _cut_shape(shape, hole):
+			await get_tree().physics_frame
+	for part in cuts:
+		_swapped.append([part, part.mesh])
+		part.mesh = cuts[part]
 	_line()
 	_add_blocks()
 	_part_stones()
 	Matter.current.water.recheck()
-	return true
+	set_physics_process(true)
 
 
 func _physics_process(delta: float) -> void:
@@ -214,19 +227,22 @@ func _cut_mesh(part: MeshInstance3D, hole: AABB) -> ArrayMesh:
 		var points: PackedVector3Array = here * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)
 		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] else PackedInt32Array(range(points.size()))
 		var kept := PackedInt32Array()
-		for n in range(0, indices.size(), 3):
+		var done := 0
+		for n in Surface.reaching(points, indices, hole):
 			var three := [indices[n], indices[n + 1], indices[n + 2]]
 			var pieces: Variant = _cut_triangle(points[three[0]], points[three[1]], points[three[2]], hole)
 			if pieces == null:
-				kept.append_array(three)
 				continue
 			touched = true
+			kept.append_array(indices.slice(done, n))
+			done = n + 3
 			for piece: Array in pieces:
 				var first := (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 				for corner: Array in piece:
 					_add_corner(arrays, three, corner[1])
 				for k in range(1, piece.size() - 1):
 					kept.append_array([first, first + k, first + k + 1])
+		kept.append_array(indices.slice(done))
 		if kept.is_empty():
 			# Materials go by surface number, so an empty surface keeps its place.
 			kept = PackedInt32Array([0, 0, 0])
@@ -249,13 +265,8 @@ func _add_corner(arrays: Array, three: Array, weights: Vector3) -> void:
 
 
 ## What is left of a triangle outside the hole, as pieces of [point, weights].
-## Null if the hole misses it.
+## Null if the hole misses it after all.
 func _cut_triangle(a: Vector3, b: Vector3, c: Vector3, hole: AABB) -> Variant:
-	var low := a.min(b).min(c)
-	var high := a.max(b).max(c)
-	if high.x <= hole.position.x or high.y <= hole.position.y or high.z <= hole.position.z \
-			or low.x >= hole.end.x or low.y >= hole.end.y or low.z >= hole.end.z:
-		return null
 	var pieces := []
 	var inside := [[a, Vector3(1, 0, 0)], [b, Vector3(0, 1, 0)], [c, Vector3(0, 0, 1)]]
 	for axis in 3:
@@ -283,7 +294,8 @@ func _cut_triangle(a: Vector3, b: Vector3, c: Vector3, hole: AABB) -> Variant:
 	return pieces
 
 
-func _cut_shape(from: CollisionShape3D, hole: AABB) -> void:
+## False if the hole misses it.
+func _cut_shape(from: CollisionShape3D, hole: AABB) -> bool:
 	var faces: PackedVector3Array
 	if from.shape is ConcavePolygonShape3D:
 		faces = from.shape.get_faces()
@@ -299,28 +311,29 @@ func _cut_shape(from: CollisionShape3D, hole: AABB) -> void:
 		drum.radial_segments = 16
 		faces = drum.get_faces()
 	else:
-		return
+		return false
 	var here := global_transform.affine_inverse() * from.global_transform
 	var points := here * faces
 	var kept := PackedVector3Array()
-	var touched := false
-	for n in range(0, points.size(), 3):
+	var done := 0
+	for n in Surface.reaching(points, PackedInt32Array(range(points.size())), hole):
 		var pieces: Variant = _cut_triangle(points[n], points[n + 1], points[n + 2], hole)
 		if pieces == null:
-			kept.append_array([points[n], points[n + 1], points[n + 2]])
 			continue
-		touched = true
+		kept.append_array(points.slice(done, n))
+		done = n + 3
 		for piece: Array in pieces:
 			for k in range(1, piece.size() - 1):
 				kept.append_array([piece[0][0], piece[k][0], piece[k + 1][0]])
-	if not touched:
-		return
+	if done == 0:
+		return false
 	from.disabled = true
 	_shapes.append(from)
-	if from.get_parent() is DoorsAndWindows:
-		# A door in the way is gone until the wall closes.
-		return
-	_solid(kept)
+	# A door in the way is just gone until the wall closes.
+	if not from.get_parent() is DoorsAndWindows:
+		kept.append_array(points.slice(done))
+		_solid(kept)
+	return true
 
 
 func _solid(faces: PackedVector3Array) -> void:

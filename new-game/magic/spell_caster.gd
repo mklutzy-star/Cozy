@@ -38,6 +38,7 @@ func _ready() -> void:
 	_sheet.material_override = _sheet_skin
 	_sheet.visible = false
 	player.model.left_hand.add_child(_sheet)
+	player.camera().add_child(WarmUp.new())
 
 
 func _process(_delta: float) -> void:
