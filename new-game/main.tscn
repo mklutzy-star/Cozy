@@ -11,6 +11,8 @@
 [ext_resource type="Script" path="res://character/hands.gd" id="9_hands"]
 [ext_resource type="Script" path="res://magic/spell_caster.gd" id="10_caster"]
 [ext_resource type="Script" path="res://ui/item_icons.gd" id="11_icons"]
+[ext_resource type="PackedScene" path="res://town/church-grounds/church-grounds.glb" id="12_church"]
+[ext_resource type="Script" path="res://town/church-grounds/church_grounds.gd" id="13_grounds"]
 
 [sub_resource type="FastNoiseLite" id="cloud_noise"]
 noise_type = 1
@@ -55,6 +57,10 @@ directional_shadow_max_distance = 70.0
 [node name="Island" parent="." instance=ExtResource("1_island")]
 
 [node name="Town" parent="." instance=ExtResource("4_town")]
+
+[node name="ChurchGrounds" parent="." instance=ExtResource("12_church")]
+position = Vector3(252, 0, -129)
+script = ExtResource("13_grounds")
 
 [node name="Matter" type="Node3D" parent="."]
 script = ExtResource("5_matter")

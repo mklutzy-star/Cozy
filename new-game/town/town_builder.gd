@@ -42,7 +42,11 @@ func _build() -> Error:
 	_add(root, body)
 
 	for building: Dictionary in plan.data.buildings:
-		_building(building)
+		if building.has("model"):
+			# It has a finished model of its own, in town/church-grounds.
+			_name_board(building.name, Vector3(building.x, building.ground_y + building.height + 1.5, building.z))
+		else:
+			_building(building)
 	for arch: Dictionary in plan.data.archways:
 		_archway(arch)
 	_town_wall()

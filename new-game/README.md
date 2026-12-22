@@ -1,6 +1,6 @@
 # New Game (placeholder name)
 
-An open-world detective game for Android tablets, made in Godot 4.8. So far there is one island, a walled harbour town made of plain blocks, and a detective to explore them with.
+An open-world detective game for Android tablets, made in Godot 4.8. So far there is one island, a walled harbour town made mostly of plain blocks, a finished church and its houses, a detective to explore them with, and seven spells to draw.
 
 To play, import `project.godot` from this folder in the Godot 4.8 Android editor, then press Play.
 
@@ -9,6 +9,11 @@ To play, import `project.godot` from this folder in the Godot 4.8 Android editor
 | Walk | Left side of the screen; push further to run | WASD or arrow keys, Shift to walk slowly |
 | Look around | Drag on the right side | Drag |
 | Zoom | Pinch on the right side | Mouse wheel |
+| Hold an item | Tap its slot at the bottom | Click |
+| Pick up, draw, pour, put down | Round buttons on the right | Click |
+| Put any item down | Drag it out of its slot | Drag |
+
+To cast a spell, take the quill, ink and paper from the market table, hold the quill, and press Draw. Draw a mark in the middle of the paper, then a ring around it.
 
 ## Changing things
 

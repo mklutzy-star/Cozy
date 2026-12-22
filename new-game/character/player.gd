@@ -97,6 +97,8 @@ func _push_things(move: Vector3) -> void:
 
 func _process(delta: float) -> void:
 	_arm.spring_length = lerpf(_arm.spring_length, _zoom, minf(delta * 8.0, 1.0))
+	# In tight rooms the camera ends up against their head, so look past them.
+	model.visible = _arm.get_hit_length() > 0.6 or _arm.spring_length < 0.6
 
 
 ## Puts the detective back on their last footing if they tumble off a cliff into the sea.

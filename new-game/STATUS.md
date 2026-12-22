@@ -7,17 +7,21 @@ _Last updated 22 December 2026._
 ## In the game now
 
 - **Island:** the west half, with a crag, a pool, heather, beaches and northern cliffs.
-- **Harbour town:** the east half, as plain blocks: 372 buildings (347 houses), the wall, 17 towers, 3 gates, 10 archways, a quay, 5 jetties and 2 harbour arms. No interiors.
+- **Harbour town:** the east half, as plain blocks: 371 buildings (347 houses), the wall, 17 towers, 3 gates, 10 archways, a quay, 5 jetties and 2 harbour arms. No interiors.
+- **Church grounds:** a finished, textured church, nuns' house, maids' house, priest's house and orphanage at (252, -129), with empty rooms to walk through.
 - **Detective:** an original character in the style of PlayStation 2 anime games, with a bowler hat and cape coat. They can walk, run, look around and zoom.
-- **Start:** on the quay, at (300, 92), facing north into the town.
+- **Magic:** seven spells drawn on paper with a quill: Kindle (fire), Fill (water), Mend (earth), Sweep (wind), Keep company (spirit), Threshold (barrier) and Quicken (nature). Each burns its paper differently. The last three keep their paper while they last.
+- **Items:** a writing table in the market with the quill, ink, paper, one helper item for each spell, a broken jug and a candle. 8 hotbar slots and 24 in the bag.
+- **Physics:** Jolt moves things. Our own rules add fire, wind, floating and wetting, and our own water engine makes water flow, splash, pool and soak away.
+- **Start:** in the market, at (290, -12), facing north to the table.
 
 ## Not in the game yet
 
-Interiors, other characters, dialogue, clues, sound, saving, day and night, the mainland. It has not been tested on a real tablet.
+Furniture, rooms in the ordinary houses, other characters, dialogue, clues, sound, saving, day and night, the mainland. It has not been tested on a real tablet.
 
 ## Still stand-ins
 
-The game's name, every place name, and the late Victorian period. The lore decides these.
+The game's name, every place name, the name "waking ink", and the late Victorian period. The lore decides these.
 
 ## Measurements to use
 
@@ -36,6 +40,14 @@ The game's name, every place name, and the late Victorian period. The lore decid
 | Land shape and plants | `island/island_builder.gd` |
 | Detective's look | `character/detective_builder.gd` |
 | Movement and camera | `character/player.gd` |
+| Picking up, pouring, putting down | `character/hands.gd` |
+| Every item's weight, shape and use | `items/items.gd` |
+| What is on the market table | `market/market.gd` |
+| Spells: names, targets, effects | `magic/spell_book.gd`, `magic/spell_effects.gd` |
+| Fire, wind and wetting rules | `matter/matter.gd` |
+| Water engine | `matter/water.gd` |
+| Hotbar, bag and buttons | `ui/hud.gd` |
+| Church grounds model | `town/church-grounds/` |
 | Rules | `CLAUDE.md` |
 | Research and sources | `docs/research/` |
 
