@@ -75,9 +75,9 @@ func _ready() -> void:
 		_forearms[side].add_child(hand)
 
 
-## The top of the hat.
+## The highest point of the tilted hat.
 func crown() -> Vector3:
-	return _head.global_transform * Vector3(-0.025, 0.395, 0.02)
+	return _head.global_transform * Vector3(0.011, 0.397, 0.025)
 
 
 ## Turns this copy of the detective into something else, all in one material.

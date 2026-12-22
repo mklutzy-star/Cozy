@@ -23,7 +23,7 @@ To get any item or a ready-drawn spell for testing, tap Debug at the top left.
 ## Changing things
 
 - The island's shape is in `island/island_builder.gd`. After changing it, open `tools/rebuild_island.gd` and choose File > Run.
-- The detective's look is in `character/detective_builder.gd`, rebuilt the same way with `tools/rebuild_detective.gd`.
+- The detective's model is `character/source/detective.glb`, made from a drawing by Jullien's friend. After changing it, run `tools/rebuild_detective.gd` the same way. `character/source/detective.py` models it in Blender.
 - The town is built from `town/town-plan.json` by `town/town_builder.gd`. After changing the plan, run `tools/rebuild_town.gd`, then `tools/rebuild_island.gd` so that the streets on the ground match. Place names are stand-ins.
 - These rebuilds replace the saved `.scn` file, so add new places and objects to `main.tscn` instead.
 - The letters in the book are IM FELL DW Pica by Igino Marini, free to use and share. Its licence is in `magic/book/OFL.txt`.

@@ -1,7 +1,7 @@
 @tool
 extends EditorScript
 ## Open this file in the script editor and choose File > Run to rebuild the
-## detective after changing detective_builder.gd.
+## detective after changing character/source/detective.glb.
 
 
 func _run() -> void:
