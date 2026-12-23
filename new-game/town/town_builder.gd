@@ -51,7 +51,8 @@ func _build() -> Error:
 		rng.seed = 1284 + n
 		if building.has("model"):
 			# It has a finished model of its own, in one of the folders beside this one.
-			_name_board(building.name, Vector3(building.x, building.ground_y + building.height + 1.5, building.z))
+			# High enough to clear the chimneys, and the front of the roof when seen from the street.
+			_name_board(building.name, Vector3(building.x, building.ground_y + building.height + 3.5, building.z))
 		else:
 			_building(building)
 	for arch: Dictionary in plan.data.archways:
