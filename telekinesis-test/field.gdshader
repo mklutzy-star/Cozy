@@ -3,7 +3,8 @@
 shader_type spatial;
 render_mode unshaded, depth_draw_never, shadows_disabled;
 
-uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear;
+#include "bend.gdshaderinc"
+
 uniform float strength : hint_range(0.0, 1.0) = 0.0; // fades in and out, set by player.gd
 uniform float bend : hint_range(0.0, 0.5) = 0.16; // how far the picture is pushed
 uniform float ripples = 16.0;
@@ -21,5 +22,5 @@ void fragment() {
 	// Size of the sphere on screen, so the bend looks the same near and far.
 	float size = length(MODEL_MATRIX[0].xyz) * PROJECTION_MATRIX[1][1] / max(-VERTEX.z, 0.1) * 0.5;
 	vec2 offset = vec2(NORMAL.x * VIEWPORT_SIZE.y / VIEWPORT_SIZE.x, -NORMAL.y) * push * bend * size;
-	ALBEDO = textureLod(screen, SCREEN_UV + offset * mask * strength, 0.0).rgb;
+	ALBEDO = bent(SCREEN_UV, offset * mask * strength, -VERTEX.z, INV_PROJECTION_MATRIX);
 }

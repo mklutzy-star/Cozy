@@ -1,0 +1,20 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://field.gd" id="script"]
+[ext_resource type="Shader" path="res://field.gdshader" id="field"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_1"]
+resource_local_to_scene = true
+shader = ExtResource("field")
+
+[sub_resource type="SphereMesh" id="SphereMesh_2"]
+radius = 1.0
+height = 2.0
+radial_segments = 48
+rings = 24
+
+[node name="Field" type="MeshInstance3D" groups=["fields"]]
+material_override = SubResource("ShaderMaterial_1")
+cast_shadow = 0
+mesh = SubResource("SphereMesh_2")
+script = ExtResource("script")

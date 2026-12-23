@@ -1,0 +1,19 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://barrier.gd" id="script"]
+[ext_resource type="Shader" path="res://barrier.gdshader" id="barrier"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_1"]
+resource_local_to_scene = true
+shader = ExtResource("barrier")
+
+[node name="Barrier" type="StaticBody3D" groups=["barriers"]]
+collision_layer = 8
+collision_mask = 0
+script = ExtResource("script")
+
+[node name="Shape" type="CollisionShape3D" parent="."]
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+material_override = SubResource("ShaderMaterial_1")
+cast_shadow = 0
