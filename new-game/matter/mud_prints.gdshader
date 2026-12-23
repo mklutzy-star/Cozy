@@ -8,6 +8,11 @@ render_mode unshaded, shadows_disabled, depth_draw_never, cull_disabled, blend_m
 
 const vec2 SUN = vec2(0.84, 0.54);
 
+uniform vec3 sole_tone = vec3(0.13, 0.09, 0.055);
+uniform vec3 nail_tone = vec3(0.25, 0.18, 0.11);
+uniform vec3 lit_tone = vec3(0.60, 0.48, 0.33);
+uniform vec3 dark_tone = vec3(0.08, 0.055, 0.035);
+
 varying flat float left;
 varying flat float deep;
 varying flat vec2 towards;
@@ -27,9 +32,9 @@ void fragment() {
 	if (shape > 1.0) {
 		discard;
 	}
-	vec3 color = nails(UV) > 0.5 ? vec3(0.25, 0.18, 0.11) : vec3(0.13, 0.09, 0.055);
+	vec3 color = nails(UV) > 0.5 ? nail_tone : sole_tone;
 	if (shape > 0.66) {
-		color = dot(normalize(off), towards) < -0.15 ? vec3(0.60, 0.48, 0.33) : vec3(0.08, 0.055, 0.035);
+		color = dot(normalize(off), towards) < -0.15 ? lit_tone : dark_tone;
 	}
 	ALBEDO = for_screen(color);
 	ALPHA = 0.9 * deep;

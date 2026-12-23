@@ -76,6 +76,11 @@ static func at_spot(at: Vector3, its_what: String) -> Cover:
 	return null
 
 
+## Whether anything lies over a place, and hides what is small.
+static func hides(at: Vector3) -> bool:
+	return TONES.keys().any(func(its: String) -> bool: return at_spot(at, its) != null)
+
+
 ## A foot has come down here. Every cover that lies there keeps its print.
 static func tread(at: Vector3, turned: Basis) -> void:
 	for cover in all:

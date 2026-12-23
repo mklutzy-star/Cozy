@@ -25,6 +25,8 @@ const SWIMS_UP := 1.3
 const SWIMS := 0.6
 ## And this much of it in mud.
 const WADES := 0.5
+## How fast they are seen to step down into a hole, as a share of the way each second.
+const STEPS_DOWN := 14.0
 const MIN_ZOOM := 1.8
 const MAX_ZOOM := 7.0
 const SHOULDER := 0.5
@@ -150,6 +152,8 @@ func _physics_process(delta: float) -> void:
 	elif flat.length() > 0.2:
 		model.rotation.y = lerp_angle(model.rotation.y, atan2(-flat.x, -flat.z), minf(TURN_SPEED * delta, 1.0))
 	veiled = maxf(veiled - delta, 0.0)
+	# The ground carries them over a hole in it, and they are drawn where its bottom is.
+	model.position.y = lerpf(model.position.y, -Crater.depth_at(global_position) if is_on_floor() else 0.0, minf(STEPS_DOWN * delta, 1.0))
 	_tread(gone.length() * delta, travelled)
 	# On ice the legs do what the thumb asks, not what the ground does.
 	model.animate(minf(travelled, speed) if sliding else travelled, delta, sliding and travelled > speed + 0.8)

@@ -81,6 +81,9 @@ var going: Going
 var big := 1.0
 ## The other elements of the line, which show on it as it flies.
 var with: Array[String] = []
+## The effect that it is seen as, if it isn't an element from a hand but a lump that a
+## reaction has thrown.
+var looks := ""
 
 var _squares: Flecks
 var _riding: Array[Flecks] = []
@@ -136,7 +139,11 @@ func _ready() -> void:
 	global_position = going.at
 	# Its squares are its own, so that they begin at this very moment. What they leave
 	# behind is reckoned from their clock, and so this moves by that clock too.
-	_squares = Flecks.lasting("fly " + going.element, going.at, big, going.speed)
+	if looks:
+		# Turned a little, so that what falls behind it doesn't stop at its own height.
+		_squares = Flecks.burst(looks, going.at, big, Vector3(0.05, 1.0, 0.0).normalized(), going.speed)
+	else:
+		_squares = Flecks.lasting("fly " + going.element, going.at, big, going.speed)
 	_squares.going = going.speed
 	add_child(_squares)
 	for element in with:

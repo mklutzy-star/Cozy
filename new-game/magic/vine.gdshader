@@ -7,8 +7,14 @@ render_mode cull_back, specular_disabled;
 // stem a point is on, how far along and how far round: UV2.x, UV.y and UV.x.
 // UV2.y is 1 for a root.
 
+// Only this much of it is there, from so far up to so far up, once it has burnt through.
+uniform float part_from = 0.0;
+uniform float part_to = 1000.0;
+uniform float roots = 1.0;
+
 varying float along;
 varying float tone;
+varying float high_up;
 
 void vertex() {
 	float turn = UV2.x * TAU / 3.0;
@@ -16,7 +22,8 @@ void vertex() {
 	vec3 next;
 	float thick;
 	if (UV2.y < 0.5) {
-		float high = UV.y * up;
+		float high = mix(part_from, min(up, part_to), UV.y);
+		high_up = high;
 		// Thinner higher up, and pinched to nothing at the tip.
 		thick = mix(0.17, 0.085, high / full) * clamp((up - high) / 0.9 + 0.06, 0.0, 1.0) * mix(0.35, 1.0, clamp(up / 2.5, 0.0, 1.0));
 		float wound = turn + high * 1.9;
@@ -31,7 +38,8 @@ void vertex() {
 		at = vec3(to.x, 0.0, to.y) * (0.10 + far * 1.05);
 		at.y = 0.34 * (1.0 - far) * (1.0 - far) * grown - 0.07 * far + 0.03 * sin(far * 11.0 + UV2.x * 2.0);
 		next = at + vec3(to.x, -0.68 * (1.0 - far), to.y) * 0.1;
-		thick = 0.115 * (1.0 - UV.y * 0.85) * grown;
+		thick = 0.115 * (1.0 - UV.y * 0.85) * grown * roots;
+		high_up = 0.0;
 		along = far * 2.2;
 	}
 	tone = UV2.y > 0.5 ? 2.0 : UV2.x;
@@ -46,8 +54,7 @@ void fragment() {
 	vec3 color = plant(16.0, fract(vec2(UV.x * 2.0, along))).rgb;
 	// One stem has the purple of the veins, and the roots are half earth.
 	color = tone > 1.5 ? mix(color, vec3(0.42, 0.30, 0.20), UV2.y > 0.5 ? 0.75 : 0.0) : (tone > 0.5 ? mix(color, vec3(0.40, 0.22, 0.26), 0.35) : color);
-	float high = UV2.y > 0.5 ? 0.0 : UV.y * up;
-	float black = charred(high);
+	float black = charred(high_up);
 	ALBEDO = for_screen(aged(color, black)) * 0.66;
 	EMISSION = embers(black, vec2(UV.x * 2.0, along));
 	ROUGHNESS = 1.0;

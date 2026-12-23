@@ -565,6 +565,17 @@ func raised_ground() -> ShaderMaterial:
 	return _island.raised_ground()
 
 
+## How high up the ground of the island is here, under whatever stands on it.
+func ground_height(at: Vector3) -> float:
+	return _island.height_at(at.x, at.z) if _island else at.y
+
+
+## Holes in the ground, {x, z, how wide}. See Island.
+func leave_open(holes: PackedVector3Array) -> void:
+	if _island:
+		_island.leave_open(holes)
+
+
 ## Paint to match whatever is underfoot, indoors or out.
 func floor_skin(at: Vector3) -> Material:
 	var under := ray(at + Vector3.UP * 0.3, at + Vector3.DOWN * 0.5, GROUND)

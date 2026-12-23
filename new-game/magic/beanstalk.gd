@@ -24,6 +24,20 @@ const REACHES := 1.35
 ## Metres a second that fire runs along it.
 const BURNS := 2.6
 const MOST := 3
+## It burns through this far up, and a stump is left below that.
+const BURNS_AT := 0.34
+## How fast it goes over: so many radians for each second twice over, and three times over.
+const TOPPLES := Vector2(0.9, 1.3)
+## Where it lies it carries whoever walks along it on this much, in metres.
+const BRIDGE := 0.8
+## How thick it is, for where it comes to lie.
+const LIES_AT := 0.14
+## Seconds that it takes to rot away.
+const ROTS_IN := 5.0
+## It would rather fall aside than against a wall: these turns from where it is sent are
+## tried, in degrees, until one of them lets it get so far over.
+const ASIDE: Array[float] = [0.0, 25.0, -25.0, 50.0, -50.0, 80.0, -80.0, 115.0, -115.0]
+const FAR_OVER := 1.1
 
 static var all: Array[Beanstalk] = []
 static var _stems: ArrayMesh
@@ -38,7 +52,7 @@ var up := 0.3
 var full := TALL
 ## Where the top leans to, over the ground.
 var lean := Vector2.ZERO
-## True from when it starts to sink or burn.
+## True from when it starts to sink, to burn or to fall.
 var going := false
 
 var _skins: Array[ShaderMaterial] = []
@@ -56,6 +70,16 @@ var _burn := -1.0
 var _since_flame := 0.0
 var _since_drink := 0.0
 var _since_leaf := 0.0
+## It burns at its foot. Then which way it goes over and from where, for how long it has, how
+## far over it is, how much it still bends, and whether it lies.
+var _at_foot := false
+var _falls_to := Vector3.ZERO
+var _foot := Vector3.ZERO
+var _bend := 1.0
+var _falling := 0.0
+var _tilt := 0.0
+var _lies := false
+var _stump: MeshInstance3D
 
 
 # --- Where it can grow --------------------------------------------------------------
@@ -143,7 +167,7 @@ static func at_spot(at: Vector3) -> Beanstalk:
 func middle(high: float) -> Vector3:
 	var share := high / full
 	var aside := Vector2(sin(high * 0.8), 1.0 - cos(high * 0.6)) * 0.13 * smoothstep(0.0, 2.0, high) + (lean + _swing) * share * share
-	return Vector3(aside.x, high, aside.y)
+	return Vector3(aside.x * _bend, high, aside.y * _bend)
 
 
 # --- Growing ------------------------------------------------------------------------
@@ -204,8 +228,14 @@ func _physics_process(delta: float) -> void:
 	# The top swings back like a spring.
 	_swinging += (-_swing * 26.0 - _swinging * 2.4) * delta
 	_swing += _swinging * delta
-	if not going:
+	if not going or _lies:
 		_wither = clampf(1.0 - spell.left() / WITHERS_FOR, 0.0, 1.0) if is_instance_valid(spell) else 1.0
+	if _falls_to != Vector3.ZERO:
+		if not _lies:
+			_fall_on(delta)
+		_burn_on(delta)
+		_show_growth()
+		return
 	_add_joints()
 	var top := global_position + middle(up)
 	var moved := top - _crown.global_position
@@ -232,6 +262,7 @@ func _show_growth() -> void:
 		skin.set_shader_parameter("up", up)
 		skin.set_shader_parameter("full", full)
 		skin.set_shader_parameter("lean", lean + _swing)
+		skin.set_shader_parameter("bend", _bend)
 		skin.set_shader_parameter("wither", _wither)
 		skin.set_shader_parameter("burn_from", _burn_from)
 		skin.set_shader_parameter("burn", _burn)
@@ -270,14 +301,17 @@ func _add_joints() -> void:
 func _on_heated(at: Vector3) -> void:
 	var here := at - global_position
 	var high := clampf(here.y, 0.0, up)
-	if _burn >= 0.0 or not is_inside_tree() or here.distance_to(middle(high)) > (1.3 if high > up - 0.5 else 0.8):
+	if _lies:
+		_catch_where_it_lies(at)
+		return
+	if _burn >= 0.0 or going or not is_inside_tree() or here.distance_to(middle(high)) > (1.3 if high > up - 0.5 else 0.8):
 		return
 	_burn_from = high
 	_burn = 0.0
 
 
 func _burn_on(delta: float) -> void:
-	if _burn < 0.0:
+	if _burn < 0.0 or _at_foot:
 		return
 	_burn += delta * BURNS
 	_since_flame += delta
@@ -289,7 +323,9 @@ func _burn_on(delta: float) -> void:
 				_flame_at(high)
 	if player.stalk == self and absf(player.grip_height() + HIPS - _burn_from) < _burn:
 		player.let_go()
-	if _burn > maxf(_burn_from, up - _burn_from) + 0.6 and not going:
+	if _burn > maxf(_burn_from, up - _burn_from) + 0.6 and _lies:
+		_rot()
+	elif _burn > maxf(_burn_from, up - _burn_from) + 0.6 and not going:
 		going = true
 		_drop()
 		# It falls in on itself, black.
@@ -301,12 +337,11 @@ func _flame_at(high: float) -> void:
 	var flame := Flame.new()
 	flame.shines = randf() < 0.25
 	flame.tall = randf_range(0.5, 0.95)
-	flame.position = middle(high) + Vector3(randf_range(-0.25, 0.25), 0, randf_range(-0.25, 0.25))
-	add_child(flame)
+	flame.position = to_global(middle(high)) + Vector3(randf_range(-0.25, 0.25), 0, randf_range(-0.25, 0.25))
+	get_parent().add_child(flame)
 	flame.flare(0.18)
-	add_child(Shapes.sparks(flame.position, Color("ffb14e"), 5, 1.6, 1.0, 0.035, -1.0))
-	await get_tree().create_timer(randf_range(0.7, 1.3)).timeout
-	flame.die_down(0.3)
+	get_parent().add_child(Shapes.sparks(flame.position, Color("ffb14e"), 5, 1.6, 1.0, 0.035, -1.0))
+	get_tree().create_timer(randf_range(0.7, 1.3), false).timeout.connect(flame.die_down.bind(0.3))
 
 
 func _on_doused(at: Vector3, reach: float) -> void:
@@ -333,6 +368,8 @@ func _shake_leaves(count: int) -> void:
 
 ## Its time is up. It lets everybody down gently.
 func _sink() -> void:
+	if _lies:
+		_rot()
 	if going:
 		return
 	going = true
@@ -361,6 +398,206 @@ func _come_down(seconds: float) -> void:
 		visible = false)
 	_growing.tween_interval(1.5)
 	_growing.tween_callback(queue_free)
+
+
+# --- It falls ----------------------------------------------------------------------------
+
+## The one near this spot whose foot is burning through.
+static func burning_through(at: Vector3) -> Beanstalk:
+	for stalk in all:
+		if stalk._at_foot and stalk._falls_to == Vector3.ZERO and Vector2(at.x - stalk.global_position.x, at.z - stalk.global_position.z).length() < CROWN + 0.6 + stalk.lean.length():
+			return stalk
+	return null
+
+
+## Fire has got hold of its foot. It doesn't run up the stalk, it eats through it there.
+func burn_through(over: float) -> void:
+	going = true
+	_at_foot = true
+	_burn_from = BURNS_AT
+	_burn = 0.0
+	if _growing.is_valid():
+		_growing.kill()
+	create_tween().tween_property(self, "_burn", 0.62, over)
+
+
+## It goes over this way, or beside a wall as near to this way as there is room, and lies
+## there for as long as the clock says.
+func topple(way: Vector3, clock: LastingSpell) -> void:
+	if is_instance_valid(spell):
+		spell.part(self)
+	spell = clock
+	spell.join(self)
+	spell.ended.connect(_rot)
+	_drop()
+	_leave_a_stump()
+	_foot = global_position
+	_falls_to = _with_room(Vector3(way.x, 0.0, way.z).normalized())
+
+
+func _leave_a_stump() -> void:
+	_stump = MeshInstance3D.new()
+	_stump.mesh = _stems
+	var skin: ShaderMaterial = _skins[0].duplicate()
+	skin.set_shader_parameter("part_to", BURNS_AT + 0.06)
+	_stump.material_override = skin
+	_stump.custom_aabb = AABB(Vector3(-2, -1, -2), Vector3(4, 3, 4))
+	_stump.top_level = true
+	add_child(_stump)
+	_stump.global_transform = global_transform
+	for other in _skins:
+		other.set_shader_parameter("part_from", BURNS_AT)
+		other.set_shader_parameter("roots", 0.0)
+
+
+func _with_room(way: Vector3) -> Vector3:
+	var best := way
+	var most := 0.0
+	for turn in ASIDE:
+		var turned := way.rotated(Vector3.UP, deg_to_rad(turn))
+		var over := _gets_to(turned, 0.0, FAR_OVER, 0.12, 1.7)
+		if over > most:
+			most = over
+			best = turned
+		if over >= FAR_OVER:
+			break
+	return best
+
+
+## How far over it gets on its way from one angle to another before some part of it comes
+## onto something: ground, a wall, a ledge, or the water, which it floats on.
+func _gets_to(way: Vector3, from: float, to: float, step: float, apart: float) -> float:
+	var steps := maxi(ceili((to - from) / step), 1)
+	var before := _lower_side(way, from, apart)
+	for n in steps:
+		var next := _lower_side(way, lerpf(from, to, (n + 1.0) / steps), apart)
+		for k in next.size():
+			if next[k].y < Matter.current.water_top(next[k]) or Matter.current.ray(before[k], next[k], Matter.GROUND | Matter.BIG, [player.get_rid()]):
+				return lerpf(from, to, float(n) / steps)
+		before = next
+	return to
+
+
+## How it is once it is so far over. It is as thick as it is, so its lower end comes up a
+## little for it to lie level.
+func _over(way: Vector3, tilt: float) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP.cross(way), tilt), _foot + Vector3.UP * LIES_AT * sin(tilt))
+
+
+## Where its lower side is then, at places this far apart along it.
+func _lower_side(way: Vector3, tilt: float, apart: float) -> PackedVector3Array:
+	var over := _over(way, tilt)
+	var places := PackedVector3Array()
+	var high := 1.2
+	while high < up:
+		places.append(over * (middle(high) + way * LIES_AT))
+		high += apart
+	places.append(over * (middle(up) + way * LIES_AT))
+	return places
+
+
+func _fall_on(delta: float) -> void:
+	_falling += delta
+	var to := TOPPLES.x * _falling * _falling + TOPPLES.y * pow(_falling, 3.0)
+	# It has nothing to lean on any more, and is straight by the time that it lies.
+	_bend = 1.0 - smoothstep(0.0, 1.3, _tilt)
+	_tilt = _gets_to(_falls_to, _tilt, to, 0.035, 0.8)
+	global_transform = _over(_falls_to, _tilt)
+	# The leaves at the top hang on, and lie nearly level.
+	_crown.position = middle(up)
+	_crown.basis = basis.inverse() * _over(_falls_to, _tilt * 0.12).basis
+	if _tilt < to or _tilt > PI * 0.75:
+		_land()
+
+
+## It comes down with dust all along it, and from now on somebody can walk on it.
+func _land() -> void:
+	_lies = true
+	_at_foot = false
+	_burn = -1.0
+	var world := get_parent()
+	var tip := to_global(middle(up))
+	var high := BURNS_AT + 0.6
+	while high < up:
+		var at := to_global(middle(high))
+		var ground := Matter.current.ray(at + Vector3.UP * 0.3, at + Vector3.DOWN * 1.2, Matter.GROUND)
+		if ground:
+			world.add_child(Flecks.burst("dust", ground.position, 0.75, Vector3.UP, _falls_to))
+		high += 1.0
+	var is_afloat := tip.y - 0.4 < Matter.current.water_top(tip)
+	world.add_child(Flecks.burst("hit water" if is_afloat else "hit earth", tip, 1.0))
+	world.add_child(Flecks.burst("leaves", tip, 1.25, Vector3.UP, _falls_to))
+	world.add_child(Growth.petals(tip, 16, 1.2, Growth.BEAN_LEAF, 1.6))
+	player.arm().shake(clampf(0.03 * up * (1.0 - player.global_position.distance_to(tip) / 40.0), 0.03, 0.2))
+	_push_aside(tip)
+	_lay_the_bridge()
+
+
+## What is loose where it comes down rolls off to one side of it.
+func _push_aside(tip: Vector3) -> void:
+	var across := _falls_to.cross(Vector3.UP)
+	for thing in Matter.current.things:
+		if not thing.is_inside_tree() or thing.freeze:
+			continue
+		var off := thing.middle() - Geometry3D.get_closest_point_to_segment(thing.middle(), global_position, tip)
+		if off.length() < 0.7:
+			thing.sleeping = false
+			thing.apply_central_impulse((across * (1.0 if off.dot(across) >= 0.0 else -1.0) + Vector3.UP * 0.7) * thing.mass * 2.5)
+
+
+## A way along the top of it, as wide as a person needs.
+func _lay_the_bridge() -> void:
+	for shape in _body.get_children():
+		shape.queue_free()
+	var back := _body.global_transform.affine_inverse()
+	var low := BURNS_AT
+	while low < up:
+		var from := to_global(middle(low))
+		var to := to_global(middle(minf(low + 1.0, up)))
+		var along := (to - from).normalized()
+		var aside := along.cross(Vector3.UP)
+		# Nobody walks up what leans on a wall.
+		if from.distance_to(to) > 0.05 and aside.length() > 0.5:
+			aside = aside.normalized()
+			var plank := BoxShape3D.new()
+			plank.size = Vector3(BRIDGE, 0.12, from.distance_to(to) + 0.1)
+			var shape := CollisionShape3D.new()
+			shape.shape = plank
+			shape.transform = back * Transform3D(Basis(aside, aside.cross(along), -along), (from + to) / 2.0 + Vector3.UP * (LIES_AT - 0.05))
+			_body.add_child(shape)
+		low += 1.0
+	# The detective only walks out over deep water on what counts as ground. But it won't
+	# be there for good.
+	_body.collision_layer = Matter.GROUND | Matter.BIG
+	_body.set_meta("passing", true)
+	# Whoever it has come down on stands on it.
+	var near := Geometry3D.get_closest_point_to_segment(player.global_position, to_global(middle(BURNS_AT)), to_global(middle(up)))
+	var off := player.global_position - near
+	if Vector2(off.x, off.z).length() < BRIDGE and absf(off.y) < 0.5:
+		player.global_position.y = near.y + LIES_AT + 0.05
+		player.velocity.y = 0.0
+
+
+## Fire on it where it lies runs along it both ways, and then it is gone. The stump burns
+## on its own.
+func _catch_where_it_lies(at: Vector3) -> void:
+	var from := to_global(middle(BURNS_AT + 1.0))
+	var tip := to_global(middle(up))
+	var near := Geometry3D.get_closest_point_to_segment(at, from, tip)
+	if _burn >= 0.0 or _body.collision_layer == 0 or near.distance_to(at) > 0.9 or near.is_equal_approx(from):
+		return
+	_burn_from = BURNS_AT + 1.0 + near.distance_to(from)
+	_burn = 0.0
+
+
+func _rot() -> void:
+	if not _lies or _body.collision_layer == 0:
+		return
+	_body.collision_layer = 0
+	var rots := create_tween()
+	rots.tween_property(self, "position:y", position.y - 1.0, ROTS_IN).set_ease(Tween.EASE_IN)
+	rots.parallel().tween_property(_stump, "global_position:y", global_position.y - 0.8, ROTS_IN)
+	rots.tween_callback(queue_free)
 
 
 # --- How it looks ------------------------------------------------------------------------

@@ -111,7 +111,7 @@ static func pictures() -> ImageTexture:
 	return ImageTexture.create_from_image(drawn)
 
 
-const FAR := {"bolt": 1.0, "points to": 1.0, "vine": 1.0, "blast": 5.0, "blizzard": 5.0, "sparks": 8.0, "dust": 6.0, "fire wave": 9.5, "lava bombs": 8.0, "geyser": 6.0}
+const FAR := {"bolt": 1.0, "points to": 1.0, "vine": 1.0, "blast": 5.0, "blizzard": 5.0, "sparks": 8.0, "dust": 6.0, "fire wave": 9.5, "lava bombs": 5.0, "geyser": 6.0}
 
 
 ## Everything there is to play.
@@ -401,10 +401,6 @@ const ALL := {
 		{"tones": "fire", "many": 260, "shape": "rays", "rays": 11, "above": 0.4, "reach": 1.9, "low": 0.1, "way": "out", "speed": 0.0, "life": 0.08, "wide": [8, 8], "tapers": 0.9, "tone": -1.0, "grows": false},
 		{"tones": "fire", "many": 80, "shape": "ball", "reach": 0.3, "flat": 0.4, "low": 0.25, "way": "out", "speed": [0.5, 5.0], "cone": 0.3, "lift": [0.0, 3.0], "drag": 6.0, "falls": -1.0, "life": [0.2, 0.42], "wide": [7, 2], "tone": [-1.0, -0.2], "darkens": 2.0},
 		{"tones": "fire", "many": 100, "shape": "ball", "reach": 0.45, "flat": 0.4, "low": 0.25, "way": "out", "speed": [1.5, 8.0], "cone": 0.3, "lift": [0.0, 3.0], "drag": 6.0, "falls": -1.0, "life": [0.34, 0.68], "wide": [13, 5], "tone": [0.6, 1.2], "quick": 0.6, "darkens": 2.4, "picture": PUFFS, "rim": true},
-		# Lumps that glow, with fire and smoke behind them.
-		{"tones": "crust", "many": 11, "shape": "ring", "reach": 0.3, "low": 0.2, "way": "aside", "speed": [2.0, 4.6], "lift": [4.6, 7.4], "falls": 9.8, "springs": 0.12, "life": [1.9, 2.2], "wide": [8, 8], "tone": [0.3, 1.0], "darkens": 1.4, "picture": "lump", "rim": true, "twin": 11, "grows": false},
-		{"tones": "fire", "many": 11, "shape": "ring", "reach": 0.3, "low": 0.2, "way": "aside", "speed": [2.0, 4.6], "lift": [4.6, 7.4], "falls": 9.8, "at": 0.045, "life": [1.9, 2.2], "wide": [5, 5], "tone": [-0.4, 0.4], "tail": 15, "gap": 0.026, "tail_darkens": 0.2, "twin": 11, "grows": false},
-		{"tones": "soot", "many": 11, "shape": "ring", "reach": 0.3, "low": 0.26, "way": "aside", "speed": [2.0, 4.6], "lift": [4.6, 7.4], "falls": 9.8, "at": 0.4, "life": [1.9, 2.2], "wide": [5, 5], "tone": [0.4, 1.4], "tail": 5, "gap": 0.07, "picture": PUFFS, "twin": 11, "grows": false},
 		{"tones": "fire", "many": 40, "shape": "disc", "reach": 0.5, "low": 0.1, "way": "aside", "speed": [1.0, 4.0], "lift": [2.0, 6.5], "drag": 0.8, "falls": 9.8, "springs": 0.4, "life": [0.6, 1.3], "wide": [2, 1], "tone": [-1.0, 0.0], "darkens": 2.8, "tail": 3, "gap": 0.02},
 		{"tones": "soot", "many": 60, "shape": "disc", "reach": 0.5, "low": 0.3, "way": "out", "speed": [0.5, 3.5], "lift": [0.5, 2.0], "drag": 3.0, "falls": -1.0, "at": 0.12, "over": 0.2, "life": [0.8, 1.5], "wide": [6, 13], "tone": [1.2, 2.4], "darkens": -1.2, "picture": PUFFS, "wears": true},
 		{"tones": "sand", "many": 60, "shape": "ring", "reach": 0.5, "low": 0.08, "way": "aside", "speed": [6.0, 9.0], "drag": 4.4, "life": [0.4, 0.7], "wide": [6, 3], "tone": [-0.4, 0.8], "picture": "lit", "wears": true},
@@ -557,5 +553,26 @@ const ALL := {
 		{"tones": "fire", "many": 26, "shape": "ball", "reach": 0.2, "low": 0.6, "way": "out", "speed": [5.0, 10.0], "lift": [0.5, 3.0], "drag": 1.4, "falls": 9.8, "springs": 0.4, "at": 0.165, "life": [0.5, 1.1], "wide": [2, 1], "tone": [-1.0, 0.0], "darkens": 2.6, "tail": 4, "gap": 0.02},
 		{"tones": "earth", "many": 16, "shape": "disc", "reach": 0.4, "low": 0.1, "way": "aside", "speed": [2.0, 4.5], "lift": [3.5, 6.0], "falls": 9.8, "springs": 0.3, "at": 0.25, "life": [1.2, 1.9], "wide": [3, 2], "tone": [0.0, 1.0], "solid": true},
 		{"tones": "sand", "many": 70, "shape": "ring", "reach": 0.35, "low": 0.08, "way": "aside", "speed": [6.0, 9.0], "drag": 5.0, "at": 0.165, "life": [0.35, 0.65], "wide": [5, 3], "tone": [-0.2, 1.0], "picture": "lit", "wears": true},
+	],
+
+	# --- What the game needs beside those --------------------------------------------------------
+	# These are the main game thread's. A lump that flies by itself: the crust of it is one drawing
+	# long, so it is always in front, and what it leaves behind falls as fast as it does, so that
+	# its tail lies on the way that it took.
+	"lava lump": [
+		{"tones": "fire", "many": 32, "shape": "ball", "reach": 0.06, "way": "any", "speed": [0.0, 0.35], "falls": 9.8, "life": [0.14, 0.5], "wide": [6, 2], "tone": [0.4, 1.4], "darkens": 2.2, "rim": true, "goes_on": true, "grows": false},
+		{"tones": "soot", "many": 12, "shape": "ball", "reach": 0.05, "way": "any", "speed": [0.0, 0.3], "falls": 9.2, "life": [0.5, 0.85], "wide": [4, 7], "tone": [0.4, 1.6], "picture": PUFFS, "wears": true, "goes_on": true, "grows": false},
+		{"tones": "crust", "many": 13, "shape": "ball", "reach": 0.1, "way": "any", "life": 0.0834, "wide": [4, 4], "tone": [0.6, 2.4], "picture": "lump", "rim": true, "goes_on": true, "grows": false},
+		{"tones": "fire", "many": 7, "shape": "ball", "reach": 0.13, "way": "any", "life": 0.0834, "wide": [2, 2], "tone": [-0.2, 1.2], "goes_on": true, "grows": false},
+	],
+	# What is left of a fire in a hole: a thread of smoke, and now and then a spark.
+	"smoulders": [
+		{"tones": "soot", "many": 14, "shape": "disc", "reach": 0.34, "low": 0.1, "way": "up", "speed": [0.4, 0.8], "life": [1.4, 2.4], "wide": [3, 9], "tone": [0.4, 1.8], "darkens": -0.8, "curl": [0.14, 0.4], "picture": PUFFS, "wears": true, "goes_on": true},
+		{"tones": "fire", "many": 9, "shape": "disc", "reach": 0.5, "low": 0.05, "way": "up", "speed": [0.5, 1.4], "life": [0.5, 1.1], "wide": [2, 1], "tone": [-0.4, 1.0], "darkens": 2.0, "curl": [0.1, 0.9], "goes_on": true},
+	],
+	# Where a rainbow ends gold comes up.
+	"rainbow end": [
+		{"tones": "gold", "many": 26, "shape": "disc", "reach": 0.45, "way": "up", "speed": [0.3, 1.1], "life": [0.7, 1.5], "wide": [8, 8], "tone": [-0.6, 0.8], "curl": [0.08, 0.6], "picture": "spark", "goes_on": true},
+		{"tones": "gold", "many": 30, "shape": "ring", "reach": 0.5, "way": "up", "speed": [0.2, 0.7], "life": [0.4, 0.9], "wide": [2, 1], "tone": [-0.4, 1.2], "whirl": 0.35, "goes_on": true},
 	],
 }

@@ -38,6 +38,8 @@ const ITEMS := {
 	"shard_2": {name = "Jug piece", kg = 0.3, tags = ["clay"], area = 0.01, hull = true, shard = true, grip = Vector3(0.07, 0.1, -0.05), about = "One piece of a broken jug."},
 	"shard_3": {name = "Jug piece", kg = 0.3, tags = ["clay"], area = 0.01, hull = true, shard = true, grip = Vector3(-0.07, 0.1, -0.05), about = "One piece of a broken jug."},
 	"shard_4": {name = "Jug piece", kg = 0.3, tags = ["clay"], area = 0.01, hull = true, shard = true, grip = Vector3(-0.07, 0.1, 0.05), about = "One piece of a broken jug."},
+	"print_in_brick": {name = "Print in brick", kg = 2.6, tags = ["clay"], area = 0.03, box = Vector3(0.26, 0.04, 0.44), paint = preload("res://items/print_in_brick.png"), grip = Vector3(0, 0.02, 0.16), hold = Vector3(1.2, 0.2, 0),
+		about = "The print of your own boot, baked in brick. Nothing will wipe it away now."},
 	"leaf": {name = "Dry leaf", kg = 0.001, tags = ["plant"], area = 0.0012, box = Vector3(0.05, 0.01, 0.026), drag = 2.5, fixed = true},
 	"page": {name = "Page", kg = 0.9, tags = ["leather", "paper"], area = 0.03, box = Vector3(0.42, 0.04, 0.28), model = "book_open", hand = "left", stance = "read", grip = Vector3(-0.103, -0.0254, 0.0387), hold = Vector3(0.75, 0, 0)},
 	"fire_basket": {name = "Fire basket", kg = 40.0, tags = ["iron"], area = 0.1, drum = Vector2(0.08, 2.34), wick = Vector3(0, 2.2, 0), flame = 0.5, big = true, fixed = true, rooted = true},
@@ -48,4 +50,11 @@ const ITEMS := {
 static func make(id: String) -> Thing:
 	var thing := Thing.new()
 	thing.set_up(id, ITEMS[id])
+	return thing
+
+
+## A tile with the print of a left foot in it, or of a right one.
+static func print_in_brick(left: bool) -> Thing:
+	var thing := Thing.new()
+	thing.set_up("print_in_brick", (ITEMS.print_in_brick as Dictionary).merged({model = "print_in_brick" if left else "print_in_brick_right"}))
 	return thing

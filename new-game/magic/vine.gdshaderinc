@@ -5,6 +5,8 @@ uniform float up = 1.0;
 // How tall it will be, which sets how fast it leans and how thick it is.
 uniform float full = 7.0;
 uniform vec2 lean = vec2(0.0);
+// 1 while it stands, 0 once it lies: straight.
+uniform float bend = 1.0;
 uniform float wither = 0.0;
 // Fire spreads both ways from a height. It hasn't started below 0.
 uniform float burn_from = 0.0;
@@ -14,7 +16,8 @@ uniform float burn = -1.0;
 vec3 middle(float high) {
 	float share = high / full;
 	vec2 aside = vec2(sin(high * 0.8), 1.0 - cos(high * 0.6)) * 0.13 * smoothstep(0.0, 2.0, high);
-	return vec3(aside.x + lean.x * share * share, high, aside.y + lean.y * share * share);
+	aside = (aside + lean * share * share) * bend;
+	return vec3(aside.x, high, aside.y);
 }
 
 // How far the fire has gone past this height: 0 at its edge, 1 once it is black.

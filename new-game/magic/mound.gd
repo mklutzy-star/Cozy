@@ -11,6 +11,8 @@ const STEEP := 0.38
 ## Seconds for melted rock to go dark, and for how many of those it still sets things alight.
 const COOLS := 10.0
 const BURNS := 6.0
+## It bubbles for this much of the time that it is hot.
+const BUBBLES := 0.7
 
 static var all: Array[Mound] = []
 
@@ -30,6 +32,8 @@ var rises_in := 0.7
 var is_molten := false
 ## Seconds for it to go dark, if it is melted.
 var cools_in := COOLS
+## What is seen to go on on it while it is melted.
+var bubbles: Flecks
 ## Without one it stays, until there are too many.
 var spell: LastingSpell
 ## Whoever may be standing where it comes up.
@@ -177,6 +181,9 @@ func _cool(delta: float) -> void:
 		is_molten = false
 		_glow.queue_free()
 		_glow = null
+	elif bubbles and _age > cools_in * BUBBLES:
+		bubbles.finish()
+		bubbles = null
 	elif _since_hot > 0.4 and _age < BURNS * cools_in / COOLS:
 		_since_hot = 0.0
 		Matter.current.warm(global_position, wide + 0.5, 0.5)
@@ -189,7 +196,21 @@ func _cool(delta: float) -> void:
 func quench() -> void:
 	if is_molten:
 		_age = cools_in
+		if bubbles:
+			bubbles.finish()
+			bubbles = null
 		Matter.current.puff(global_position + Vector3.UP * (tall + 0.2), Color("eef3f6"), 0.3)
+
+
+## It is gone at once, with all that is on it: it has gone up in a bang.
+func vanish() -> void:
+	if bubbles:
+		bubbles.queue_free()
+		bubbles = null
+	all.erase(self)
+	if is_instance_valid(spell):
+		spell.part(self)
+	queue_free()
 
 
 ## Which bit of ground is painted here, as if the sides were folded out flat.
@@ -206,6 +227,9 @@ func sink() -> void:
 	if not all.has(self):
 		return
 	all.erase(self)
+	if bubbles:
+		bubbles.finish()
+		bubbles = null
 	if is_instance_valid(spell):
 		spell.part(self)
 	# What grew on it has nothing to stand on any more.

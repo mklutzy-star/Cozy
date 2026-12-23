@@ -419,6 +419,28 @@ func stir_soil(at: Vector3, reach: float, share: float) -> void:
 			_stir(n)
 
 
+## Takes all the mud within reach of a spot, for something to be made of it. Gives back the
+## squares that it lay on, in SIDEs, each with how high the ground is there and how deep the
+## mud was.
+func take_mud(at: Vector3, reach: float) -> Dictionary[Vector2i, Vector2]:
+	var taken: Dictionary[Vector2i, Vector2] = {}
+	for where: Vector3i in _index:
+		var n := _index[where]
+		if _depth[n] > SEEN and not _frozen.has(n) and _soil[n] > _depth[n] * MUDDY and _middle(n).distance_to(at) < reach:
+			taken[Vector2i(where.x, where.z)] = Vector2(_ground[n], _depth[n])
+			soaked += _depth[n] * AREA * 1000.0
+			_depth[n] = 0.0
+			_settle(n)
+			_stir(n)
+	return taken
+
+
+## The footprints there, for what has been made of it. See MudPrints.
+func take_prints(at: Vector3, reach: float, places: Array[Transform3D], sides: Array[int]) -> void:
+	if _prints:
+		_prints.take(at, reach, places, sides)
+
+
 ## The top of every wet square that touches the water at a spot, from there outwards, and
 ## no more than so many. Empty where it is dry.
 func pool(at: Vector3, most := 400) -> PackedVector3Array:

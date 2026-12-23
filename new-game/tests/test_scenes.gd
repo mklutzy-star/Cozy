@@ -28,6 +28,7 @@ var _scenes: Array[Array] = [
 	["What a mix has left does what is written for it", _leftovers],
 	["What a mix has left does what is written for it, on wet ground", _wet_leftovers],
 	["What stands there counts by its tags: a tree, herbs, a tub, a grate, a lamp", _by_tags],
+	["Fire and lightning on what is left: lava bombs, brick, a wall of glass, a bridge, a rainbow", _fire_on_what_is_left],
 ]
 
 
@@ -1018,3 +1019,64 @@ func _by_tags() -> void:
 	check(Matter.current.tags_on(boards) == ["wood"] and await _makes("earth", boards) == "", "a jetty is wood, and earth comes up through it")
 	var up := _hit(boards.position + Vector3.UP * 3.0, boards.position)
 	check(Acts.there(_spot(up)) == "earth" and await _makes("fire", up) == "Lava", "and that is earth now: fire on it is lava")
+
+
+func _fire_on_what_is_left() -> void:
+	var at := await _mix(0, "touch fire earth")
+	await _wait(1.2)
+	await _cast("touch lightning", at)
+	await _wait(2.4)
+	var hole := Left.at_spot(at, "hole") as Crater
+	var fires := Matter.current.blazes.filter(func(one: Blaze) -> bool: return one.is_burning() and one.global_position.distance_to(at) < 9.0).size()
+	check(Mound.molten_at(at) == null and fires >= 5, "Lava bombs: the pool flies apart and lights %d fires" % fires)
+	check(hole != null and hole.deep > 0.3, "and leaves a hole")
+	await _stand(Vector2(at.x, at.z))
+	check(_player.model.position.y < -0.2, "whoever stands in it stands %.2f m lower" % -_player.model.position.y)
+	at = await _mix(2, "touch water earth")
+	await _wait(1.4)
+	# Somebody has walked through it.
+	for n in 4:
+		Matter.current.water.tread(at + Vector3((n % 2) * 0.24 - 0.12, 0.0, 0.2 - 0.14 * n), Basis.IDENTITY, n % 2)
+	await _wait(0.1)
+	await _cast("touch fire", at)
+	await _wait(0.6)
+	var slab := Left.at_spot(at, "brick") as BrickSlab
+	var tiles := Matter.current.things.filter(func(one: Thing) -> bool: return one.id == "print_in_brick")
+	check(slab != null and not Matter.current.water.is_mud(at), "Brick: the mud has baked hard")
+	check(slab != null and slab.steps.size() >= 1 and tiles.size() == 1, "with %d footprints in it, and one more on a loose tile (%d)" % [slab.steps.size() if slab else 0, tiles.size()])
+	if tiles:
+		Inventory.current.take(tiles[0])
+		check(Inventory.current.find("print_in_brick") != null, "which can be taken along")
+	at = await _mix(4, "touch air earth")
+	await _wait(1.0)
+	await _cast("touch fire", at + Vector3(0, 0.5, 0))
+	await _wait(1.0)
+	var pane: GlassWall = null
+	for one in Left.all:
+		pane = one as GlassWall if one is GlassWall else pane
+	check(pane != null and _cloud_at(at) == "", "A wall of glass: the sandstorm has gone into it")
+	if pane:
+		var out := pane.global_basis.z
+		await _stand(Vector2(pane.global_position.x + out.x * 1.6, pane.global_position.z + out.z * 1.6))
+		await _walk(-out, 1.6)
+		check((pane.global_transform.affine_inverse() * _player.global_position).z > 0.25, "nobody walks through it")
+	at = await _mix(12, "touch water nature")
+	await _wait(3.0)
+	await _cast("touch fire", at + Vector3(0, 0.8, 0.2))
+	var stalk: Beanstalk = Beanstalk.all[0]
+	check(await _until(func() -> bool: return stalk._lies, 4.0), "Timber: a beanstalk burns through at its foot and falls")
+	var along := stalk.to_global(stalk.middle(5.0)) - stalk.to_global(stalk.middle(1.5))
+	await _stand(Vector2(stalk.to_global(stalk.middle(1.5)).x, stalk.to_global(stalk.middle(1.5)).z), 0.0, stalk.to_global(stalk.middle(1.5)).y + 0.4)
+	await _walk(along, 1.2)
+	var walked := _player.global_position - stalk.to_global(stalk.middle(1.5))
+	check(walked.length() > 2.0 and _player.global_position.y > _ground(Vector2(_player.global_position.x, _player.global_position.z)).y + 0.15, "one can walk along it, %.1f m so far" % walked.length())
+	at = await _mix(16, "touch water air")
+	await _wait(1.0)
+	await _cast("touch fire", at)
+	await _wait(0.4)
+	var bow: Rainbow = null
+	for one in Left.all:
+		bow = one as Rainbow if one is Rainbow else bow
+	check(bow != null and _cloud_at(at) == "rain cloud", "A rainbow: and the rain goes on")
+	var found := Hidden.nearest(at)
+	check(bow != null and not found.is_empty() and bow.ends_at.distance_to(found.at) < 0.5, "it ends at what is hidden, %.0f m away" % (bow.ends_at.distance_to(at) if bow else 0.0))

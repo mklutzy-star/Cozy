@@ -39,6 +39,9 @@ static func material(paint: Texture2D = null) -> ShaderMaterial:
 
 
 static func mesh(id: String) -> ArrayMesh:
+	if id.begins_with("print_in_brick") and not _meshes.has(id):
+		# It has a picture of its own, so it isn't wrapped in a surface.
+		_meshes[id] = _tile(id.ends_with("right"))
 	if not _meshes.has(id):
 		var arrays: Array
 		if id == "candle":
@@ -140,6 +143,28 @@ static func _book() -> ArrayMesh:
 	for piece: Array in [[Vector3(-0.012, 0.022, 0.13), Vector3(0.004, 0.024, 0.162)], [Vector3(-0.01, 0.017, 0.16), Vector3(0.006, 0.019, 0.186)]]:
 		_box(kit, piece[0], piece[1], SILK)
 	return kit.commit(null, null)
+
+
+## A flat brick. The print is in the top left of its picture, as big as the tile, and the
+## rest of that is plain brick for its sides. Turned over, it is the other foot.
+static func _tile(turned_over: bool) -> ArrayMesh:
+	var kit := MeshKit.new()
+	_box(kit, Vector3(-0.13, 0.0, -0.22), Vector3(0.13, 0.04, 0.22), Color.WHITE)
+	var arrays := kit.commit(null, null).surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var spots := PackedVector2Array()
+	for n in points.size():
+		var at := points[n]
+		if at.y > 0.03 and absf(normals[n].y) > 0.5:
+			var across := (0.13 - at.x if turned_over else at.x + 0.13) / 0.26
+			spots.append(Vector2(across * 24.0, (at.z + 0.22) / 0.44 * 40.0) / 64.0)
+		else:
+			spots.append(Vector2(40.0 + (at.x + at.z) * 60.0, 50.0 + at.y * 90.0) / 64.0)
+	arrays[Mesh.ARRAY_TEX_UV] = spots
+	var made := ArrayMesh.new()
+	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return made
 
 
 ## The same book lying open. Its leaves swell beside the spine and thin towards

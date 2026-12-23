@@ -33,6 +33,8 @@ const STONE := 0.6
 const FOOT := 4.0
 ## Litres that every crop gets with the water of a spell.
 const SOAKS := 0.6
+## Mud this near to the fire is baked with it, in metres.
+const BAKES := 1.5
 
 
 ## Seconds that what a line leaves stays: what the act says, or else what the file says for
@@ -196,12 +198,9 @@ static func heat(spot: Acts.Spot, with: Dictionary) -> bool:
 
 
 static func _pool_of_lava(spot: Acts.Spot, wide: float, deep: float, hot_for: float) -> void:
-	Acts.melt_stone(spot, wide, maxf(deep, 0.08))
-	var lump := Mound.molten_at(spot.at)
-	if lump:
-		lump.cools_in = hot_for
-	var lies := spot.show(Flecks.lasting("lava", spot.at + Vector3.UP * deep * 0.6, spot.big_of("lava") * clampf(wide / 0.9, 0.75, 1.5)))
-	lies.create_tween().tween_callback(lies.finish).set_delay(hot_for * 0.7)
+	var lump := Acts.melt_stone(spot, wide, maxf(deep, 0.08))
+	lump.cools_in = hot_for
+	lump.bubbles = spot.show(Flecks.lasting("lava", spot.at + Vector3.UP * deep * 0.6, spot.big_of("lava") * clampf(wide / 0.9, 0.75, 1.5)))
 
 
 ## The next lump of it comes out further down the slope.
@@ -224,6 +223,8 @@ static func turn(spot: Acts.Spot, with: Dictionary) -> bool:
 			return _winter_sleep(spot, with)
 		"magnet stone":
 			return _magnet_stone(spot, with)
+		"brick":
+			return BrickSlab.bake(spot, maxf(with.get("reach", spot.reach), BAKES))
 	return false
 
 

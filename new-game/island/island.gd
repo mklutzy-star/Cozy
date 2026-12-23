@@ -35,6 +35,9 @@ func _paint_at(which: String, at: Vector3) -> Color:
 ## Sunlight plays on the ground while it is seen from under water.
 func light_the_bed(strength: float) -> void:
 	($Ground.get_child(0).mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("caustics", strength)
+	for chunk: MeshInstance3D in $Ground.get_children():
+		if chunk.material_override:
+			(chunk.material_override as ShaderMaterial).set_shader_parameter("caustics", strength)
 
 
 ## The ground's own paint, for something raised out of it.
@@ -42,6 +45,33 @@ func raised_ground() -> ShaderMaterial:
 	var chunk: MeshInstance3D = $Ground.get_child(0)
 	var paint: ShaderMaterial = chunk.mesh.surface_get_material(0).duplicate()
 	paint.set_shader_parameter("raised", true)
+	return paint
+
+
+## Leaves the ground open inside these circles, {x, z, how wide}, and no grass grows there.
+## Only the pieces of ground and grass that have a hole in them are drawn that way.
+func leave_open(holes: PackedVector3Array) -> void:
+	for group: Node in [$Ground, $Plants]:
+		for piece in group.get_children():
+			var drawn := piece as GeometryInstance3D
+			if drawn == null or group == $Plants and not drawn.name.begins_with("Grass_"):
+				continue
+			var box := drawn.get_aabb().grow(1.0)
+			var its := PackedVector3Array()
+			for hole in holes:
+				if Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(hole.z).has_point(Vector2(hole.x, hole.y)):
+					its.append(hole)
+			drawn.material_override = _open_paint(drawn, its) if not its.is_empty() else null
+
+
+func _open_paint(drawn: GeometryInstance3D, holes: PackedVector3Array) -> ShaderMaterial:
+	var paint := drawn.material_override as ShaderMaterial
+	if paint == null:
+		var mesh := (drawn as MultiMeshInstance3D).multimesh.mesh if drawn is MultiMeshInstance3D else (drawn as MeshInstance3D).mesh
+		paint = mesh.surface_get_material(0).duplicate()
+		paint.shader = load("res://island/grass_open.gdshader" if drawn is MultiMeshInstance3D else "res://island/ground_open.gdshader")
+	paint.set_shader_parameter("hole_count", holes.size())
+	paint.set_shader_parameter("holes", holes)
 	return paint
 
 
