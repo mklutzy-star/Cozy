@@ -36,13 +36,7 @@ func touch_move(at: Vector2) -> void:
 	_finger = at
 
 
-## Where the finger on it is, or was.
-func finger() -> Vector2:
-	return _finger
-
-
-func touch_up(at: Vector2) -> void:
-	_finger = at
+func touch_up(_at: Vector2) -> void:
 	down = false
 	queue_redraw()
 	released.emit()

@@ -14,4 +14,5 @@ From 23 December 2026, when Jullien made it a rule that "the building blocks dur
 - **A thing can be of more than one stuff, and the first word is what it mostly is.** Its weight in water, how long it burns and how tall its flame is go by that one. A pail is wood and iron: it floats and burns like wood.
 - **A place has the tags of what was hit, by the face.** A finished building is one body with thousands of faces, so each face has the tags of the paint on it. Godot gives the number of the face that a ray has hit once `enable_ray_cast_face_index` is on for Jolt (`project.godot`).
 - **One word that Jullien's list didn't have:** `living`, for bodies. `tallow` and `feather` stay from before.
+- **What a blow does is in the words too.** Each stuff says what flies off it (`chips`), if arrows break on it (`hard`), if it breaks itself (`brittle`), and if a blade goes on through it (`gives`). So a new thing with the right tags can be fought with straight away.
 - **The test looks for names in the code.** A list of words can be complete and the code still ask for a name somewhere. So one test looks for such questions in the code.

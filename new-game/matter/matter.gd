@@ -567,13 +567,6 @@ func ray(from: Vector3, to: Vector3, mask: int, past: Array[RID] = []) -> Dictio
 	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, mask, past))
 
 
-## What stood here has gone, so whatever rested on it falls.
-func stir(at: Vector3, reach: float) -> void:
-	for thing in things:
-		if thing.is_inside_tree() and thing.global_position.distance_to(at) < reach:
-			thing.sleeping = false
-
-
 ## A few puffs of smoke or steam.
 func puff(at: Vector3, color: Color, wide := 0.16) -> void:
 	add_child(Shapes.smoke(at, color, 6, wide, wide * 3.6, 1.1))

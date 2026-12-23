@@ -2,7 +2,7 @@
 
 Read this first if you are working on the game from another chat. Only the main game thread, "Build island and main character", changes the game. Everyone else can read all of it and hand over plans, writing or data.
 
-_Last updated 23 December 2026._
+_Last updated 24 December 2026._
 
 ## In the game now
 
@@ -18,21 +18,26 @@ _Last updated 23 December 2026._
 - **Doors and windows:** in the detective's house, the church grounds, the guildhall, the inn, the watch house and the castle's walls and gate, 350 parts open and close with the Take button, which then says Open or Close. Most swing. Some slide, lift, drop as a counter or turn on a pin. Their glass is see-through. Doors start shut, except the church's big doors and the castle gate. The castle's five buildings and the plain blocks have no rooms, so theirs stay shut. New models list their openings in a glTF note (see `town/doors_and_windows.gd`).
 - **Fire:** burns wood, paper, thread and grass and spreads to what is beside it. Water puts it out. Wind blows bare candles out. Burnt market goods come back once the detective is 40 m away. Anything lost at sea washes up where it came from.
 - **Detective:** from a drawing by Jullien's friend. They wear a tilted top hat with a teal bow and lace ribbon over one eye, ash-green hair in a low knot, a navy coat with teal cord and a patterned hem, a lace jabot with a blue brooch, and tall boots. The coat's length, the boots and the back were guessed, because the drawing stops at the waist. They can walk, run, look around and zoom. The earlier look, with a bowler hat and cape, is kept in the shared folder under `new-game/old-detective/`.
+- **Weapons:** eight, each modelled on a real one that somebody could have had in the 1890s, bought, issued or down from the wall: an infantry officer's sword, a Highland claymore, a flanged mace, a Sheffield bowie knife as the dagger, a ship's boarding pike as the spear, a yew longbow, a sporting crossbow and a Webley revolver. Where each comes from is in `docs/research/weapons.md`.
+  - **Where they are:** on a rack beside the market table, at (294.4, -15.9), with a straw man at (285.4, -16) and an archery target at (295, -27) to try them on. Keep those three clear, and the lane from the rack to the target. All of it comes back once the detective is 40 m away. The debug menu has them too.
+  - **How to fight:** with a weapon in the hand the button says Attack or Shoot. A tap is a blow, and more taps make a string of three (four with the dagger), each with a movement of its own. Held down it charges, the ring round the crosshair fills, and when it is let go comes the strong one: a lunge, a whirl, a slam, a pounce, a drive or an aimed shot. They turn and step to what the crosshair is on, or to the nearest thing ahead, and bend down for what is low.
+  - **What a hit does** goes by tags. Straw, splinters, sparks or crumbs fly off, clay and glass break, windows too, loose things fly, and what stands fast sways. Walls, doors and furniture stop a blade. A slam shakes everything near it. Arrows and bolts stick in what is soft enough, and break on stone and iron. The gun holds six and is then loaded again. Arrows and bullets never run out.
+  - **Nothing has health yet,** because there is nobody to fight.
 - **Magic: none for now.** Jullien asked on 23 December to take the old magic out: "remove everything related the old magic system it is getting a rework. put the book keep it, it will be used". The marks and lines, the seven elements, the mixes and reactions, the quill, ink, paper and slip, the locket and the thread are all gone. The new one is being worked out in the magic thread and isn't in the game. A copy of the old one is in the shared folder, `magic-system/old-magic/`. The last commit with it is `d87d250`.
-- **Effects:** in the pixel style that Jullien chose. Everything is made of squares on one grid of 4 cm, drawn anew twelve times a second, in four flat tones. The kit in `flecks/` is the magic thread's. The recipes of the spells went with the old magic; fire, splashes, breaking glass, clods and dust stayed.
+- **Effects:** in the pixel style that Jullien chose. Everything is made of squares on one grid of 4 cm, drawn anew twelve times a second, in four flat tones. The kit in `flecks/` is the magic thread's. The recipes of the spells went with the old magic; fire, splashes, breaking glass, clods and dust stayed, and the weapons have added what flies off when something is hit.
 - **Crosshair:** in the middle of the screen. It names and outlines what Take would pick up (within 2.5 m).
 - **The book:** it lies on the market table. Hold it and tap Open: the detective holds it in the left hand, the camera looks over their shoulder, and it covers the screen. It has 48 leaves of old paper with page numbers and nothing else on them, and they turn. It waits for the new magic.
 - **Fire baskets:** 15 iron baskets on posts round the market square and down Harbour Hill, less than ten metres apart. They can be lit, put out and blown out, and come back once nobody is looking.
 - **Roofs** are solid.
 - **Debug menu:** a Debug button at the top left. It gives any item, sorted by kind. It is for testing and is left out of release builds. New items need adding to the list in `debug/debug_menu.gd`.
-- **Items:** a table in the market with the book, a plant, a jug, a candle and a lantern, with a pail, a besom and a chair beside it. 8 hotbar slots and 24 in the bag.
+- **Items:** a table in the market with the book, a plant, a jug, a candle and a lantern, with a pail, a besom and a chair beside it, and the rack of weapons. 8 hotbar slots and 24 in the bag.
 - **Physics:** Jolt moves things. Our own rules add fire, wind, floating and wetting, and our own water engine makes water flow, splash, pool and soak away.
 - **Tags:** everything says in words what it is made of, what state it is in and what is special about it (rule 14). Whatever acts on things looks at those words and never at a thing's name. "Tags" below has all of them.
 - **Start:** after the menu, in the market, at (290, -12), facing north to the table.
 
 ## Tags
 
-Every word is in `matter/tags.json`, with what it means and its numbers: how heavy, how long it burns, how tall the flame. A word that isn't there is a mistake, and the test finds it.
+Every word is in `matter/tags.json`, with what it means and its numbers: how heavy, how long it burns, how tall the flame, what flies off when it is hit, and if it is hard, brittle or gives way. A word that isn't there is a mistake, and the test finds it.
 
 - **Made of:** wood, iron, brass, stone, clay, glass, cloth, leather, paper, straw, plant, soil, water, ice, tallow, feather. The first word is what a thing mostly is, and it weighs and burns like that.
 - **State,** which only the game changes: wet, burning, hot, frozen.
@@ -50,7 +55,7 @@ In code, `Matter.current.tags_on(hit)` gives the tags of whatever a ray has hit,
 
 ## Not in the game yet
 
-The new magic, furniture in the guildhall, the inn, the watch house and the detective's house, rooms in the castle and the ordinary houses, other characters, dialogue, clues, sound, saving where the detective is and what they carry, a Continue button and settings on the menu, day and night, the mainland. It has not been tested on a real tablet.
+The new magic, furniture in the guildhall, the inn, the watch house and the detective's house, rooms in the castle and the ordinary houses, other characters, anybody to fight, dialogue, clues, sound, saving where the detective is and what they carry, a Continue button and settings on the menu, day and night, the mainland. It has not been tested on a real tablet.
 
 ## Still stand-ins
 
@@ -79,7 +84,13 @@ The game's name, every place name, and the late Victorian period (the 1890s). Th
 | Camera, and how it copes with tight rooms | `character/follow_camera.gd` |
 | Picking up, pouring, putting down | `character/hands.gd` |
 | Every item's weight, shape and use | `items/items.gd` |
-| What is on the market table | `market/market.gd` |
+| What is on the market table and on the rack of weapons | `market/market.gd` |
+| What each weapon can do, pose by pose | `weapons/weapons.gd`, `weapons/fight_pose.gd`, `weapons/fight_move.gd` |
+| Pressing, holding, aiming and the strings of blows | `weapons/fighter.gd` |
+| How the body stands and both hands stay on a weapon | `weapons/bearing.gd`, `character/limbs.gd` |
+| What a blow and a shot do to what they meet | `weapons/blow.gd`, `weapons/shot.gd`, `knock` in `matter/thing.gd` |
+| The streak behind a blade, bowstrings and other moving parts | `weapons/swoosh.gd`, `weapons/weapon_in_hand.gd` |
+| The models of the weapons, and how to make them again | `weapons/weapons.glb`, `weapons/source/make_weapons.py` |
 | What the crosshair is on | `character/aim.gd`, `ui/crosshair.gd` |
 | Every tag, and what each paint on a building means | `matter/tags.json`, `matter/tags.gd` |
 | The tags of the finished buildings, and how to make them again | `town/building_tags.json`, `town/building_tags.gd`, `tools/tag_buildings.gd` |
@@ -109,6 +120,7 @@ The game's name, every place name, and the late Victorian period (the 1890s). Th
 Run them from the `new-game` folder with Godot 4.8. Each says how many checks failed.
 
 - `godot --headless --fixed-fps 60 --path . -s tests/test_world.gd`: walking, the bag, the book, doors, windows, furniture, fire, water, mud and wind, in the real town. `-- fire water` runs only those parts.
+- `godot --headless --fixed-fps 60 --path . -s tests/test_weapons.gd`: every move of all eight weapons, the button, what a blow does out of doors and indoors, where shots go, and the rack on the market. `-- shots market` runs only those parts.
 - `godot --headless --fixed-fps 60 --path . -s tests/test_tags.gd`: everything has tags, and only words that there are. It reads all items, furniture and buildings, sends a ray to each solid shape in the town, and looks for code that asks for a name.
 - `godot --headless --path . -s flecks/check_flecks.gd`: plays every effect of the kit once.
 - `godot --headless --path . -s tests/test_menu.gd`: starts the game as a player does, through the menu, a touch on Play and the bar.
