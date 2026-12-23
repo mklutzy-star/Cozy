@@ -17,6 +17,8 @@ const RISES := 2.4
 const TAKES := 0.5
 ## How fast Area drives things out, in metres a second.
 const DRIVES := 3.0
+## How round the edges of one are round a wall, for the radius of its balls.
+const BOXED := 0.3
 
 static var all: Array[SpellField] = []
 
@@ -96,7 +98,8 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
 	if balls.size() > 1:
 		half = room_for(group)
-		bend = group.radius
+		# Round a wall with flat sides its edges are only a little round.
+		bend = group.radius * (BOXED if ball.is_block() else 1.0)
 		if not get_parent() is SpellWall:
 			global_transform = Transform3D(group.turn, group.middle())
 			reset_physics_interpolation()

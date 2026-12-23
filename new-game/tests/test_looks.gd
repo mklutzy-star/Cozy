@@ -25,6 +25,11 @@ func _initialize() -> void:
 				_one(_mix(bits, apart), bits)
 		await process_frame
 	await _all_gone(before, "after the balls")
+	for from in range(1, 256, 16):
+		for bits in range(from, mini(from + 16, 256)):
+			_shapes(_mix(bits, false), bits)
+		await process_frame
+	await _all_gone(before, "after the walls and the arrows")
 	for from in range(1, 256, 32):
 		for bits in range(from, mini(from + 32, 256)):
 			var ball := _mix(bits, false)
@@ -62,8 +67,15 @@ func _mix(bits: int, apart: bool) -> Ball:
 	return ball
 
 
+## What is drawn of it now, without what goes away at the end of this frame.
 func _parts_of(look: Node) -> Array:
-	return look.find_children("*", "GeometryInstance3D", true, false).filter(func(part: Node) -> bool: return not part.is_queued_for_deletion())
+	return look.find_children("*", "GeometryInstance3D", true, false).filter(func(part: Node) -> bool:
+		var node := part
+		while node != look:
+			if node.is_queued_for_deletion():
+				return false
+			node = node.get_parent()
+		return true)
 
 
 func _one(ball: Ball, bits: int) -> void:
@@ -105,6 +117,38 @@ func _one(ball: Ball, bits: int) -> void:
 	carrier.queue_free()
 
 
+## Every mix as a piece of a wall, wherever in the wall it is, as an arrow, and as a ball
+## again.
+func _shapes(ball: Ball, bits: int) -> void:
+	var name := ball.key()
+	var look := SpellLook.new(ball, 0.25)
+	_stage.add_child(look)
+	var as_ball := _parts_of(look).size()
+	for where in 16:
+		@warning_ignore("integer_division")
+		look.stand_as(Vector3(1.9, 1.9, 1.9), Vector3(where % 4, where / 4, bits % 3) * 1.9, where & 1 > 0, where & 2 > 0, where & 4 > 0, where & 8 > 0)
+		var parts := _parts_of(look)
+		check(parts.size() >= 1 and parts.size() <= MOST_PARTS, "a piece of %s has %d parts" % [name, parts.size()])
+		for part: GeometryInstance3D in parts:
+			check(part.material_override != null, "a piece of %s has a part without a material" % name)
+		check(look.form == SpellLook.Form.BLOCK, name + " is no piece of a wall")
+	check(look.find_children("*", "Light3D", true, false).is_empty(), "a piece of %s has a light of its own" % name)
+	look.strong = bits % 4
+	look.radius = 1.1
+	look.fly_as_arrow()
+	look.going = Vector3(3, 2, -30)
+	var flying := _parts_of(look)
+	check(flying.size() >= 2 and flying.size() <= MOST_PARTS + 1, "an arrow of %s has %d parts" % [name, flying.size()])
+	for part: GeometryInstance3D in flying:
+		check(part.material_override != null or part is Trail3D, "an arrow of %s has a part without a material" % name)
+	look.going = Vector3.ZERO
+	look.strong = 0
+	look.be_a_ball()
+	check(look.form == SpellLook.Form.BALL, name + " is no ball again")
+	check(_parts_of(look).size() == as_ball + 1, "%s has %d parts as a ball again, and had %d" % [name, _parts_of(look).size() - 1, as_ball])
+	look.leave(0.05)
+
+
 func _all_gone(before: int, when: String) -> void:
 	for n in 600:
 		if _stage.get_child_count() <= before:
@@ -115,19 +159,24 @@ func _all_gone(before: int, when: String) -> void:
 	check(_stage.get_child_count() <= before, "%d things are left %s" % [_stage.get_child_count() - before, when])
 
 
-## The most that one page can make: forty at once.
+## The most that one page can make: forty at once, as balls and as the pieces of a wall.
 func _wall(before: int) -> void:
-	for those: Array in [["fire"], ["earth", "nature"], ["earth", "water", "nature", "wind"], Ball.ELEMENTS]:
-		for n in 40:
-			var look := SpellLook.new(Ball.of(those), 0.3)
-			look.position = Vector3((n % 8 - 3.5) * 0.57, (n / 8 - 2) * 0.57, 0)
-			_stage.add_child(look)
-		for n in 3:
-			await process_frame
-		if DisplayServer.get_name() != "headless":
-			await RenderingServer.frame_post_draw
-			print("40 of %s: %d draw calls, %d triangles" % ["+".join(those), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
-		for look: Node in _stage.get_children():
-			if look is SpellLook:
-				look.leave(0.05)
-		await _all_gone(before, "after a wall of " + "+".join(those))
+	for those: Array in [["fire"], ["earth"], ["earth", "nature"], ["water", "wind"], ["earth", "water", "nature", "wind"], Ball.ELEMENTS]:
+		for as_pieces: bool in [false, true]:
+			for n in 40:
+				var look := SpellLook.new(Ball.of(those), 0.3)
+				@warning_ignore("integer_division")
+				var at := Vector3i(n % 8, n / 8, 0)
+				look.position = (Vector3(at) - Vector3(3.5, 2.0, 0.0)) * 0.57
+				if as_pieces:
+					look.stand_as(Vector3.ONE * 1.9, look.position / 0.3, at.y == 4, at.y == 0, at.x == 0, at.x == 7)
+				_stage.add_child(look)
+			for n in 3:
+				await process_frame
+			if DisplayServer.get_name() != "headless":
+				await RenderingServer.frame_post_draw
+				print("40 %s of %s: %d draw calls, %d triangles" % ["pieces" if as_pieces else "balls", "+".join(those), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+			for look: Node in _stage.get_children():
+				if look is SpellLook:
+					look.leave(0.05)
+			await _all_gone(before, "after a wall of " + "+".join(those))

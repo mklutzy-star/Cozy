@@ -149,6 +149,10 @@ func _init(of: PageCast = null, its_group: PageCast.Group = null, which := 0) ->
 	_base = radius
 	look.arrow = group.is_arrow or group.zaps > 0.0
 	look.strong = mini(of.plan.first.strong + (of.plan.later.strong if group.landed else 0), 3)
+	if _is_piece():
+		look.stand_as(group.cell / group.radius, group.turn.inverse() * (group.spots[which] - group.middle()) / group.radius, group.rows[which] == group.rows.max(), group.on_ground and group.rows[which] == 0, group.is_last(which, -1.0), group.is_last(which, 1.0))
+	elif group.is_arrow:
+		look.fly_as_arrow()
 	_feeler.shape = SphereShape3D.new()
 	_feeler.collision_mask = STOPS
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
@@ -161,6 +165,8 @@ func _enter_tree() -> void:
 func _ready() -> void:
 	add_child(look)
 	look.scale = Vector3.ONE * 0.01
+	if group.is_arrow:
+		look.point(group.goal - start)
 	if leads():
 		# One light for all of them, or a wall of fire would take every lamp there is.
 		_light = Glow.new()
@@ -241,6 +247,22 @@ func _physics_process(delta: float) -> void:
 
 func is_there() -> bool:
 	return (_does in [Does.CIRCLE, Does.GUARD, Does.FLOAT, Does.STAND, Does.FOLLOW] or _does == Does.SEEK and group.speed <= 0.0) and not _is_gone
+
+
+## It is a piece of a wall or a block of rock, and has flat sides.
+func is_block() -> bool:
+	return look.form == SpellLook.Form.BLOCK
+
+
+## Whether it begins as one. Where several stand together each is a piece of one wall or
+## pillar. One by itself is a block if it is rock, and a fire, a bush or a spring if it
+## stands on the ground. Only a rock as big as a boulder stays round.
+func _is_piece() -> bool:
+	if group.how != "stand" or group.cell == Vector3.ZERO:
+		return false
+	if group.spots.size() > 1:
+		return true
+	return ball.is_rock() and group.radius <= SpellWall.ROUND or group.on_ground and not ball.is_rock()
 
 
 ## Which one of its group it is, and which of all the balls that go the same way.
@@ -1041,7 +1063,7 @@ func _shine() -> void:
 func _set_radius(value: float) -> void:
 	radius = value
 	if look:
-		look.radius = value * (FILLS if group.how == "stand" and group.spots.size() > 1 else 1.0)
+		look.radius = value * (FILLS if group.how == "stand" and group.spots.size() > 1 and not is_block() else 1.0)
 	_shine()
 	if is_instance_valid(wall):
 		wall.resize(self)
@@ -1108,6 +1130,7 @@ func _leave_wall() -> void:
 ## From now on it is a group by itself.
 func _go_alone() -> void:
 	wall = null
+	look.be_a_ball()
 	leave_beams()
 	if get_parent() != cast.world:
 		reparent(cast.world)

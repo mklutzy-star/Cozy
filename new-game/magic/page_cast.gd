@@ -128,6 +128,15 @@ class Group:
 			sum += spot
 		return sum / spots.size()
 
+	## Whether one of a wall has no other beside it: to its left for -1, to its right for 1.
+	func is_last(which: int, way: float) -> bool:
+		var side := turn.x * way
+		var out := spots[which].dot(side) + cell.x * 0.5
+		for spot in spots:
+			if spot.dot(side) > out:
+				return false
+		return true
+
 
 func _init(of: PagePlan, by: Player, home: Node3D, its_market: Market, screen: Hud) -> void:
 	plan = of

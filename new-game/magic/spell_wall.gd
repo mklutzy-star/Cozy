@@ -6,7 +6,8 @@ extends AnimatableBody3D
 
 ## Metres a second that it rises.
 const RISES := 3.6
-## Balls wider than this are round to walk on. Smaller ones make a flat top.
+## Balls wider than this are round to walk on. Smaller ones make a flat top, and so does
+## every piece of a wall.
 const ROUND := 0.6
 ## How fast it drifts, how fast it climbs and how fast it sets them down in the end, in
 ## metres a second.
@@ -113,14 +114,15 @@ func resize(ball: SpellBall) -> void:
 	var by := ball.radius / group.radius
 	var box: CollisionShape3D = _shapes[ball][0]
 	var ball_shape: CollisionShape3D = _shapes[ball][1]
-	var is_round := ball.radius > ROUND
+	var is_round := ball.radius > ROUND and not ball.is_block()
 	ball_shape.position = ball.position
 	(ball_shape.shape as SphereShape3D).radius = ball.radius
 	ball_shape.disabled = not is_round
 	# The top of a big one is as round as it looks, and only its middle is filled in.
 	var foot := -group.cell.y * by / 2.0
 	var top := ball.radius * 0.6 if is_round else -foot
-	(box.shape as BoxShape3D).size = Vector3(group.cell.x * by, top - foot, ball.radius * (1.2 if is_round else 1.7))
+	var deep := group.cell.z * by if ball.is_block() else ball.radius * (1.2 if is_round else 1.7)
+	(box.shape as BoxShape3D).size = Vector3(group.cell.x * by, top - foot, deep)
 	box.position = ball.position + Vector3.UP * (top + foot) / 2.0
 
 
@@ -248,11 +250,11 @@ func top_at(place: Vector3) -> float:
 	for ball in _shapes:
 		var off := Vector2(here.x - ball.position.x, here.z - ball.position.z)
 		var high := -INF
-		if ball.radius > ROUND:
+		if ball.radius > ROUND and not ball.is_block():
 			var out := off.length() / (ball.radius + 0.1)
 			if out < 0.95:
 				high = ball.radius * sqrt(1.0 - out * out)
-		elif absf(off.x) < group.cell.x / 2.0 + 0.12 and absf(off.y) < ball.radius * 0.85 + 0.12:
+		elif absf(off.x) < group.cell.x / 2.0 + 0.12 and absf(off.y) < (group.cell.z / 2.0 if ball.is_block() else ball.radius * 0.85) + 0.12:
 			high = group.cell.y / 2.0
 		top = maxf(top, global_position.y + ball.position.y + high)
 	return top

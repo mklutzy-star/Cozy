@@ -11,3 +11,4 @@
 9. **Doors and windows are designed for their building.** Don't keep reusing the same ones. Some may be used again, but not all the time.
 10. **Furniture and props are for people.** Characters will use them in their daily routines, so design and place each one with that in mind: room to stand, a side to sit on, a reason to be there.
 11. **Jullien sees it first.** Other threads show their work to Jullien, and hand it to the main game thread only once Jullien has looked at it or says to send it.
+12. **A quick render after each task.** When a task ends, show Jullien a picture of the result straight away. It doesn't have to be in the game: a quick render of the effect by itself is enough.

@@ -1,12 +1,15 @@
 class_name SpellLook
 extends Node3D
-## How a spell looks: a ball of whatever is in it. With earth in it, it is a small world,
-## with a sea, plants, weather, day and night. It only shows. Whoever makes it moves it,
-## and what it does is not here.
+## How a spell looks. By itself it is a ball of whatever is in it: with earth a small
+## world, with a sea, plants, weather, day and night. Where several stand together each is
+## a piece of a wall (LookBlock), and with Bolt it is an arrow (LookArrow). It only shows.
+## Whoever makes it moves it, and what it does is not here.
 ##
-## Every ball is a few parts one unit across that all balls share, so that a whole wall of
+## Everything is a few parts one unit across that all spells share, so that a whole wall of
 ## them costs little. Nothing in it is see-through, and it has no light of its own: `glow`
 ## says how much light it ought to give.
+
+enum Form { BALL, BLOCK, ARROW }
 
 const FLAMES := {
 	"plain": [Color(1.0, 0.80, 0.36), Color(1.0, 0.55, 0.18), Color(0.89, 0.29, 0.12)],
@@ -30,6 +33,10 @@ const FLOWERS: Array[int] = [Growth.DAISY, Growth.THRIFT, Growth.BLUEBELL, Growt
 const NIGHT_FLOWERS: Array[int] = [Growth.BLUEBELL, Growth.MUSHROOM, Growth.LILY, Growth.SNOWDROP]
 ## What stands on a ball is in this many different places, so that a wall has some variety.
 const KINDS := 3
+## A piece of a wall inside a force field leaves this much room for the skin round it, and
+## one that has a skin to itself is this small.
+const IN_SLAB := 0.97
+const IN_SKIN := 0.55
 ## What is inside a field has to fit in it. In one that is big enough to walk into it hangs
 ## near the top like a lamp, this far from its middle, and is no bigger than this.
 const IN_FIELD := 0.78
@@ -59,13 +66,27 @@ var radius := Ball.RADIUS:
 			_heart.visible = radius < 0.8
 		if _tail:
 			_tail.width = radius * (0.8 if arrow else 1.7)
-## How fast it is moving, in metres a second. It has a tail while it moves.
+## How fast it is moving, in metres a second. It has a tail while it moves, and an arrow
+## points the way it goes.
 var going := Vector3.ZERO:
 	set(value):
 		going = value
 		_set_tail()
+		if going.length() > 0.5:
+			point(going)
 ## It flies like an arrow, with a long thin tail.
 var arrow := false
+var form := Form.BALL
+## For a piece of a wall: how much room it has there and where in the wall it is, both in
+## radii, and whether it has nothing above it, stands on the ground, and is the last one
+## at the left or the right. Along those edges a wall is uneven, like anything that grew
+## or was thrown up in a moment.
+var room := Vector3.ONE * 1.9
+var place := Vector3.ZERO
+var is_top := true
+var is_foot := true
+var is_left := true
+var is_right := true
 ## How many times Strength is on it, up to 3. Each is a bright ring close round it.
 var strong := 0:
 	set(value):
@@ -107,8 +128,64 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	# Stone lies still once it has landed.
-	if going != Vector3.ZERO or not ball.is_solid():
+	if form == Form.BALL and (going != Vector3.ZERO or not ball.is_solid()):
 		_turning.rotate_object_local(Vector3.UP, delta * 0.55)
+
+
+## From now on it is one piece of a wall.
+func stand_as(its_room: Vector3, its_place: Vector3, top := true, foot := true, left := true, right := true) -> void:
+	form = Form.BLOCK
+	room = its_room
+	place = its_place
+	is_top = top
+	is_foot = foot
+	is_left = left
+	is_right = right
+	_rebuild()
+
+
+func fly_as_arrow() -> void:
+	form = Form.ARROW
+	arrow = true
+	_rebuild()
+
+
+## An arrow points this way from now on.
+func point(way: Vector3) -> void:
+	if form == Form.ARROW and is_inside_tree() and way.length() > 0.001:
+		_parts.basis = pointing((global_basis.orthonormalized().inverse() * way).normalized()).scaled(Vector3.ONE * radius)
+
+
+func be_a_ball() -> void:
+	if form != Form.BALL:
+		form = Form.BALL
+		_parts.basis = Basis.from_scale(Vector3.ONE * radius)
+		_rebuild()
+
+
+func _rebuild() -> void:
+	if is_node_ready():
+		_build()
+
+
+## What is in it hangs on this, without the field round that.
+func inner() -> Node3D:
+	return _inner
+
+
+## Which of the few kinds of piece this one is, from where it is in its wall.
+func kind() -> int:
+	return posmod(roundi(place.x / room.x) * 2 + roundi(place.y / room.y) + roundi(place.z / room.z), KINDS)
+
+
+## Which ends of its wall a piece is at: `LookMeshes.LEFT`, `RIGHT`, both or neither.
+func ends() -> int:
+	return (LookMeshes.LEFT if is_left else 0) | (LookMeshes.RIGHT if is_right else 0)
+
+
+## The same for a shader: 1 for the left end, the right end, the ground and the top.
+func edges() -> Vector4:
+	return Vector4(float(is_left), float(is_right), float(is_foot), float(is_top))
 
 
 ## It goes out in this many seconds and frees itself, even if its parent is freed first.
@@ -216,45 +293,72 @@ func _build() -> void:
 	_heart = null
 	_fit()
 	var bare := ball.kinds() - int(ball.has("space")) <= 0
-	if ball.can("lens"):
-		_show(ball_mesh(), _skin("lens", func() -> Dictionary: return {}), _parts if not ball.has("space") else _inner)
-		_crown()
-	elif not bare:
-		_show(ball_mesh(), skin_of_ball(), _turning)
-		_crown()
-	if ball.has("nature"):
-		_plants()
-	if ball.has("wind"):
-		_winds()
-	if ball.has("water") and ball.has("fire") and not ball.has("wind"):
-		_show_many(_crowd("steam", _steam_places), _skin("cloud", func() -> Dictionary: return {"steam": 1.0, "middle": Vector3(0.93, 0.95, 0.97)}), _inner)
-	if strong > 0:
-		_show(card(), shared("strong %d" % strong, func() -> ShaderMaterial:
+	if bare:
+		pass
+	elif form == Form.BLOCK:
+		LookBlock.build(self)
+	elif form == Form.ARROW:
+		LookArrow.build(self)
+	else:
+		_build_ball()
+	if not bare or ball.can("lens"):
+		_set_glow()
+	if strong > 0 and (form != Form.BLOCK or is_top):
+		show_part(card(), shared("strong %d" % strong, func() -> ShaderMaterial:
 			var made := ShaderMaterial.new()
 			made.shader = load("res://magic/look/strong.gdshader")
 			made.set_shader_parameter("rings", float(strong))
 			return made), _parts).scale = Vector3.ONE * 3.0
 	if ball.has("space"):
 		if bare:
-			_heart = _show(_star_mesh(), shared("star white", func() -> Material: return Shapes.flat(Color(0.94, 1.0, 1.0))), _parts)
+			_heart = show_part(_star_mesh(), shared("star white", func() -> Material: return Shapes.flat(Color(0.94, 1.0, 1.0))), _parts)
 			radius = radius
 		if has_skin:
-			_show(FieldSkin.ball_mesh(), _skin("field", func() -> Dictionary: return {}), _parts)
+			var around := show_part(FieldSkin.ball_mesh(), skin("field", func() -> Dictionary: return {}), _parts)
+			if form == Form.ARROW and not bare:
+				around.scale = LookArrow.SKIN
 		if ball.apart:
-			_show(_gate_mesh(), _skin("door", func() -> Dictionary: return {}), _parts).rotation = Vector3(-1.05, 0, -0.34)
+			show_part(_gate_mesh(), skin("door", func() -> Dictionary: return {}), _parts).rotation = Vector3(-1.05, 0, -0.34)
+
+
+## As a ball.
+func _build_ball() -> void:
+	if ball.can("lens"):
+		show_part(ball_mesh(), skin("lens", func() -> Dictionary: return {}), _parts if not ball.has("space") else _inner)
+		crown()
+	else:
+		show_part(ball_mesh(), skin_of_ball(), _turning)
+		crown()
+	if ball.has("nature"):
+		_plants()
+	if ball.has("wind"):
+		_winds()
+	if ball.has("water") and ball.has("fire") and not ball.has("wind"):
+		show_many(crowd("steam", _steam_places), skin("cloud", func() -> Dictionary: return {"steam": 1.0, "middle": Vector3(0.93, 0.95, 0.97)}), _inner)
+
+
+## How much light it ought to give.
+func _set_glow() -> void:
+	if ball.has("light") and not ball.has("dark"):
+		glow = 1.7
+		glow_color = Color(1.0, 0.92, 0.72)
+	elif ball.has("fire") and not ball.has("dark"):
+		glow = 0.5 if ball.has("water") else 1.0
+		glow_color = Color(1.0, 0.70, 0.38)
 
 
 ## How big what is in it is inside the field. A rock that they ride on fills all of it.
 func _fit() -> void:
 	var is_big := ball != null and ball.can("field") and not ball.can("floating_rock") and radius >= SpellField.ROOM
-	_inner.scale = Vector3.ONE * (LAMP / radius if is_big else IN_FIELD if ball and ball.has("space") else 1.0)
+	var in_field := IN_FIELD if form != Form.BLOCK else (IN_SKIN if has_skin else IN_SLAB)
+	_inner.scale = Vector3.ONE * (LAMP / radius if is_big else in_field if ball and ball.has("space") else 1.0)
 	_inner.position = Vector3.UP * (HANGS if is_big else 0.0)
 	# A lamp that is only air or water has nothing to show in the middle of it.
 	_inner.visible = not (is_big and (ball.can("held_water") or ball.kinds() == 2 and ball.has("wind")))
 
 
 func skin_of_ball() -> ShaderMaterial:
-	return _skin("ball", func() -> Dictionary:
+	return skin("ball", func() -> Dictionary:
 		var values := {}
 		for element in Ball.ELEMENTS:
 			values["bright" if element == "light" else element] = float(ball.much(element)) / ball.count()
@@ -263,13 +367,13 @@ func skin_of_ball() -> ShaderMaterial:
 
 
 func skin_of_flames() -> ShaderMaterial:
-	return _skin("flames", func() -> Dictionary:
+	return skin("flames", func() -> Dictionary:
 		var hue: Array = FLAMES["black" if ball.can("black_fire") else ("flare" if ball.has("light") else "plain")]
 		return {"tones": as_tones([hue[0].lerp(Color.WHITE, 0.5) if not ball.can("black_fire") else hue[0]] + hue), "pixels": Vector2(9, 13)})
 
 
 func skin_of_plants() -> ShaderMaterial:
-	return _skin("leaves", func() -> Dictionary: return {
+	return skin("leaves", func() -> Dictionary: return {
 		"plants": load("res://magic/plants.png"),
 		"glow": 0.95 if ball.can("night_flowers") else (0.3 if ball.has("light") else 0.0),
 		"embers": 1.0 if ball.has("fire") and not ball.has("earth") and not ball.has("water") else 0.0,
@@ -277,14 +381,14 @@ func skin_of_plants() -> ShaderMaterial:
 
 
 ## What burns and shines round it.
-func _crown() -> void:
+func crown() -> void:
 	if not (ball.has("fire") or ball.has("light") or ball.has("dark")):
 		return
 	var world := ball.has("earth")
 	var plain := not world and not ball.has("water") and not ball.has("nature")
 	var edge := 0.92 if world else (0.86 if ball.has("water") else (0.76 if ball.has("nature") else 0.67))
 	var hot := ball.has("fire") and not ball.has("water") and not (world and ball.has("nature"))
-	_show(card(), _skin("crown", func() -> Dictionary:
+	show_part(card(), skin("crown", func() -> Dictionary:
 		var values := {"edge": edge}
 		if hot:
 			values["flames"] = 0.36 if world else (0.62 if ball.has("nature") else 1.25)
@@ -296,49 +400,43 @@ func _crown() -> void:
 		if ball.has("light"):
 			values["rays"] = 1.0
 			values["sun"] = 0.0 if plain and not ball.has("fire") and not ball.has("wind") else 1.0
-			values["halo"] = _tone(Color(1.0, 0.90, 0.60))
+			values["halo"] = tone(Color(1.0, 0.90, 0.60))
 			values["glow"] = 1.0
 			if ball.can("lens"):
 				values["glow"] = 0.0
 				values["hole"] = edge * 1.12
 		elif ball.has("fire") and not ball.can("black_fire"):
-			values["halo"] = _tone(Color(1.0, 0.58, 0.26))
+			values["halo"] = tone(Color(1.0, 0.58, 0.26))
 			values["glow"] = 0.8 if plain else 0.45
 		elif ball.has("dark"):
-			values["halo"] = _tone(Color(0.52, 0.34, 0.92))
+			values["halo"] = tone(Color(0.52, 0.34, 0.92))
 			values["glow"] = 0.8 if ball.kinds() == 1 else 0.5
 		return values), _inner).scale = Vector3.ONE * 4.0
 	if ball.has("fire") and world and (ball.has("water") or ball.has("nature")):
 		# The flames of the volcano.
-		_show_many(_crowd("volcano", _volcano_places), skin_of_flames(), _turning)
-	if ball.has("light") and not ball.has("dark"):
-		glow = 1.7
-		glow_color = Color(1.0, 0.92, 0.72)
-	elif ball.has("fire") and not ball.has("dark"):
-		glow = 0.5 if ball.has("water") else 1.0
-		glow_color = Color(1.0, 0.70, 0.38)
+		show_many(crowd("volcano", _volcano_places), skin_of_flames(), _turning)
 
 
 func _plants() -> void:
 	var world := ball.has("earth")
 	var night := ball.can("night_flowers")
 	var on := "world" if world else ("drop" if ball.has("water") else "bush")
-	_show_many(_crowd("%s %s" % [on, night], _plant_places.bind(on, night)), skin_of_plants(), _turning)
+	show_many(crowd("%s %s" % [on, night], _plant_places.bind(on, night)), skin_of_plants(), _turning)
 	if world:
-		_show_many(_crowd("trees", _tree_places), _skin("tree", func() -> Dictionary: return {"leaves": as_tones([Color(0.44, 0.65, 0.27), Color(0.60, 0.78, 0.35), Color(0.32, 0.52, 0.24)]), "snow": 1.0 if ball.can("chill") else 0.0}), _turning)
+		show_many(crowd("trees", _tree_places), skin("tree", func() -> Dictionary: return {"leaves": as_tones([Color(0.44, 0.65, 0.27), Color(0.60, 0.78, 0.35), Color(0.32, 0.52, 0.24)]), "snow": 1.0 if ball.can("chill") else 0.0}), _turning)
 
 
 func _winds() -> void:
 	var alone := ball.kinds() - int(ball.has("space")) == 1
-	_show(_ribbon_mesh(alone), _skin("gust", func() -> Dictionary:
+	show_part(ribbon_mesh(alone), skin("gust", func() -> Dictionary:
 		var pale := [Color(1.0, 1.0, 0.98), Color(0.88, 0.91, 0.89), Color(0.68, 0.74, 0.76)]
 		if ball.can("dust"):
 			pale = [Color(0.98, 0.90, 0.70), Color(0.88, 0.76, 0.52), Color(0.70, 0.56, 0.38)]
 		elif ball.has("fire") and not ball.has("water"):
 			pale = [Color(1.0, 0.93, 0.74), Color(1.0, 0.76, 0.40), Color(0.94, 0.48, 0.18)]
-		return {"pale": _tone(pale[0]), "tone": _tone(pale[1]), "dark": _tone(pale[2]), "cells": Vector2(4, 3), "torn": 0.12, "speed": 0.8, "pixels": Vector2(90, 9)}), _inner)
+		return {"pale": tone(pale[0]), "tone": tone(pale[1]), "dark": tone(pale[2]), "cells": Vector2(4, 3), "torn": 0.12, "speed": 0.8, "pixels": Vector2(90, 9)}), _inner)
 	if ball.has("water"):
-		_show_many(_crowd("clouds", _cloud_places), _skin("cloud", func() -> Dictionary: return {"rain": 1.0, "top": Vector3(0.80, 0.85, 0.92), "middle": Vector3(0.64, 0.70, 0.80), "low": Vector3(0.50, 0.56, 0.67)} if ball.has("fire") else {"snow": 1.0}), _turning)
+		show_many(crowd("clouds", _cloud_places), skin("cloud", func() -> Dictionary: return {"rain": 1.0, "top": Vector3(0.80, 0.85, 0.92), "middle": Vector3(0.64, 0.70, 0.80), "low": Vector3(0.50, 0.56, 0.67)} if ball.has("fire") else {"snow": 1.0}), _turning)
 
 
 ## It is somewhere else all at once, so its tail doesn't reach from there to here.
@@ -426,12 +524,12 @@ static func pointing(way: Vector3) -> Basis:
 
 # --- Parts that all balls share ------------------------------------------------------------
 
-static func _tone(color: Color) -> Vector3:
+static func tone(color: Color) -> Vector3:
 	return Vector3(color.r, color.g, color.b)
 
 
 static func as_tones(colors: Array) -> PackedVector3Array:
-	return PackedVector3Array(colors.map(_tone))
+	return PackedVector3Array(colors.map(tone))
 
 
 ## Made once, and then the same one for everybody.
@@ -441,9 +539,10 @@ static func shared(what: String, make: Callable) -> Variant:
 	return _all[what]
 
 
-## One material for all balls of the same mix.
-func _skin(file: String, values: Callable) -> ShaderMaterial:
-	return shared("skin %s %s" % [file, ball.key()], func() -> ShaderMaterial:
+## One material for all spells of the same mix. `use` tells apart two that are made from
+## the same shader.
+func skin(file: String, values: Callable, use := "") -> ShaderMaterial:
+	return shared("skin %s %s %s" % [file, use, ball.key()], func() -> ShaderMaterial:
 		var made := ShaderMaterial.new()
 		made.shader = load("res://magic/look/%s.gdshader" % file)
 		var all: Dictionary = values.call()
@@ -454,36 +553,50 @@ func _skin(file: String, values: Callable) -> ShaderMaterial:
 
 ## Many of one mesh, in one of a few sets of places. INSTANCE_CUSTOM is a number of its own
 ## for each, its turn, and which plant it is.
-func _crowd(what: String, places: Callable) -> MultiMesh:
-	var kind := randi() % KINDS
-	return shared("crowd %s %d" % [what, kind], func() -> MultiMesh:
+func crowd(what: String, places: Callable) -> MultiMesh:
+	var which := randi() % KINDS
+	return shared("crowd %s %d" % [what, which], func() -> MultiMesh:
 		var dice := RandomNumberGenerator.new()
-		dice.seed = hash(what) + kind
+		dice.seed = hash(what) + which
 		var all: Array = places.call(dice)
-		var crowd := MultiMesh.new()
-		crowd.transform_format = MultiMesh.TRANSFORM_3D
-		crowd.use_custom_data = true
-		crowd.mesh = {"trees": _tree_mesh, "volcano": tongue, "clouds": card, "steam": card}.get(what, leaf).call()
-		crowd.instance_count = all.size()
+		var many := MultiMesh.new()
+		many.transform_format = MultiMesh.TRANSFORM_3D
+		many.use_custom_data = true
+		many.mesh = _mesh_of(what)
+		many.instance_count = all.size()
 		for n in all.size():
-			crowd.set_instance_transform(n, all[n][0])
-			crowd.set_instance_custom_data(n, Color(dice.randf(), float(n) / all.size(), all[n][1], 0.0))
-		return crowd)
+			many.set_instance_transform(n, all[n][0])
+			many.set_instance_custom_data(n, Color(dice.randf(), float(n) / all.size(), all[n][1], 0.0))
+		return many)
 
 
-func _show(mesh: Mesh, skin: Material, on: Node3D) -> MeshInstance3D:
+## What a crowd is made of is in its name: trees, tongues of fire, light or shadow, cards
+## for clouds and steam, and otherwise leaves.
+static func _mesh_of(what: String) -> Mesh:
+	if what.contains("trees"):
+		return _tree_mesh()
+	for word: String in ["volcano", "flames", "rays", "shadows"]:
+		if what.contains(word):
+			return tongue()
+	for word: String in ["clouds", "steam"]:
+		if what.contains(word):
+			return card()
+	return leaf()
+
+
+func show_part(mesh: Mesh, paint: Material, on: Node3D) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
 	part.mesh = mesh
-	part.material_override = skin
+	part.material_override = paint
 	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on == _turning else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	on.add_child(part)
 	return part
 
 
-func _show_many(crowd: MultiMesh, skin: Material, on: Node3D) -> MultiMeshInstance3D:
+func show_many(many: MultiMesh, paint: Material, on: Node3D) -> MultiMeshInstance3D:
 	var part := MultiMeshInstance3D.new()
-	part.multimesh = crowd
-	part.material_override = skin
+	part.multimesh = many
+	part.material_override = paint
 	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	on.add_child(part)
 	return part
@@ -535,9 +648,9 @@ static func _tree_mesh() -> Mesh:
 			for corner: Vector3 in [a, b + Vector3.UP * 0.5, b, a, a + Vector3.UP * 0.5, b + Vector3.UP * 0.5]:
 				tool.add_vertex(corner)
 		tool.set_uv(Vector2.RIGHT)
-		var crown := _facets(1, func(_way: Vector3) -> float: return 1.0).surface_get_arrays(0)
-		var corners: PackedVector3Array = crown[Mesh.ARRAY_VERTEX]
-		var ways: PackedVector3Array = crown[Mesh.ARRAY_NORMAL]
+		var head := _facets(1, func(_way: Vector3) -> float: return 1.0).surface_get_arrays(0)
+		var corners: PackedVector3Array = head[Mesh.ARRAY_VERTEX]
+		var ways: PackedVector3Array = head[Mesh.ARRAY_NORMAL]
 		for n in corners.size():
 			tool.set_normal(ways[n])
 			tool.add_vertex(corners[n] * Vector3(0.36, 0.38, 0.36) + Vector3.UP * 0.66)
@@ -571,7 +684,7 @@ static func leaf() -> Mesh:
 
 
 ## Ribbons of wind that run round it, all in one mesh. UV.x runs round each and UV.y across.
-static func _ribbon_mesh(alone: bool) -> Mesh:
+static func ribbon_mesh(alone: bool) -> Mesh:
 	return shared("ribbons %s" % alone, func() -> Mesh:
 		# The way it lies, how far out, where it starts, how long and how wide.
 		var those := [[Vector3(-0.28, 1, 0.16), 1.14, 2.3, 4.8, 0.36], [Vector3(0.5, 1, 0.12), 1.08, 1.2, 3.9, 0.24], [Vector3(-0.4, 1, -0.5), 1.18, 5.2, 4.0, 0.2]]
