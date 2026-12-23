@@ -1,6 +1,6 @@
 # New Game (placeholder name)
 
-An open-world detective game for Android tablets, made in Godot 4.8. So far there is one island, a walled harbour town made mostly of plain blocks, a furnished church with its four houses, a guildhall, an inn and a watch house, the capital's castle, the detective's own house, and a detective to explore them with, who can fight with eight weapons of the time.
+An open-world detective game for Android tablets, made in Godot 4.8. So far there is one island, a walled harbour town made mostly of plain blocks, a market with 23 stalls, a furnished church with its four houses, a guildhall, an inn, a watch house and four shops round the market, the capital's castle, the detective's own house, and a detective to explore them with, who can fight with eight weapons of the time.
 
 To play, import `project.godot` from this folder in the Godot 4.8 Android editor, then press Play. The game opens with a menu that shows the church. Tap Play there, and a bar fills while the island and the town load.
 
@@ -28,6 +28,7 @@ To get any item for testing, tap Debug at the top left.
 - The furniture is listed in `town/church-grounds/interiors/furnishings.json`: what each piece is, where it stands, what is written about it and who uses it. To move or cut one, change its line there.
 - These rebuilds replace the saved `.scn` file, so add new places and objects to `main.tscn` instead.
 - The menu is `menu/menu.tscn`, and the game itself is `main.tscn`. To go straight into the game, open `main.tscn` and choose Run Current Scene. The church on the menu is a picture, `menu/church.jpg`. After the church has changed, open `tools/take_menu_picture.tscn` and run that scene alone to take it again.
+- The market is `market/day/market_day.glb`, and `market_day.json` beside it says where each thing stands and when it is out. Both are made by the scripts in `town-plan/market-day/source/` in the shared folder, so change it there. To see it at another hour, select `MarketDay` in `main.tscn` and set Hours and Day.
 - What each weapon can do is in `weapons/weapons.gd`, as a row of poses for each blow, with its times. The words of a pose are explained in `weapons/fight_pose.gd`. The models and their paint are made by `weapons/source/make_weapons.py` (Python with numpy and Pillow).
 - Effects are made of squares, by the kit in `flecks/`. What there is to play is in `flecks/fleck_recipes.gd`, and the words of a recipe are explained at its top.
 - Everything needs tags for what it is made of, and whatever acts on things looks only at those. The words are in `matter/tags.json`. After a finished building has changed, `tools/tag_buildings.gd` has to run again. Its first lines say how. "Tags" in `STATUS.md` says where each kind of thing has its own.

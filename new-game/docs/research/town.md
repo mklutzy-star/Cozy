@@ -25,6 +25,30 @@ From the town thread, 23 December 2026. All three are structure only, without fu
 - **Doors and windows:** shutters hinged at the side or the top, and [sliding ones in grooves](https://buildingconservation.com/articles/shutters/shutters.htm). Shop windows whose upper shutter hooks up while the [lower one drops as a counter](https://www.buildinghistory.org/buildings/shops.shtml). [Four-centred arches, oriels, bays and mullions](https://en.wikipedia.org/wiki/Tudor_architecture). [Boarded, nailed and two-part doors](https://www.buildingconservation.com/articles/early-timber-doors/early-timber-doors.htm). [Oriels at Lavenham](https://britishlistedbuildings.co.uk/101037186-the-guildhall-lavenham). The ogee, trefoil, wheel and shouldered shapes are from general knowledge.
 - **Our own ideas:** the goods hoist from the guildhall's market floor up through the treasury to the guilds' hall, the hidden way between two chambers in the inn, the listening closet between two cells, and the round attic windows that turn on a pin.
 
+## Draper, goldsmith, apothecary and bakery
+
+From the town thread, 23 December 2026. The houses 17 to 20 on the north side of the market, structure only, without furniture.
+
+- **Draper:** jettied timber framing from the [Ancient High House, Stafford](https://historicengland.org.uk/listing/the-list/list-entry/1212192) and the [Medieval Merchant's House, Southampton](https://en.wikipedia.org/wiki/Medieval_Merchant%27s_House), rows of windows for good light from [weavers' windows](https://en.wikipedia.org/wiki/Weavers%27_windows), and lights that slide sideways, the [Yorkshire sash](https://www.designingbuildings.co.uk/wiki/Yorkshire_sash).
+- **Goldsmith:** an old stone house with round arches, from [Moyse's Hall](https://www.crsbi.ac.uk/view-item?i=15986) in Bury St Edmunds ([more on it](https://www.stedmunds.co.uk/lifestyle/moyses/archi6.html)) and the [Jew's House, Lincoln](https://en.wikipedia.org/wiki/Jew%27s_House) ([more on it](https://www.crsbi.ac.uk/view-item?i=15016)).
+- **Apothecary:** [Tudor brickwork](https://buildingconservation.com/articles/tudor-brickwork/tudor-brickwork.htm) with a pattern in darker bricks, a [stepped gable](https://en.wikipedia.org/wiki/Stepped_gable), a drying loft like the [herb garret of St Thomas's](https://historicalromanceuk.blogspot.com/2016/01/the-1822-herb-garret-st-thomass.html), a [still room](https://en.wikipedia.org/wiki/Still_room), and [louvres worked by cords](https://yorkshiredictionary.york.ac.uk/words/louvre).
+- **Bakery:** a [dragon beam](https://chestofbooks.com/home-improvement/furniture/English-Woodwork/The-Plan-Of-The-Early-Tudor-House-Part-3.html) under its corner, [pargeting](https://en.wikipedia.org/wiki/Pargeting) painted [Suffolk pink](https://inigo.com/almanac/what-is-suffolk-pink), [air slats that slide](https://archaeologydataservice.ac.uk/catalogue/adsdata/arch-501-1/dissemination/pdf/north_west/HFPC_north_west_55-65.pdf), and a [bread oven](https://mot.be/en/opzoeken/bakovens/geschiedenis/geschiedenis-van-de-bakoven).
+- **Shop fronts:** [shops in medieval and Tudor London](https://archaeologydataservice.ac.uk/catalogue/adsdata/arch-4072-1/dissemination/pdf/LAMAS_Vol40_189-206_ShopAndOfficeInMedievalAndTudorLondon.pdf), [shutters](https://buildingconservation.com/articles/shutters/shutters.htm) and [early doors](https://www.buildingconservation.com/articles/early-timber-doors/early-timber-doors.htm).
+- **Our own ideas:** the loft where cloth is judged by daylight, the strongroom that is reached through a chest, the herb garden on the roof, the wall of loaf doors, and a warm hiding place beside the oven behind loose bricks. The four trades are our choice too.
+
+## The market
+
+From the town thread, 23 December 2026. Its hours come from the routine of its forty people, who aren't in the game yet.
+
+- **Hours and bells:** [Guildford, 1526 to 1535](https://clocks.ggy.bris.ac.uk/transcripts/market-regs/guildford), open from ten to two. [London, 1631](https://www.cambridge.org/core/product/0198D4880B7AA3834969CB15F1AE9992/core-reader), with two bells. [York](https://prod.british-history.ac.uk/node/29489), and [Beverley](https://prod.british-history.ac.uk/node/29554) with its keepers, bell and cleaner.
+- **Which trades stood where:** Salisbury, [here](https://prod.british-history.ac.uk/node/34886) and [here](https://prod.british-history.ac.uk/node/34872), and [old extracts on markets](https://gutenberg.org/cache/epub/43667/pg43667-images.html).
+- **Stalls, barrows and lights:** [Mayhew on Victorian street markets](https://dl.tufts.edu/teiviewer/parent/73666f96f/chapter/c4s7). For flags and booths, [a fair of about 1559](https://www.metmuseum.org/art/collection/search/337345).
+- **The giant glove:** a sign that the fair is open, from [Exeter's Lammas Fair](https://exeter.gov.uk/leisure-and-culture/visitor-information/exeter-lammas-fair-procession).
+- **Stocks:** last used in [1872](https://en.wikipedia.org/wiki/Stocks), so in the 1890s they are old, and people only sit beside them.
+- **Kites:** [when they fly](https://tethys.pnnl.gov/sites/default/files/publications/Pfeiffer2022.pdf), and the [cloth in their nests](https://hawkandowltrust.org/learn-and-discover/about-birds-of-prey/red-kite).
+- **Our own ideas:** the kite that takes a pie from the same stall, the slate numbers, and the stall of charms and curios.
+- **What it costs to draw:** each row of stalls is joined into a few meshes, so all of it takes about 26 draws. The four houses took about 150 from the start of the game, more than half of them for shadows. A shadow has no paint, so now one mesh casts it for each part of a building. From five places on the square the town with the market and the houses takes 351 to 550 draws, and without them it took 395 to 567. Pictures taken both ways are the same in every pixel.
+
 ## Rooms of the church and its four houses
 
 From the interiors thread, 23 December 2026. Set in the 1890s, with older pieces where a house would have kept them.
