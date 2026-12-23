@@ -58,7 +58,7 @@ static func lamps() -> Array[Lamp]:
 static func share_out(those: Array[Lamp], eye: Vector3) -> void:
 	var worth: Dictionary[Glow, float] = {}
 	for glow in all:
-		if glow.is_visible_in_tree() and glow.energy > 0.01 and not Darkness.covers(glow.global_position):
+		if glow.is_visible_in_tree() and glow.energy > 0.01:
 			worth[glow] = glow.energy * glow.reach / (4.0 + eye.distance_to(glow.global_position)) * (1.25 if glow._is_lit else 1.0)
 	var best := worth.keys()
 	best.sort_custom(func(a: Glow, b: Glow) -> bool: return worth[a] > worth[b])

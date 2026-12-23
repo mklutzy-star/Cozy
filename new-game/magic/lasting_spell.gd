@@ -1,7 +1,7 @@
 class_name LastingSpell
 extends Node
-## A spell that goes on for a while. Each one shows as a dial at the top of the screen, and
-## tapping the dial ends it.
+## Something a spell left that goes on for a while. Each one shows as a dial at the top of
+## the screen, and tapping the dial ends it.
 
 signal ended
 
@@ -12,8 +12,8 @@ const MOST_ENDLESS := 12
 
 static var all: Array[LastingSpell] = []
 
-## What is in it.
-var ball: Ball
+## The element that it is of, for its dial.
+var element := ""
 ## Seconds, or INF for one that never ends by itself.
 var lasts := 20.0
 
@@ -66,11 +66,6 @@ func part(piece: Node) -> void:
 ## Seconds left.
 func left() -> float:
 	return maxf(lasts - _time, 0.0)
-
-
-## It goes on for this long from now, if it didn't already.
-func at_least(seconds: float) -> void:
-	lasts = maxf(lasts, _time + seconds)
 
 
 ## Gives some of its time back.

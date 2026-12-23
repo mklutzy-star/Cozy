@@ -14,6 +14,10 @@ const THICKEST := 1.4
 ## How much a fire takes off in a second, right beside it.
 const FIRE_MELTS := 1.1
 const LOOKS_EVERY := 0.1
+## Water that runs onto it sets hard as well. It looks for some this often, in seconds,
+## and what it finds stays hard at least this long.
+const SETS_EVERY := 0.3
+const SETS_FOR := 3.0
 ## Litres that run off at a time.
 const RUNS_OFF := 0.008
 ## It looks at what is underneath in this many places across.
@@ -38,6 +42,7 @@ var _left := SIDE * SIDE
 var _picture := Image.create_empty(SIDE, SIDE, false, Image.FORMAT_R8)
 var _texture: ImageTexture
 var _since_look := 0.0
+var _since_set := 0.0
 var _melted := 0.0
 var _since_steam := 0.0
 
@@ -46,7 +51,7 @@ static func slippery(at: Vector3) -> bool:
 	return all.any(func(frost: Frost) -> bool: return frost.normal.y > 0.7 and frost.thick_at(at) > 0.12)
 
 
-## True where a patch already lies, so that a row of balls doesn't lay one on another.
+## True where a patch already lies, so that a touch that is held doesn't lay one on another.
 static func covers(at: Vector3, near: float) -> bool:
 	return all.any(func(frost: Frost) -> bool: return not frost._going and frost.reach > near * 0.7 and frost.global_position.distance_to(at) < frost.reach * 0.55)
 
@@ -135,6 +140,10 @@ func _physics_process(delta: float) -> void:
 	if _since_look >= LOOKS_EVERY:
 		_melt_by_fires(_since_look)
 		_since_look = 0.0
+	_since_set += delta
+	if _since_set >= SETS_EVERY and not _going:
+		_since_set = 0.0
+		Matter.current.water.freeze(global_position, reach * 0.9, maxf(spell.left(), SETS_FOR), true)
 	if _melted > RUNS_OFF:
 		_run_off()
 

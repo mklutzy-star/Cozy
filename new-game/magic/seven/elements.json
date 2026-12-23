@@ -1,0 +1,4308 @@
+{
+ "elements": {
+  "fire": {
+   "also": "pyro",
+   "tones": [
+    "#fff2bd",
+    "#ffc24d",
+    "#f56b21",
+    "#b33317"
+   ],
+   "sign": "triangle up",
+   "flies": "straight, 14 m/s",
+   "body": "flecks that lick upwards"
+  },
+  "water": {
+   "also": "hydro",
+   "tones": [
+    "#d9f5ff",
+    "#8ad6f7",
+    "#459fe0",
+    "#2a6cbd"
+   ],
+   "sign": "triangle down",
+   "flies": "in an arc, 11 m/s",
+   "body": "flecks, a crown of drops where it lands"
+  },
+  "air": {
+   "also": "anemo",
+   "tones": [
+    "#ffffff",
+    "#ecf3f2",
+    "#c9d9dc",
+    "#9ab1bb"
+   ],
+   "sign": "triangle up with a bar",
+   "flies": "in curls, 16 m/s",
+   "body": "white lines that curl, and leaves or dust that ride along"
+  },
+  "ice": {
+   "also": "cryo",
+   "tones": [
+    "#ecfbff",
+    "#b8e8ff",
+    "#7ccaf4",
+    "#4896d9"
+   ],
+   "sign": "star with six arms",
+   "flies": "straight and thin, 14 m/s",
+   "body": "flecks, crystals with five sides where it lands"
+  },
+  "lightning": {
+   "also": "electro",
+   "tones": [
+    "#f8f0ff",
+    "#dcb8ff",
+    "#a968ff",
+    "#6c37e2"
+   ],
+   "sign": "bolt",
+   "flies": "at once, along a jagged line with forks",
+   "body": "two flat ribbons, white in violet, a new line every 1/12 s"
+  },
+  "nature": {
+   "also": "dendro",
+   "tones": [
+    "#e6f79e",
+    "#a1d15c",
+    "#6ba342",
+    "#426e2e"
+   ],
+   "sign": "sprout",
+   "flies": "in a low arc, 9 m/s",
+   "body": "green flecks and a few petals"
+  },
+  "earth": {
+   "also": "geo",
+   "tones": [
+    "#80614a",
+    "#6b4f36",
+    "#543d29",
+    "#402e1f"
+   ],
+   "sign": "triangle down with a bar",
+   "flies": "through the ground, 10 m/s",
+   "body": "cubes with light and shadow"
+  }
+ },
+ "mixes": {
+  "Rain": {
+   "a": "water",
+   "b": "air",
+   "for": "cozy",
+   "does": "A small cloud 3 m up rains and drifts with the wind. It waters crops and puts out fires.",
+   "leaves": "rain cloud",
+   "now": "yes",
+   "plays": [
+    {
+     "effect": "hit air",
+     "big": 0.75
+    },
+    {
+     "effect": "rain cloud",
+     "big": 1.0
+    }
+   ],
+   "acts": [
+    {
+     "do": "cloud",
+     "what": "rain cloud",
+     "high": 3,
+     "reach": 1.5,
+     "way": "wind"
+    }
+   ]
+  },
+  "Beanstalk": {
+   "a": "water",
+   "b": "nature",
+   "for": "cozy",
+   "does": "Crops ripen at once. On bare soil a stalk of 7 m grows, or one to the top of the wall beside it. On open water: leaves that carry a person.",
+   "leaves": "beanstalk",
+   "now": "yes, but for the leaves on water",
+   "plays": [
+    {
+     "effect": "grows",
+     "big": 1.5
+    },
+    {
+     "effect": "leaves",
+     "big": 1.0
+    }
+   ],
+   "acts": [
+    {
+     "do": "grow",
+     "what": "crops",
+     "where": "crops"
+    },
+    {
+     "do": "grow",
+     "what": "beanstalk",
+     "tall": 7,
+     "where": "soil"
+    },
+    {
+     "do": "grow",
+     "what": "beanstalk",
+     "to": "top of the wall",
+     "where": "wall"
+    },
+    {
+     "do": "grow",
+     "what": "great leaves",
+     "many": 3,
+     "reach": 1.2,
+     "where": "water"
+    }
+   ]
+  },
+  "Mushrooms": {
+   "a": "lightning",
+   "b": "nature",
+   "for": "cozy",
+   "does": "Five or six shoot up, the tallest 1.4 m. Good for supper, and whoever jumps on one is thrown up.",
+   "leaves": "mushrooms",
+   "now": "new",
+   "plays": [
+    {
+     "effect": "hit lightning",
+     "big": 0.5
+    },
+    {
+     "effect": "spores",
+     "big": 1.0
+    }
+   ],
+   "acts": [
+    {
+     "do": "grow",
+     "what": "mushrooms",
+     "many": [
+      5,
+      6
+     ],
+     "tall": 1.4,
+     "reach": 1.2,
+     "each": 0.11
+    }
+   ]
+  },
+  "Living wall": {
+   "a": "nature",
+   "b": "earth",
+   "for": "cozy",
+   "does": "Roots hold a wall for good, and what is knocked out of it grows back in a minute.",
+   "leaves": "living wall",
+   "now": "yes, but for the growing back",
+   "plays": [
+    {
+     "effect": "leaves",
+     "big": 1.5
+    },
+    {
+     "effect": "hit earth",
+     "big": 0.5
+    }
+   ],
+   "acts": [
+    {
+     "do": "raise",
+     "where": "plants"
+    },
+    {
+     "do": "turn",
+     "into": "living wall",
+     "reach": 1.5
+    }
+   ]
+  },
+  "Winter sleep": {
+   "a": "ice",
+   "b": "nature",
+   "for": "cozy",
+   "does": "Plants stop as they are, white all over. Flowers, fruit and fish keep for three days.",
+   "leaves": "winter sleep",
+   "now": "half: plants turn white and live",
+   "plays": [
+    {
+     "effect": "frost",
+     "big": 1.25
+    },
+    {
+     "cover": "snow"
+    }
+   ],
+   "acts": [
+    {
+     "do": "turn",
+     "into": "winter sleep",
+     "reach": 1
+    }
+   ]
+  },
+  "Meltwater": {
+   "a": "fire",
+   "b": "ice",
+   "for": "cozy",
+   "does": "All the ice goes to warm water at once and runs downhill.",
+   "leaves": "water",
+   "now": "yes",
+   "plays": [
+    {
+     "effect": "meltwater",
+     "big": 1.0
+    }
+   ],
+   "acts": [
+    {
+     "do": "melt",
+     "over": 0.85
+    }
+   ]
+  },
+  "Lava": {
+   "a": "fire",
+   "b": "earth",
+   "for": "cozy",
+   "does": "Glowing rock that creeps downhill, lights what it meets, and sets as black stone in 10 s.",
+   "leaves": "lava",
+   "now": "yes",
+   "plays": [
+    {
+     "effect": "lava erupts",
+     "big": 1.0
+    },
+    {
+     "effect": "lava",
+     "big": 1.0
+    }
+   ],
+   "acts": [
+    {
+     "do": "heat",
+     "deep": 0.12,
+     "reach": 0.9
+    }
+   ]
+  },
+  "Blast": {
+   "a": "fire",
+   "b": "lightning",
+   "for": "action",
+   "does": "A bang that throws things 9 m/s outwards, opens doors and breaks a wall that has a crack.",
+   "leaves": "fire",
+   "now": "half: steam bursts a door",
+   "plays": [
+    {
+     "effect": "blast",
+     "big": 1.0
+    }
+   ],
+   "acts": [
+    {
+     "do": "push",
+     "way": "out",
+     "speed": 9,
+     "reach": 3
+    },
+    {
+     "do": "open",
+     "what": "doors",
+     "reach": 3
+    },
+    {
+     "do": "break",
+     "what": "cracked",
+     "reach": 3
+    },
+    {
+     "do": "burn",
+     "stays": 4
+    }
+   ]
+  },
+  "Fire wave": {
+   "a": "fire",
+   "b": "air",
+   "for": "action",
+   "does": "A wave of flame that rolls on for 8 m and lights what it meets.",
+   "leaves": "fire",
+   "now": "yes",
+   "plays": [
+    {
+     "effect": "fire wave",
+     "big": 1.0
+    }
+   ],
+   "acts": [
+    {
+     "do": "burn",
+     "runs": 9,
+     "far": 8,
+     "way": "aim",
+     "stays": 2
+    }
+   ]
+  },
+  "Wildfire": {
+   "a": "fire",
+   "b": "nature",
+   "for": "action",
+   "does": "Runs from plant to plant at 2.6 m/s, and leaves ash that things grow well in.",
+   "leaves": "fire",
+   "now": "yes",
+   "plays": [
+    {
+     "effect": "hit fire",
+     "big": 1.0
+    },
+    {
+     "effect": "fire",
+     "big": 1.0,
+     "to": "every plant that burns"
+    }
+   ],
+   "acts": [
+    {
+     "do": "burn",
+     "what": "plants",
+     "runs": 2.6,
+     "way": "out"
+    },
+    {
+     "do": "cover",
+     "what": "ash",
+     "thick": 0.01
+    }
+   ]
+  },
+  "Live water": {
+   "a": "water",
+   "b": "lightning",
+   "for": "action",
+   "does": "Every puddle that touches this one shocks. It starts a machine that stands in it.",
+   "leaves": "live water",
+   "now": "new",
+   "plays": [
+    {
+     "effect": "hit lightning",
+     "big": 0.75
+    },
+    {
+     "effect": "live water",
+     "big": 1.0
+    }
+   ],
+   "acts": [
+    {
+     "do": "charge"
+    }
+   ]
+  },
+  "Ice sheet": {
+   "a": "water",
+   "b": "ice",
+   "for": "action",
+   "does": "Whoever runs on it slips, and it carries you over water.",
+   "leaves": "ice sheet",
+   "now": "yes",
+   "plays": [
+    {
+     "effect": "ice sheet",
+     "big": 1.0
+    }
+   ],
+   "acts": [
+    {
+     "do": "freeze",
+     "hard": 2
+    }
+   ]
+  },
+  "Thunderstorm": {
+   "a": "air",
+   "b": "lightning",
+   "for": "action",
+   "does": "A dark cloud that strikes the tallest iron under it every 2 s.",
+   "leaves": "storm cloud",
+   "now": "new",
+   "plays": [
+    {
+     "effect": "storm cloud",
+     "big": 1.0
+    },
+    {
+     "effect": "bolt",
+     "big": 1.0,
+     "every": 2.0,
+     "to": "the tallest iron under it"
+    },
+    {
+     "effect": "hit lightning",
+     "big": 1.0,
+     "every": 2.0
+    }
+   ],
+   "acts": [
+    {
+     "do": "cloud",
+     "what": "storm cloud",
+     "high": 3.2,
+     "reach": 1.4
+    }
+   ]
+  },
+  "Sandstorm": {
+   "a": "air",
+   "b": "earth",
+   "for": "action",
+   "does": "A whirl of sand 2.5 m tall. Nobody sees into it, and it settles as dust on every print.",
+   "leaves": "sandstorm",
+   "now": "half: the dust",
+   "plays": [
+    {
+     "effect": "hit earth",
+     "big": 0.75
+    },
+    {
+     "effect": "sandstorm",
+     "big": 1.0
+    }
+   ],
+   "acts": [
+    {
+     "do": "cloud",
+     "what": "sandstorm",
+     "tall": 2.5,
+     "reach": 0.8
+    }
+   ]
+  },
+  "Steam": {
+   "a": "fire",
+   "b": "water",
+   "for": "case",
+   "does": "A white cloud to hide in. It opens glued letters, and finger marks show on cold glass.",
+   "leaves": "steam",
+   "now": "yes, but for the glass",
+   "plays": [
+    {
+     "effect": "hiss",
+     "big": 1.0
+    },
+    {
+     "effect": "steam",
+     "big": 1.5
+    }
+   ],
+   "acts": [
+    {
+     "do": "cloud",
+     "what": "steam",
+     "high": 0.8,
+     "reach": 1.5
+    }
+   ]
+  },
+  "Mud": {
+   "a": "water",
+   "b": "earth",
+   "for": "case",
+   "does": "Slow to cross, and keeps every footprint.",
+   "leaves": "mud",
+   "now": "yes",
+   "plays": [
+    {
+     "effect": "mud",
+     "big": 1.0
+    }
+   ],
+   "acts": [
+    {
+     "do": "wet",
+     "soil": 0.5
+    }
+   ]
+  },
+  "Snow": {
+   "a": "air",
+   "b": "ice",
+   "for": "case",
+   "does": "It snows over 3 m, and the snow keeps every footprint from then on.",
+   "leaves": "snow",
+   "now": "new",
+   "plays": [
+    {
+     "effect": "frost",
+     "big": 0.75
+    },
+    {
+     "effect": "snow cloud",
+     "big": 1.25
+    }
+   ],
+   "acts": [
+    {
+     "do": "cloud",
+     "what": "snow cloud",
+     "high": 3,
+     "reach": 1.5,
+     "stays": 3
+    },
+    {
+     "do": "cover",
+     "what": "snow",
+     "thick": 0.06,
+     "reach": 1.5,
+     "over": 1.6
+    }
+   ]
+  },
+  "Pollen": {
+   "a": "air",
+   "b": "nature",
+   "for": "case",
+   "does": "Gold dust that drifts 8 m and sticks to what nobody can see: a hidden person, a thread, a draught.",
+   "leaves": "pollen",
+   "now": "new",
+   "plays": [
+    {
+     "effect": "hit air, air as gold",
+     "big": 0.5
+    },
+    {
+     "effect": "pollen",
+     "big": 1.25
+    },
+    {
+     "cover": "gold"
+    }
+   ],
+   "acts": [
+    {
+     "do": "cloud",
+     "what": "pollen",
+     "far": 8,
+     "way": "wind",
+     "reach": 1
+    }
+   ]
+  },
+  "Magnet stone": {
+   "a": "lightning",
+   "b": "earth",
+   "for": "case",
+   "does": "The stone pulls iron from 4 m, also a key through a grate or a knife out of the leaves.",
+   "leaves": "magnet stone",
+   "now": "new",
+   "plays": [
+    {
+     "effect": "hit lightning",
+     "big": 1.0
+    },
+    {
+     "effect": "magnet",
+     "big": 1.0
+    }
+   ],
+   "acts": [
+    {
+     "do": "turn",
+     "into": "magnet stone"
+    }
+   ]
+  },
+  "Floating iron": {
+   "a": "ice",
+   "b": "lightning",
+   "for": "case",
+   "does": "Iron weighs nothing for 20 s: a safe, a gate, an anvil to stand on.",
+   "leaves": "floating iron",
+   "now": "new",
+   "plays": [
+    {
+     "effect": "frost",
+     "big": 0.75
+    },
+    {
+     "effect": "floats",
+     "big": 1.0
+    }
+   ],
+   "acts": [
+    {
+     "do": "lift",
+     "what": "iron",
+     "high": 1
+    }
+   ]
+  },
+  "Split stone": {
+   "a": "ice",
+   "b": "earth",
+   "for": "case",
+   "does": "Stone opens without a sound: a wall that has a crack, a boulder, a jug.",
+   "leaves": "earth",
+   "now": "half: a jug",
+   "plays": [
+    {
+     "effect": "splits",
+     "big": 1.0
+    }
+   ],
+   "acts": [
+    {
+     "do": "break",
+     "what": "stone",
+     "quiet": "yes"
+    }
+   ]
+  }
+ },
+ "leftovers": {
+  "lava": {
+   "of": [
+    "fire",
+    "earth"
+   ],
+   "acts_as": "fire",
+   "stays": "10 s, then black stone",
+   "meets": {
+    "fire": {
+     "name": "Boils over",
+     "does": "It spreads to twice its width and spits.",
+     "like": "Lava",
+     "of": "lava",
+     "leaves": "lava",
+     "first": false,
+     "plays": [
+      {
+       "effect": "lava erupts",
+       "big": 1.5
+      },
+      {
+       "effect": "lava",
+       "big": 2.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "heat",
+       "wider": 2
+      },
+      {
+       "do": "throw",
+       "what": "lava",
+       "many": [
+        4,
+        6
+       ],
+       "far": 1.2,
+       "then": "fire"
+      }
+     ]
+    },
+    "water": {
+     "name": "Black stone",
+     "does": "It sets at once in a cloud of steam. In a pond that makes stepping stones.",
+     "like": "Steam",
+     "of": "steam",
+     "leaves": "earth",
+     "first": false,
+     "plays": [
+      {
+       "effect": "black stone",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "turn",
+       "into": "black stone",
+       "stays": "for good"
+      },
+      {
+       "do": "cloud",
+       "what": "steam",
+       "reach": 1,
+       "stays": 3
+      }
+     ]
+    },
+    "air": {
+     "name": "Sparks",
+     "does": "Glowing sparks fly 6 m downwind and light what they land on.",
+     "like": "Fire wave",
+     "of": "lava",
+     "leaves": "lava",
+     "first": false,
+     "plays": [
+      {
+       "effect": "sparks",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "throw",
+       "what": "sparks",
+       "many": 12,
+       "far": 6,
+       "way": "wind",
+       "then": "fire"
+      }
+     ]
+    },
+    "ice": {
+     "name": "Black glass",
+     "does": "It sets as smooth as a mirror, to look round corners with.",
+     "like": "Split stone",
+     "of": "glass",
+     "leaves": "glass",
+     "first": false,
+     "plays": [
+      {
+       "effect": "black stone",
+       "big": 0.75
+      },
+      {
+       "effect": "glints",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "turn",
+       "into": "black glass",
+       "stays": "for good"
+      }
+     ]
+    },
+    "lightning": {
+     "name": "Lava bombs",
+     "does": "It explodes. Eight to twelve glowing lumps fly up to 7 m, each lights what it hits, and a hole is left.",
+     "like": "Blast",
+     "of": "lava",
+     "leaves": "fire",
+     "first": true,
+     "plays": [
+      {
+       "effect": "lava bombs",
+       "big": 1.0
+      },
+      {
+       "effect": "fire",
+       "big": 1.0,
+       "to": "where each lump lands"
+      }
+     ],
+     "acts": [
+      {
+       "do": "throw",
+       "what": "lava",
+       "many": [
+        8,
+        12
+       ],
+       "far": 7,
+       "then": "fire"
+      },
+      {
+       "do": "push",
+       "way": "out",
+       "speed": 6,
+       "reach": 2.5
+      },
+      {
+       "do": "raise",
+       "tall": -0.35,
+       "reach": 0.75
+      }
+     ]
+    },
+    "nature": {
+     "name": "Black soil",
+     "does": "The plants burn to ash, and what is sown there next grows twice as big.",
+     "like": "Wildfire",
+     "of": "ash",
+     "leaves": "earth",
+     "first": false,
+     "plays": [
+      {
+       "effect": "hit fire",
+       "big": 0.75
+      },
+      {
+       "effect": "leaves, nature as soot",
+       "big": 1.0
+      },
+      {
+       "effect": "dust, sand as soot",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "burn",
+       "what": "plants",
+       "stays": 1.5
+      },
+      {
+       "do": "turn",
+       "into": "black soil",
+       "bigger": 2,
+       "stays": "for good"
+      }
+     ]
+    },
+    "earth": {
+     "name": "Little volcano",
+     "does": "It piles up into a cone that spits for 20 s.",
+     "like": "Lava",
+     "of": "lava",
+     "leaves": "lava",
+     "first": false,
+     "plays": [
+      {
+       "effect": "hit earth",
+       "big": 0.75
+      },
+      {
+       "effect": "lava erupts",
+       "big": 0.75,
+       "every": 1.2
+      },
+      {
+       "effect": "lava",
+       "big": 0.75
+      }
+     ],
+     "acts": [
+      {
+       "do": "raise",
+       "tall": 1,
+       "reach": 0.9
+      },
+      {
+       "do": "heat",
+       "at": "top",
+       "reach": 0.3,
+       "stays": 20
+      },
+      {
+       "do": "throw",
+       "what": "lava",
+       "many": 2,
+       "far": 1.5,
+       "then": "fire",
+       "every": 1.2,
+       "stays": 20
+      }
+     ]
+    }
+   },
+   "seconds": 10,
+   "itself": [
+    {
+     "do": "burn",
+     "reach": 0.3,
+     "every": 0.5
+    },
+    {
+     "do": "turn",
+     "into": "black stone",
+     "when": "it ends"
+    }
+   ]
+  },
+  "mud": {
+   "of": [
+    "water",
+    "earth"
+   ],
+   "acts_as": "earth",
+   "stays": "until it dries",
+   "meets": {
+    "fire": {
+     "name": "Brick",
+     "does": "It bakes hard in a puff of steam. A footprint in it stays for good, and can be taken along as proof.",
+     "like": "Steam",
+     "of": "brick",
+     "leaves": "earth",
+     "first": true,
+     "plays": [
+      {
+       "effect": "brick",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "turn",
+       "into": "brick",
+       "stays": "for good"
+      },
+      {
+       "do": "prints",
+       "how": "keep",
+       "stays": "for good"
+      },
+      {
+       "do": "put",
+       "what": "print in brick",
+       "where": "prints"
+      },
+      {
+       "do": "cloud",
+       "what": "steam",
+       "reach": 0.8,
+       "stays": 2
+      }
+     ]
+    },
+    "water": {
+     "name": "Bog",
+     "does": "It goes soft and deep. Things sink in, and Earth brings them up again.",
+     "like": "Mud",
+     "of": "mud",
+     "leaves": "mud",
+     "first": false,
+     "plays": [
+      {
+       "effect": "mud",
+       "big": 1.25
+      },
+      {
+       "effect": "lava, crust as mud, fire as mud",
+       "big": 0.75
+      }
+     ],
+     "acts": [
+      {
+       "do": "wet",
+       "litres": 15,
+       "soil": 0.5
+      },
+      {
+       "do": "turn",
+       "into": "bog",
+       "deep": 0.6
+      }
+     ]
+    },
+    "air": {
+     "name": "Dry dust",
+     "does": "It dries out and blows away as dust.",
+     "like": "Sandstorm",
+     "of": "dust",
+     "leaves": "earth",
+     "first": false,
+     "plays": [
+      {
+       "effect": "dust",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "wet",
+       "litres": -15
+      },
+      {
+       "do": "cloud",
+       "what": "dust",
+       "goes": 3,
+       "way": "wind",
+       "stays": 3
+      }
+     ]
+    },
+    "ice": {
+     "name": "Hard ground",
+     "does": "It can be walked on, and every print keeps until it thaws.",
+     "like": "Ice sheet",
+     "of": "mud",
+     "leaves": "mud",
+     "first": false,
+     "plays": [
+      {
+       "effect": "frost",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "freeze"
+      },
+      {
+       "do": "prints",
+       "how": "keep",
+       "stays": 20
+      }
+     ]
+    },
+    "lightning": {
+     "name": "Glass root",
+     "does": "The lightning melts a branch of glass into the ground, to dig up.",
+     "like": "Live water",
+     "of": "glass",
+     "leaves": "mud",
+     "first": false,
+     "plays": [
+      {
+       "effect": "hit lightning",
+       "big": 1.0
+      },
+      {
+       "effect": "glints",
+       "big": 0.75
+      }
+     ],
+     "acts": [
+      {
+       "do": "put",
+       "what": "glass root",
+       "at": "in the ground"
+      }
+     ]
+    },
+    "nature": {
+     "name": "Field",
+     "does": "Rows of crops come up ripe.",
+     "like": "Beanstalk",
+     "of": "crops",
+     "leaves": "nature",
+     "first": false,
+     "plays": [
+      {
+       "effect": "grows",
+       "big": 1.0
+      },
+      {
+       "effect": "blooms, petals as gold",
+       "big": 1.5
+      }
+     ],
+     "acts": [
+      {
+       "do": "grow",
+       "what": "crops",
+       "rows": 3,
+       "reach": 1.2,
+       "each": 0.1
+      }
+     ]
+    },
+    "earth": {
+     "name": "Firm ground",
+     "does": "It is solid again.",
+     "like": "Mud",
+     "of": "earth",
+     "leaves": "earth",
+     "first": false,
+     "plays": [
+      {
+       "effect": "hit earth",
+       "big": 0.75
+      }
+     ],
+     "acts": [
+      {
+       "do": "wet",
+       "litres": -15
+      }
+     ]
+    }
+   },
+   "seconds": "until it dries",
+   "itself": [
+    {
+     "do": "prints",
+     "how": "keep"
+    }
+   ]
+  },
+  "ice sheet": {
+   "of": [
+    "water",
+    "ice"
+   ],
+   "acts_as": "ice",
+   "stays": "20 s, then it thaws",
+   "meets": {
+    "fire": {
+     "name": "Flood",
+     "does": "It all melts at once and runs downhill.",
+     "like": "Meltwater",
+     "of": "water",
+     "leaves": "water",
+     "first": false,
+     "plays": [
+      {
+       "effect": "meltwater",
+       "big": 1.5
+      }
+     ],
+     "acts": [
+      {
+       "do": "melt",
+       "what": "all",
+       "over": 0.8
+      }
+     ]
+    },
+    "water": {
+     "name": "Thick ice",
+     "does": "More freezes on, until it carries a cart.",
+     "like": "Ice sheet",
+     "of": "ice",
+     "leaves": "ice sheet",
+     "first": false,
+     "plays": [
+      {
+       "effect": "hit water",
+       "big": 0.75
+      },
+      {
+       "effect": "ice sheet",
+       "big": 1.25
+      }
+     ],
+     "acts": [
+      {
+       "do": "freeze",
+       "hard": 2,
+       "deep": 0.4,
+       "stays": 60
+      }
+     ]
+    },
+    "air": {
+     "name": "Swept clean",
+     "does": "Everything loose slides off to the far side.",
+     "like": "Snow",
+     "of": "ice",
+     "leaves": "ice sheet",
+     "first": false,
+     "plays": [
+      {
+       "effect": "hit air",
+       "big": 1.0
+      },
+      {
+       "effect": "dust, sand as snow",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "push",
+       "what": "loose",
+       "way": "aim",
+       "speed": 6
+      },
+      {
+       "do": "cover",
+       "what": "nothing"
+      }
+     ]
+    },
+    "ice": {
+     "name": "Crystals",
+     "does": "Crystals of 1.2 m grow on it, to hide behind.",
+     "like": "Ice sheet",
+     "of": "ice",
+     "leaves": "ice",
+     "first": false,
+     "plays": [
+      {
+       "effect": "hit ice",
+       "big": 1.25
+      }
+     ],
+     "acts": [
+      {
+       "do": "freeze",
+       "hard": 1
+      }
+     ]
+    },
+    "lightning": {
+     "name": "Rail of ice",
+     "does": "Iron hangs above the ice, and one push sends it to the other end.",
+     "like": "Floating iron",
+     "of": "iron",
+     "leaves": "ice sheet",
+     "first": true,
+     "plays": [
+      {
+       "effect": "hit lightning",
+       "big": 0.75
+      },
+      {
+       "effect": "floats",
+       "big": 1.0
+      },
+      {
+       "effect": "points to",
+       "big": 1.0,
+       "to": "the far end of the ice"
+      }
+     ],
+     "acts": [
+      {
+       "do": "lift",
+       "what": "iron",
+       "high": 0.4,
+       "glides": "yes"
+      }
+     ]
+    },
+    "nature": {
+     "name": "Frost flowers",
+     "does": "White flowers open in the ice.",
+     "like": "Winter sleep",
+     "of": "ice",
+     "leaves": "winter sleep",
+     "first": false,
+     "plays": [
+      {
+       "effect": "frost",
+       "big": 0.75
+      },
+      {
+       "effect": "blooms, petals as ice, nature as ice, gold as ice",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "grow",
+       "what": "frost flowers",
+       "many": 9,
+       "tall": 0.3,
+       "reach": 1
+      }
+     ]
+    },
+    "earth": {
+     "name": "Grit",
+     "does": "Sand lies on it, and nobody slips.",
+     "like": "Split stone",
+     "of": "sand",
+     "leaves": "ice sheet",
+     "first": false,
+     "plays": [
+      {
+       "effect": "dust, sand as earth",
+       "big": 0.75
+      }
+     ],
+     "acts": [
+      {
+       "do": "cover",
+       "what": "sand",
+       "thick": 0.01
+      }
+     ]
+    }
+   },
+   "seconds": 20,
+   "itself": [
+    {
+     "do": "melt",
+     "when": "it ends"
+    }
+   ]
+  },
+  "snow": {
+   "of": [
+    "air",
+    "ice"
+   ],
+   "acts_as": "ice",
+   "stays": "2 minutes, then it thaws",
+   "meets": {
+    "fire": {
+     "name": "Thaw",
+     "does": "It goes to water, and what lay under it shows.",
+     "like": "Meltwater",
+     "of": "water",
+     "leaves": "water",
+     "first": false,
+     "plays": [
+      {
+       "effect": "meltwater",
+       "big": 0.75
+      },
+      {
+       "effect": "hiss",
+       "big": 0.5
+      }
+     ],
+     "acts": [
+      {
+       "do": "melt",
+       "over": 0.6
+      }
+     ]
+    },
+    "water": {
+     "name": "Ice crust",
+     "does": "It turns to slush and freezes over.",
+     "like": "Ice sheet",
+     "of": "ice",
+     "leaves": "ice sheet",
+     "first": false,
+     "plays": [
+      {
+       "effect": "ice sheet",
+       "big": 1.0
+      },
+      {
+       "effect": "frost",
+       "big": 0.5
+      }
+     ],
+     "acts": [
+      {
+       "do": "wet"
+      },
+      {
+       "do": "freeze",
+       "hard": 2
+      }
+     ]
+    },
+    "air": {
+     "name": "Blizzard",
+     "does": "A white wall for 8 s, and every track is gone after it.",
+     "like": "Snow",
+     "of": "snow",
+     "leaves": "snow",
+     "first": false,
+     "plays": [
+      {
+       "effect": "blizzard",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "cloud",
+       "what": "blizzard",
+       "tall": 2.5,
+       "reach": 3,
+       "stays": 8
+      },
+      {
+       "do": "prints",
+       "how": "wipe",
+       "reach": 3
+      }
+     ]
+    },
+    "ice": {
+     "name": "Snow blocks",
+     "does": "It packs into blocks to build with.",
+     "like": "Ice sheet",
+     "of": "snow",
+     "leaves": "snow",
+     "first": false,
+     "plays": [
+      {
+       "effect": "packs",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "put",
+       "what": "snow block",
+       "many": 6
+      },
+      {
+       "do": "cover",
+       "what": "nothing"
+      }
+     ]
+    },
+    "lightning": {
+     "name": "Glowing tracks",
+     "does": "Every footprint in it glows blue for a minute.",
+     "like": "Live water",
+     "of": "snow",
+     "leaves": "snow",
+     "first": true,
+     "plays": [
+      {
+       "effect": "hit lightning",
+       "big": 0.75
+      },
+      {
+       "cover": "lit snow"
+      }
+     ],
+     "acts": [
+      {
+       "do": "prints",
+       "how": "glow",
+       "each": 0.14,
+       "stays": 60
+      }
+     ]
+    },
+    "nature": {
+     "name": "Snowdrops",
+     "does": "Flowers push through it.",
+     "like": "Winter sleep",
+     "of": "flowers",
+     "leaves": "nature",
+     "first": false,
+     "plays": [
+      {
+       "effect": "blooms, petals as snow",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "grow",
+       "what": "snowdrops",
+       "many": 12,
+       "tall": 0.25,
+       "reach": 1.2
+      }
+     ]
+    },
+    "earth": {
+     "name": "Snowball",
+     "does": "It rolls itself into a ball of 1 m that goes downhill and takes things with it.",
+     "like": "Split stone",
+     "of": "snow",
+     "leaves": "snow",
+     "first": false,
+     "plays": [
+      {
+       "effect": "packs",
+       "big": 0.75
+      },
+      {
+       "effect": "fly earth, earth as snow, sand as snow",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "put",
+       "what": "snowball",
+       "wide": 1,
+       "way": "downhill"
+      },
+      {
+       "do": "cover",
+       "what": "nothing"
+      }
+     ]
+    }
+   },
+   "seconds": 120,
+   "itself": [
+    {
+     "do": "prints",
+     "how": "keep"
+    },
+    {
+     "do": "melt",
+     "when": "it ends"
+    }
+   ]
+  },
+  "live water": {
+   "of": [
+    "water",
+    "lightning"
+   ],
+   "acts_as": "lightning",
+   "stays": "10 s, then plain water",
+   "meets": {
+    "fire": {
+     "name": "Hot bang",
+     "does": "It goes up with a bang, in a cloud of steam.",
+     "like": "Blast",
+     "of": "steam",
+     "leaves": "steam",
+     "first": false,
+     "plays": [
+      {
+       "effect": "blast",
+       "big": 0.75
+      },
+      {
+       "effect": "hiss",
+       "big": 1.5
+      },
+      {
+       "effect": "steam",
+       "big": 1.5
+      }
+     ],
+     "acts": [
+      {
+       "do": "push",
+       "way": "out",
+       "speed": 7,
+       "reach": 2.5
+      },
+      {
+       "do": "wet",
+       "litres": -10
+      },
+      {
+       "do": "cloud",
+       "what": "steam",
+       "reach": 1.5
+      }
+     ]
+    },
+    "water": {
+     "name": "Runs on",
+     "does": "It goes on into all the new water.",
+     "like": "Live water",
+     "of": "water",
+     "leaves": "live water",
+     "first": false,
+     "plays": [
+      {
+       "effect": "hit water",
+       "big": 0.75
+      },
+      {
+       "effect": "live water",
+       "big": 1.5
+      }
+     ],
+     "acts": [
+      {
+       "do": "wet"
+      },
+      {
+       "do": "charge"
+      }
+     ]
+    },
+    "air": {
+     "name": "Storm rising",
+     "does": "It lifts off as a storm cloud.",
+     "like": "Thunderstorm",
+     "of": "cloud",
+     "leaves": "storm cloud",
+     "first": false,
+     "plays": [
+      {
+       "effect": "hit air, air as smoke",
+       "big": 1.0
+      },
+      {
+       "effect": "storm cloud",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "wet",
+       "litres": -5
+      },
+      {
+       "do": "cloud",
+       "what": "storm cloud",
+       "high": 3.2,
+       "reach": 1.4
+      }
+     ]
+    },
+    "ice": {
+     "name": "Lightning in ice",
+     "does": "The ice keeps it. It is a lamp all night, and gives the lightning back when it melts.",
+     "like": "Ice sheet",
+     "of": "glowing ice",
+     "leaves": "ice",
+     "first": true,
+     "plays": [
+      {
+       "effect": "hit ice, ice as lit ice",
+       "big": 1.0
+      },
+      {
+       "effect": "glows in ice",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "freeze",
+       "hard": 2,
+       "stays": "until morning"
+      },
+      {
+       "do": "charge",
+       "stays": "until morning"
+      },
+      {
+       "do": "light",
+       "reach": 5,
+       "stays": "until morning"
+      }
+     ]
+    },
+    "lightning": {
+     "name": "Arcs",
+     "does": "Sparks jump out of it to all iron within 4 m.",
+     "like": "Live water",
+     "of": "iron",
+     "leaves": "live water",
+     "first": false,
+     "plays": [
+      {
+       "effect": "bolt",
+       "big": 1.0,
+       "to": "all iron within 4 m"
+      },
+      {
+       "effect": "hit lightning",
+       "big": 0.5,
+       "to": "all iron within 4 m"
+      },
+      {
+       "effect": "live water",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "strike",
+       "to": "all iron",
+       "reach": 4
+      }
+     ]
+    },
+    "nature": {
+     "name": "Glow reeds",
+     "does": "Reeds come up that shine in the dark.",
+     "like": "Mushrooms",
+     "of": "reeds",
+     "leaves": "nature",
+     "first": false,
+     "plays": [
+      {
+       "effect": "grows, nature as ice",
+       "big": 1.0
+      },
+      {
+       "effect": "fairy lights",
+       "big": 0.75
+      }
+     ],
+     "acts": [
+      {
+       "do": "grow",
+       "what": "glow reeds",
+       "many": 8,
+       "tall": 1.3,
+       "reach": 0.9
+      },
+      {
+       "do": "light",
+       "reach": 3,
+       "stays": "for good"
+      }
+     ]
+    },
+    "earth": {
+     "name": "Earthed",
+     "does": "The lightning runs off into the ground, and the water is safe.",
+     "like": "Magnet stone",
+     "of": "water",
+     "leaves": "water",
+     "first": false,
+     "plays": [
+      {
+       "effect": "hit lightning",
+       "big": 0.5
+      },
+      {
+       "effect": "hit earth",
+       "big": 0.5
+      }
+     ],
+     "acts": [
+      {
+       "do": "charge",
+       "stays": 0
+      }
+     ]
+    }
+   },
+   "seconds": 10,
+   "itself": [
+    {
+     "do": "charge"
+    }
+   ]
+  },
+  "steam": {
+   "of": [
+    "fire",
+    "water"
+   ],
+   "acts_as": "water",
+   "stays": "8 s",
+   "meets": {
+    "fire": {
+     "name": "Hot draught",
+     "does": "It shoots up, and lifts whoever steps into it to the roofs.",
+     "like": "Fire wave",
+     "of": "steam",
+     "leaves": "nothing",
+     "first": false,
+     "plays": [
+      {
+       "effect": "draught",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "push",
+       "way": "up",
+       "speed": 9,
+       "reach": 0.8,
+       "stays": 6
+      }
+     ]
+    },
+    "water": {
+     "name": "Warm rain",
+     "does": "It comes down as rain.",
+     "like": "Rain",
+     "of": "water",
+     "leaves": "water",
+     "first": false,
+     "plays": [
+      {
+       "effect": "hit water",
+       "big": 0.5
+      },
+      {
+       "effect": "rain cloud",
+       "big": 0.75
+      }
+     ],
+     "acts": [
+      {
+       "do": "wet",
+       "litres": 10,
+       "reach": 1.2,
+       "over": 1.5
+      }
+     ]
+    },
+    "air": {
+     "name": "Drifting fog",
+     "does": "It goes where you send it: cover that walks along with you.",
+     "like": "Rain",
+     "of": "steam",
+     "leaves": "steam",
+     "first": false,
+     "plays": [
+      {
+       "effect": "hit air",
+       "big": 0.75
+      },
+      {
+       "effect": "steam",
+       "big": 1.75
+      }
+     ],
+     "acts": [
+      {
+       "do": "cloud",
+       "what": "steam",
+       "goes": 1.5,
+       "way": "aim",
+       "stays": 12
+      }
+     ]
+    },
+    "ice": {
+     "name": "Snowfall",
+     "does": "It falls as snow.",
+     "like": "Snow",
+     "of": "snow",
+     "leaves": "snow",
+     "first": false,
+     "plays": [
+      {
+       "effect": "frost",
+       "big": 0.5
+      },
+      {
+       "effect": "snow cloud",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "cover",
+       "what": "snow",
+       "thick": 0.06,
+       "reach": 1.5,
+       "over": 1.6
+      }
+     ]
+    },
+    "lightning": {
+     "name": "Thunderhead",
+     "does": "It goes dark, and it is a storm cloud.",
+     "like": "Thunderstorm",
+     "of": "cloud",
+     "leaves": "storm cloud",
+     "first": false,
+     "plays": [
+      {
+       "effect": "storm cloud",
+       "big": 0.75
+      },
+      {
+       "effect": "bolt",
+       "big": 1.0,
+       "every": 2.0,
+       "to": "the ground under it"
+      },
+      {
+       "effect": "hit lightning",
+       "big": 1.0,
+       "every": 2.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "cloud",
+       "what": "storm cloud",
+       "high": 3.2,
+       "reach": 1.4
+      }
+     ]
+    },
+    "nature": {
+     "name": "Hothouse",
+     "does": "Moss and ferns grow on everything it touches.",
+     "like": "Beanstalk",
+     "of": "moss",
+     "leaves": "nature",
+     "first": false,
+     "plays": [
+      {
+       "effect": "grows",
+       "big": 0.75
+      },
+      {
+       "effect": "leaves",
+       "big": 0.75
+      },
+      {
+       "effect": "steam",
+       "big": 0.75
+      }
+     ],
+     "acts": [
+      {
+       "do": "grow",
+       "what": "moss and ferns",
+       "reach": 1.5
+      }
+     ]
+    },
+    "earth": {
+     "name": "Geyser",
+     "does": "Shut in under the ground, it bursts out every 4 s for half a minute, and throws up whatever stands there.",
+     "like": "Blast",
+     "of": "steam",
+     "leaves": "geyser",
+     "first": true,
+     "plays": [
+      {
+       "effect": "hit earth",
+       "big": 0.75
+      },
+      {
+       "effect": "geyser",
+       "big": 1.0,
+       "every": 4.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "push",
+       "way": "up",
+       "speed": 8,
+       "reach": 0.5,
+       "every": 4,
+       "stays": 30
+      },
+      {
+       "do": "wet",
+       "every": 4,
+       "stays": 30
+      }
+     ]
+    }
+   },
+   "seconds": 8,
+   "itself": [
+    {
+     "do": "open",
+     "what": "letters",
+     "every": 1
+    },
+    {
+     "do": "show",
+     "what": "finger marks",
+     "where": "glass",
+     "every": 1
+    }
+   ]
+  },
+  "rain cloud": {
+   "of": [
+    "water",
+    "air"
+   ],
+   "acts_as": "water",
+   "stays": "20 s",
+   "meets": {
+    "fire": {
+     "name": "Rainbow",
+     "does": "The light comes through, and the rainbow ends where something is hidden.",
+     "like": "Rain",
+     "of": "light",
+     "leaves": "rain cloud",
+     "first": true,
+     "plays": [
+      {
+       "effect": "rainbow",
+       "big": 1.0
+      },
+      {
+       "effect": "rain cloud",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "show",
+       "what": "nearest hidden thing",
+       "stays": 20
+      }
+     ]
+    },
+    "water": {
+     "name": "Cloudburst",
+     "does": "Forty litres at once: it floods a street and turns a mill wheel.",
+     "like": "Rain",
+     "of": "water",
+     "leaves": "water",
+     "first": false,
+     "plays": [
+      {
+       "effect": "cloudburst",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "wet",
+       "litres": 40,
+       "reach": 1.5,
+       "over": 1.2
+      }
+     ]
+    },
+    "air": {
+     "name": "On its way",
+     "does": "It goes three times as far, wherever you send it.",
+     "like": "Rain",
+     "of": "cloud",
+     "leaves": "rain cloud",
+     "first": false,
+     "plays": [
+      {
+       "effect": "fly air",
+       "big": 1.0
+      },
+      {
+       "effect": "rain cloud",
+       "big": 1.25
+      }
+     ],
+     "acts": [
+      {
+       "do": "cloud",
+       "what": "rain cloud",
+       "goes": 1.5,
+       "way": "aim",
+       "stays": 60
+      }
+     ]
+    },
+    "ice": {
+     "name": "Snow cloud",
+     "does": "It snows instead.",
+     "like": "Snow",
+     "of": "snow",
+     "leaves": "snow",
+     "first": false,
+     "plays": [
+      {
+       "effect": "snow cloud",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "cloud",
+       "what": "snow cloud"
+      }
+     ]
+    },
+    "lightning": {
+     "name": "Thunder",
+     "does": "It is a storm cloud from now on.",
+     "like": "Thunderstorm",
+     "of": "cloud",
+     "leaves": "storm cloud",
+     "first": false,
+     "plays": [
+      {
+       "effect": "storm cloud",
+       "big": 1.0
+      },
+      {
+       "effect": "bolt",
+       "big": 1.0,
+       "every": 2.0,
+       "to": "the ground under it"
+      }
+     ],
+     "acts": [
+      {
+       "do": "cloud",
+       "what": "storm cloud"
+      }
+     ]
+    },
+    "nature": {
+     "name": "Flower rain",
+     "does": "Flowers come up wherever it has rained.",
+     "like": "Beanstalk",
+     "of": "flowers",
+     "leaves": "nature",
+     "first": false,
+     "plays": [
+      {
+       "effect": "rain cloud, water as petals",
+       "big": 1.0
+      },
+      {
+       "effect": "blooms",
+       "big": 1.25
+      }
+     ],
+     "acts": [
+      {
+       "do": "grow",
+       "what": "flowers",
+       "many": 20,
+       "reach": 1.8
+      }
+     ]
+    },
+    "earth": {
+     "name": "Mud rain",
+     "does": "It rains mud, which sticks to everyone, also to whoever nobody can see.",
+     "like": "Mud",
+     "of": "mud",
+     "leaves": "mud",
+     "first": false,
+     "plays": [
+      {
+       "effect": "rain cloud, water as mud",
+       "big": 1.0
+      },
+      {
+       "effect": "mud",
+       "big": 0.5
+      }
+     ],
+     "acts": [
+      {
+       "do": "wet",
+       "litres": 10,
+       "soil": 0.5,
+       "reach": 1.5,
+       "over": 2
+      },
+      {
+       "do": "stick",
+       "what": "mud",
+       "reach": 1.5,
+       "stays": 60
+      }
+     ]
+    }
+   },
+   "seconds": 20,
+   "itself": [
+    {
+     "do": "wet",
+     "litres": 1,
+     "reach": 1.5,
+     "every": 1
+    }
+   ]
+  },
+  "storm cloud": {
+   "of": [
+    "air",
+    "lightning"
+   ],
+   "acts_as": "lightning",
+   "stays": "20 s",
+   "meets": {
+    "fire": {
+     "name": "Fire strikes",
+     "does": "Each strike sets fire to what it hits.",
+     "like": "Blast",
+     "of": "fire",
+     "leaves": "storm cloud",
+     "first": false,
+     "plays": [
+      {
+       "effect": "storm cloud",
+       "big": 1.0
+      },
+      {
+       "effect": "bolt, lightning as fire",
+       "big": 1.0,
+       "every": 2.0,
+       "to": "the tallest thing under it"
+      },
+      {
+       "effect": "hit fire",
+       "big": 1.25,
+       "every": 2.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "strike",
+       "every": 2,
+       "stays": 20,
+       "then": "fire"
+      }
+     ]
+    },
+    "water": {
+     "name": "Thunder rain",
+     "does": "It pours as well, and every puddle under it is live.",
+     "like": "Live water",
+     "of": "water",
+     "leaves": "live water",
+     "first": false,
+     "plays": [
+      {
+       "effect": "rain cloud, cloud as smoke",
+       "big": 1.0
+      },
+      {
+       "effect": "live water",
+       "big": 1.25
+      }
+     ],
+     "acts": [
+      {
+       "do": "wet",
+       "litres": 20,
+       "reach": 1.5,
+       "over": 8
+      },
+      {
+       "do": "charge",
+       "reach": 1.5
+      }
+     ]
+    },
+    "air": {
+     "name": "Whirlwind",
+     "does": "It reaches down to the ground, picks up boxes and carts, and drops them further on.",
+     "like": "Sandstorm",
+     "of": "cloud",
+     "leaves": "nothing",
+     "first": true,
+     "plays": [
+      {
+       "effect": "whirlwind",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "push",
+       "what": "loose",
+       "way": "round",
+       "speed": 5,
+       "high": 2.2,
+       "reach": 2,
+       "kilos": 200,
+       "goes": 1.5,
+       "stays": 4
+      }
+     ]
+    },
+    "ice": {
+     "name": "Hail",
+     "does": "Lumps of ice as big as fists break glass and slates.",
+     "like": "Snow",
+     "of": "ice",
+     "leaves": "ice",
+     "first": false,
+     "plays": [
+      {
+       "effect": "hail",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "throw",
+       "what": "hail",
+       "many": 24,
+       "way": "down",
+       "reach": 1.8,
+       "then": "ice"
+      },
+      {
+       "do": "break",
+       "what": [
+        "glass",
+        "slates"
+       ],
+       "reach": 1.8
+      }
+     ]
+    },
+    "lightning": {
+     "name": "The great strike",
+     "does": "Everything it has comes down in one strike, and leaves a smoking hole.",
+     "like": "Blast",
+     "of": "earth",
+     "leaves": "fire",
+     "first": false,
+     "plays": [
+      {
+       "effect": "bolt",
+       "big": 1.5,
+       "to": "the ground"
+      },
+      {
+       "effect": "blast",
+       "big": 1.0
+      },
+      {
+       "effect": "hit lightning",
+       "big": 1.5
+      }
+     ],
+     "acts": [
+      {
+       "do": "strike",
+       "hard": 2
+      },
+      {
+       "do": "push",
+       "way": "out",
+       "speed": 9,
+       "reach": 3
+      },
+      {
+       "do": "raise",
+       "tall": -0.6,
+       "reach": 1
+      },
+      {
+       "do": "burn",
+       "stays": 8
+      }
+     ]
+    },
+    "nature": {
+     "name": "Mushroom ring",
+     "does": "Mushrooms come up wherever it strikes.",
+     "like": "Mushrooms",
+     "of": "mushrooms",
+     "leaves": "mushrooms",
+     "first": false,
+     "plays": [
+      {
+       "effect": "bolt",
+       "big": 1.0,
+       "to": "the ground"
+      },
+      {
+       "effect": "hit lightning",
+       "big": 0.5
+      },
+      {
+       "effect": "spores",
+       "big": 1.5
+      }
+     ],
+     "acts": [
+      {
+       "do": "strike",
+       "every": 2,
+       "stays": 20,
+       "then": "Mushrooms"
+      }
+     ]
+    },
+    "earth": {
+     "name": "Lightning stone",
+     "does": "It strikes only the highest stone, and makes a magnet of it.",
+     "like": "Magnet stone",
+     "of": "stone",
+     "leaves": "magnet stone",
+     "first": false,
+     "plays": [
+      {
+       "effect": "bolt",
+       "big": 1.0,
+       "to": "the highest stone"
+      },
+      {
+       "effect": "hit lightning",
+       "big": 1.0
+      },
+      {
+       "effect": "magnet",
+       "big": 0.75
+      }
+     ],
+     "acts": [
+      {
+       "do": "strike",
+       "to": "tallest stone",
+       "then": "Magnet stone"
+      }
+     ]
+    }
+   },
+   "seconds": 20,
+   "itself": [
+    {
+     "do": "strike",
+     "reach": 3,
+     "every": 2
+    }
+   ]
+  },
+  "sandstorm": {
+   "of": [
+    "air",
+    "earth"
+   ],
+   "acts_as": "earth",
+   "stays": "12 s, then dust",
+   "meets": {
+    "fire": {
+     "name": "Glass wall",
+     "does": "The sand melts as it flies, and stands there as clear glass.",
+     "like": "Lava",
+     "of": "glass",
+     "leaves": "glass",
+     "first": true,
+     "plays": [
+      {
+       "effect": "glass wall",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "put",
+       "what": "glass wall",
+       "wide": 2,
+       "tall": 1.75,
+       "stays": "for good"
+      }
+     ]
+    },
+    "water": {
+     "name": "Falls as mud",
+     "does": "It comes down as mud.",
+     "like": "Mud",
+     "of": "mud",
+     "leaves": "mud",
+     "first": false,
+     "plays": [
+      {
+       "effect": "mud",
+       "big": 1.5
+      }
+     ],
+     "acts": [
+      {
+       "do": "wet",
+       "litres": 10,
+       "soil": 0.5,
+       "reach": 1.2
+      }
+     ]
+    },
+    "air": {
+     "name": "Twice as wide",
+     "does": "It takes in more, and grows.",
+     "like": "Sandstorm",
+     "of": "sand",
+     "leaves": "sandstorm",
+     "first": false,
+     "plays": [
+      {
+       "effect": "hit air, air as sand",
+       "big": 1.0
+      },
+      {
+       "effect": "sandstorm",
+       "big": 1.5
+      }
+     ],
+     "acts": [
+      {
+       "do": "cloud",
+       "what": "sandstorm",
+       "wider": 2
+      }
+     ]
+    },
+    "ice": {
+     "name": "Still sand",
+     "does": "It drops at once and lies so smooth that every step after that shows.",
+     "like": "Split stone",
+     "of": "dust",
+     "leaves": "earth",
+     "first": false,
+     "plays": [
+      {
+       "effect": "frost",
+       "big": 0.75
+      },
+      {
+       "effect": "dust",
+       "big": 1.25
+      }
+     ],
+     "acts": [
+      {
+       "do": "cover",
+       "what": "sand",
+       "thick": 0.03,
+       "reach": 1.5,
+       "over": 0.2
+      },
+      {
+       "do": "prints",
+       "how": "wipe",
+       "reach": 1.5
+      }
+     ]
+    },
+    "lightning": {
+     "name": "Dry lightning",
+     "does": "It flashes inside, and strikes all the iron in it.",
+     "like": "Thunderstorm",
+     "of": "sand",
+     "leaves": "sandstorm",
+     "first": false,
+     "plays": [
+      {
+       "effect": "sandstorm",
+       "big": 1.0
+      },
+      {
+       "effect": "bolt",
+       "big": 0.75,
+       "every": 0.8,
+       "to": "every iron in it"
+      }
+     ],
+     "acts": [
+      {
+       "do": "strike",
+       "to": "all iron",
+       "reach": 1.5,
+       "every": 1.5,
+       "stays": 6
+      }
+     ]
+    },
+    "nature": {
+     "name": "Dune",
+     "does": "It settles, and grass holds it.",
+     "like": "Living wall",
+     "of": "sand",
+     "leaves": "nature",
+     "first": false,
+     "plays": [
+      {
+       "effect": "dust",
+       "big": 1.0
+      },
+      {
+       "effect": "blooms, petals as sand",
+       "big": 0.75
+      }
+     ],
+     "acts": [
+      {
+       "do": "raise",
+       "tall": 0.6,
+       "reach": 1.5
+      },
+      {
+       "do": "cover",
+       "what": "sand",
+       "thick": 0.03,
+       "reach": 1.5
+      },
+      {
+       "do": "grow",
+       "what": "beach grass",
+       "many": 20,
+       "reach": 1.3
+      }
+     ]
+    },
+    "earth": {
+     "name": "Buried",
+     "does": "It comes down in a heap, over whatever stands there.",
+     "like": "Sandstorm",
+     "of": "sand",
+     "leaves": "earth",
+     "first": false,
+     "plays": [
+      {
+       "effect": "hit earth, earth as sand",
+       "big": 1.25
+      }
+     ],
+     "acts": [
+      {
+       "do": "cover",
+       "what": "sand",
+       "thick": 1,
+       "reach": 1,
+       "over": 0.4
+      }
+     ]
+    }
+   },
+   "seconds": 12,
+   "itself": [
+    {
+     "do": "cover",
+     "what": "dust",
+     "thick": 0.005,
+     "reach": 1.5,
+     "when": "it ends"
+    }
+   ]
+  },
+  "pollen": {
+   "of": [
+    "air",
+    "nature"
+   ],
+   "acts_as": "nature",
+   "stays": "10 s in the air, 1 minute on what it stuck to",
+   "meets": {
+    "fire": {
+     "name": "Flash",
+     "does": "All of it goes up in one bright flash that burns nothing. It lights the whole street.",
+     "like": "Blast",
+     "of": "light",
+     "leaves": "nothing",
+     "first": false,
+     "plays": [
+      {
+       "effect": "flash",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "light",
+       "reach": 30,
+       "stays": 1.5
+      }
+     ]
+    },
+    "water": {
+     "name": "Sprouting",
+     "does": "Flowers grow on whatever it stuck to.",
+     "like": "Beanstalk",
+     "of": "flowers",
+     "leaves": "nature",
+     "first": false,
+     "plays": [
+      {
+       "effect": "blooms",
+       "big": 0.75
+      }
+     ],
+     "acts": [
+      {
+       "do": "grow",
+       "what": "flowers",
+       "many": 16,
+       "at": "what it stuck to"
+      }
+     ]
+    },
+    "air": {
+     "name": "Carried on",
+     "does": "It goes as far again, through every gap, and shows where the air goes.",
+     "like": "Pollen",
+     "of": "pollen",
+     "leaves": "pollen",
+     "first": false,
+     "plays": [
+      {
+       "effect": "fly air, air as gold",
+       "big": 1.0
+      },
+      {
+       "effect": "pollen",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "cloud",
+       "what": "pollen",
+       "far": 8,
+       "way": "wind"
+      },
+      {
+       "do": "show",
+       "what": "draughts",
+       "stays": 10
+      }
+     ]
+    },
+    "ice": {
+     "name": "Gold shell",
+     "does": "What it stuck to keeps its shape in gold frost, also after whoever stood there has gone.",
+     "like": "Winter sleep",
+     "of": "pollen",
+     "leaves": "gold shell",
+     "first": true,
+     "plays": [
+      {
+       "effect": "frost, snow as gold, ice as gold",
+       "big": 1.0
+      },
+      {
+       "cover": "gold"
+      }
+     ],
+     "acts": [
+      {
+       "do": "put",
+       "what": "gold shell",
+       "at": "what it stuck to",
+       "stays": "for good"
+      }
+     ]
+    },
+    "lightning": {
+     "name": "Clings",
+     "does": "It leaps onto everything that moves within 10 m.",
+     "like": "Pollen",
+     "of": "pollen",
+     "leaves": "pollen",
+     "first": false,
+     "plays": [
+      {
+       "effect": "gather lightning",
+       "big": 2.0
+      },
+      {
+       "effect": "pollen",
+       "big": 0.75
+      },
+      {
+       "cover": "gold"
+      }
+     ],
+     "acts": [
+      {
+       "do": "stick",
+       "what": "pollen",
+       "to": "what moves",
+       "reach": 10,
+       "stays": 60
+      }
+     ]
+    },
+    "nature": {
+     "name": "Bees",
+     "does": "Bees come for it. Follow them to honey.",
+     "like": "Pollen",
+     "of": "bees",
+     "leaves": "nature",
+     "first": false,
+     "plays": [
+      {
+       "effect": "bees",
+       "big": 1.0
+      },
+      {
+       "effect": "blooms",
+       "big": 0.5
+      }
+     ],
+     "acts": [
+      {
+       "do": "call",
+       "who": "bees"
+      },
+      {
+       "do": "put",
+       "what": "honey",
+       "at": "where they go"
+      }
+     ]
+    },
+    "earth": {
+     "name": "Fine powder",
+     "does": "It settles as a powder that shows finger marks.",
+     "like": "Sandstorm",
+     "of": "pollen",
+     "leaves": "earth",
+     "first": false,
+     "plays": [
+      {
+       "effect": "dust, sand as gold",
+       "big": 0.75
+      }
+     ],
+     "acts": [
+      {
+       "do": "cover",
+       "what": "fine powder",
+       "thick": 0.005,
+       "reach": 1.5
+      },
+      {
+       "do": "show",
+       "what": "finger marks",
+       "reach": 1.5,
+       "stays": 120
+      }
+     ]
+    }
+   },
+   "seconds": 10,
+   "itself": [
+    {
+     "do": "stick",
+     "what": "pollen",
+     "every": 0.25,
+     "stays": 60
+    }
+   ]
+  },
+  "beanstalk": {
+   "of": [
+    "water",
+    "nature"
+   ],
+   "acts_as": "nature",
+   "stays": "90 s, then it withers",
+   "meets": {
+    "fire": {
+     "name": "Timber",
+     "does": "It burns through at the foot and falls the way you look. For a while that is a bridge.",
+     "like": "Wildfire",
+     "of": "wood",
+     "leaves": "fire",
+     "first": true,
+     "plays": [
+      {
+       "effect": "fire",
+       "big": 1.0
+      },
+      {
+       "effect": "leaves",
+       "big": 1.25
+      },
+      {
+       "effect": "hit earth",
+       "big": 1.0,
+       "to": "where it lands"
+      }
+     ],
+     "acts": [
+      {
+       "do": "burn",
+       "at": "foot",
+       "stays": 8
+      },
+      {
+       "do": "topple",
+       "way": "aim",
+       "after": 0.7,
+       "stays": 60
+      }
+     ]
+    },
+    "water": {
+     "name": "Up and up",
+     "does": "It grows to 15 m.",
+     "like": "Beanstalk",
+     "of": "beanstalk",
+     "leaves": "beanstalk",
+     "first": false,
+     "plays": [
+      {
+       "effect": "grows",
+       "big": 2.0
+      },
+      {
+       "effect": "leaves",
+       "big": 1.5
+      }
+     ],
+     "acts": [
+      {
+       "do": "grow",
+       "what": "beanstalk",
+       "tall": 15
+      }
+     ]
+    },
+    "air": {
+     "name": "Swing",
+     "does": "It bends, and throws whoever is on it the way it leans.",
+     "like": "Pollen",
+     "of": "beanstalk",
+     "leaves": "beanstalk",
+     "first": false,
+     "plays": [
+      {
+       "effect": "hit air",
+       "big": 1.0
+      },
+      {
+       "effect": "leaves",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "push",
+       "what": "who is on it",
+       "way": "aim",
+       "speed": 9
+      }
+     ]
+    },
+    "ice": {
+     "name": "Ice slide",
+     "does": "It freezes into a slide, from the top to the ground.",
+     "like": "Winter sleep",
+     "of": "ice",
+     "leaves": "ice",
+     "first": false,
+     "plays": [
+      {
+       "effect": "frost",
+       "big": 1.5
+      },
+      {
+       "effect": "hit ice",
+       "big": 0.75
+      },
+      {
+       "cover": "ice"
+      }
+     ],
+     "acts": [
+      {
+       "do": "turn",
+       "into": "ice slide",
+       "stays": 60
+      }
+     ]
+    },
+    "lightning": {
+     "name": "Ladder",
+     "does": "It splits down the middle into a ladder that anybody can climb.",
+     "like": "Mushrooms",
+     "of": "beanstalk",
+     "leaves": "beanstalk",
+     "first": false,
+     "plays": [
+      {
+       "effect": "bolt",
+       "big": 1.0,
+       "to": "its foot"
+      },
+      {
+       "effect": "hit lightning",
+       "big": 0.75
+      },
+      {
+       "effect": "leaves",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "turn",
+       "into": "ladder"
+      }
+     ]
+    },
+    "nature": {
+     "name": "Beans",
+     "does": "It hangs full of flowers and beans to pick.",
+     "like": "Beanstalk",
+     "of": "beans",
+     "leaves": "beanstalk",
+     "first": false,
+     "plays": [
+      {
+       "effect": "blooms, petals as nature",
+       "big": 1.0
+      },
+      {
+       "effect": "grows",
+       "big": 0.5
+      }
+     ],
+     "acts": [
+      {
+       "do": "put",
+       "what": "beans",
+       "many": 8,
+       "at": "on it"
+      }
+     ]
+    },
+    "earth": {
+     "name": "Stone stalk",
+     "does": "It turns to stone, and stays for good.",
+     "like": "Living wall",
+     "of": "stone",
+     "leaves": "earth",
+     "first": false,
+     "plays": [
+      {
+       "effect": "dust, sand as stone",
+       "big": 1.0
+      },
+      {
+       "cover": "stone"
+      }
+     ],
+     "acts": [
+      {
+       "do": "turn",
+       "into": "stone stalk",
+       "stays": "for good"
+      }
+     ]
+    }
+   },
+   "seconds": 90,
+   "itself": []
+  },
+  "living wall": {
+   "of": [
+    "nature",
+    "earth"
+   ],
+   "acts_as": "nature",
+   "stays": "for good",
+   "meets": {
+    "fire": {
+     "name": "Burnt bare",
+     "does": "The green burns off, and hot stones are left standing.",
+     "like": "Wildfire",
+     "of": "leaves",
+     "leaves": "earth",
+     "first": false,
+     "plays": [
+      {
+       "effect": "fire",
+       "big": 1.5
+      },
+      {
+       "effect": "leaves, nature as soot",
+       "big": 1.25
+      }
+     ],
+     "acts": [
+      {
+       "do": "burn",
+       "what": "plants",
+       "stays": 4
+      },
+      {
+       "do": "turn",
+       "into": "bare stones",
+       "stays": "for good"
+      }
+     ]
+    },
+    "water": {
+     "name": "Higher",
+     "does": "It grows by half its height.",
+     "like": "Beanstalk",
+     "of": "wall",
+     "leaves": "living wall",
+     "first": false,
+     "plays": [
+      {
+       "effect": "grows",
+       "big": 1.25
+      },
+      {
+       "effect": "leaves",
+       "big": 1.25
+      }
+     ],
+     "acts": [
+      {
+       "do": "grow",
+       "what": "living wall",
+       "taller": 1.5
+      }
+     ]
+    },
+    "air": {
+     "name": "Rustling",
+     "does": "Its leaves stir where air comes through, so a hidden door shows.",
+     "like": "Pollen",
+     "of": "leaves",
+     "leaves": "living wall",
+     "first": false,
+     "plays": [
+      {
+       "effect": "leaves",
+       "big": 0.75
+      },
+      {
+       "effect": "fly air",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "show",
+       "what": "draughts",
+       "reach": 4,
+       "stays": 8
+      }
+     ]
+    },
+    "ice": {
+     "name": "Bursts",
+     "does": "Frost pushes its stones apart.",
+     "like": "Split stone",
+     "of": "wall",
+     "leaves": "earth",
+     "first": false,
+     "plays": [
+      {
+       "effect": "splits",
+       "big": 1.25
+      }
+     ],
+     "acts": [
+      {
+       "do": "break",
+       "what": "this"
+      }
+     ]
+    },
+    "lightning": {
+     "name": "Gap",
+     "does": "A gap opens, as wide as a person, and grows shut in a minute.",
+     "like": "Mushrooms",
+     "of": "wall",
+     "leaves": "living wall",
+     "first": false,
+     "plays": [
+      {
+       "effect": "hit lightning",
+       "big": 0.5
+      },
+      {
+       "effect": "leaves",
+       "big": 1.5
+      }
+     ],
+     "acts": [
+      {
+       "do": "open",
+       "what": "this",
+       "wide": 1,
+       "stays": 60
+      }
+     ]
+    },
+    "nature": {
+     "name": "Leaf door",
+     "does": "A door of leaves opens for you, and shuts behind you.",
+     "like": "Living wall",
+     "of": "leaves",
+     "leaves": "living wall",
+     "first": true,
+     "plays": [
+      {
+       "effect": "leaves",
+       "big": 1.0
+      },
+      {
+       "effect": "blooms",
+       "big": 0.5
+      }
+     ],
+     "acts": [
+      {
+       "do": "open",
+       "what": "this",
+       "wide": 1.2,
+       "when": "you come near",
+       "stays": "for good"
+      }
+     ]
+    },
+    "earth": {
+     "name": "Thicker",
+     "does": "It is twice as thick, and nothing breaks it.",
+     "like": "Living wall",
+     "of": "stone",
+     "leaves": "living wall",
+     "first": false,
+     "plays": [
+      {
+       "effect": "hit earth",
+       "big": 1.0
+      },
+      {
+       "effect": "dust, sand as stone",
+       "big": 0.75
+      }
+     ],
+     "acts": [
+      {
+       "do": "grow",
+       "what": "living wall",
+       "thicker": 2,
+       "breaks": "no"
+      }
+     ]
+    }
+   },
+   "seconds": "for good",
+   "itself": [
+    {
+     "do": "grow",
+     "what": "living wall",
+     "every": 60
+    }
+   ]
+  },
+  "mushrooms": {
+   "of": [
+    "lightning",
+    "nature"
+   ],
+   "acts_as": "nature",
+   "stays": "for good, until they are picked",
+   "meets": {
+    "fire": {
+     "name": "Roast",
+     "does": "They are supper. The smell brings cats, gulls and people from all round.",
+     "like": "Wildfire",
+     "of": "supper",
+     "leaves": "supper",
+     "first": false,
+     "plays": [
+      {
+       "effect": "hit fire",
+       "big": 0.5
+      },
+      {
+       "effect": "steam",
+       "big": 0.5
+      }
+     ],
+     "acts": [
+      {
+       "do": "put",
+       "what": "roast mushrooms"
+      },
+      {
+       "do": "call",
+       "who": [
+        "cats",
+        "gulls",
+        "people"
+       ],
+       "reach": 25
+      }
+     ]
+    },
+    "water": {
+     "name": "Tall as a house",
+     "does": "The tallest grows to 5 m, a roof against the rain.",
+     "like": "Beanstalk",
+     "of": "mushrooms",
+     "leaves": "mushrooms",
+     "first": false,
+     "plays": [
+      {
+       "effect": "grows",
+       "big": 1.75
+      },
+      {
+       "effect": "spores",
+       "big": 1.5
+      }
+     ],
+     "acts": [
+      {
+       "do": "grow",
+       "what": "mushrooms",
+       "many": 1,
+       "tall": 5
+      }
+     ]
+    },
+    "air": {
+     "name": "Spores",
+     "does": "Glowing spores drift along every draught, and in under a hidden door.",
+     "like": "Pollen",
+     "of": "spores",
+     "leaves": "mushrooms",
+     "first": false,
+     "plays": [
+      {
+       "effect": "spores",
+       "big": 1.0
+      },
+      {
+       "effect": "pollen, gold as ice",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "cloud",
+       "what": "spores",
+       "way": "draught",
+       "goes": 1.5,
+       "stays": 15
+      },
+      {
+       "do": "show",
+       "what": "draughts",
+       "reach": 8,
+       "stays": 15
+      }
+     ]
+    },
+    "ice": {
+     "name": "Dried",
+     "does": "They keep for weeks in the bag.",
+     "like": "Winter sleep",
+     "of": "mushrooms",
+     "leaves": "mushrooms",
+     "first": false,
+     "plays": [
+      {
+       "effect": "frost",
+       "big": 0.5
+      },
+      {
+       "effect": "dust",
+       "big": 0.5
+      }
+     ],
+     "acts": [
+      {
+       "do": "put",
+       "what": "dried mushrooms"
+      },
+      {
+       "do": "keep",
+       "stays": "weeks"
+      }
+     ]
+    },
+    "lightning": {
+     "name": "Fairy ring",
+     "does": "A ring of small ones, 4 m round. Whoever jumps in it goes twice as high.",
+     "like": "Mushrooms",
+     "of": "mushrooms",
+     "leaves": "mushrooms",
+     "first": false,
+     "plays": [
+      {
+       "effect": "hit lightning",
+       "big": 1.0
+      },
+      {
+       "effect": "spores",
+       "big": 1.75
+      }
+     ],
+     "acts": [
+      {
+       "do": "grow",
+       "what": "mushrooms",
+       "in": "ring",
+       "many": 14,
+       "tall": 0.5,
+       "wide": 4,
+       "throws": 2
+      }
+     ]
+    },
+    "nature": {
+     "name": "Steps",
+     "does": "They grow up the nearest wall like shelves, to climb.",
+     "like": "Mushrooms",
+     "of": "mushrooms",
+     "leaves": "mushrooms",
+     "first": true,
+     "plays": [
+      {
+       "effect": "spores",
+       "big": 1.0
+      },
+      {
+       "effect": "grows",
+       "big": 0.75
+      }
+     ],
+     "acts": [
+      {
+       "do": "grow",
+       "what": "mushroom steps",
+       "many": 7,
+       "at": "nearest wall",
+       "each": 0.15
+      }
+     ]
+    },
+    "earth": {
+     "name": "Stone stools",
+     "does": "They turn to stone: seats and steps that stay.",
+     "like": "Living wall",
+     "of": "stone",
+     "leaves": "earth",
+     "first": false,
+     "plays": [
+      {
+       "effect": "dust, sand as stone",
+       "big": 0.75
+      },
+      {
+       "effect": "hit earth, earth as stone",
+       "big": 0.5
+      }
+     ],
+     "acts": [
+      {
+       "do": "turn",
+       "into": "stone stools",
+       "stays": "for good"
+      }
+     ]
+    }
+   },
+   "seconds": "for good",
+   "itself": [
+    {
+     "do": "push",
+     "way": "up",
+     "speed": 7,
+     "when": "jumped on"
+    }
+   ]
+  },
+  "winter sleep": {
+   "of": [
+    "ice",
+    "nature"
+   ],
+   "acts_as": "ice",
+   "stays": "three days, or until it is warm",
+   "meets": {
+    "fire": {
+     "name": "Spring",
+     "does": "It thaws, and everything opens at once.",
+     "like": "Beanstalk",
+     "of": "flowers",
+     "leaves": "nature",
+     "first": false,
+     "plays": [
+      {
+       "effect": "meltwater",
+       "big": 0.5
+      },
+      {
+       "effect": "blooms",
+       "big": 1.25
+      }
+     ],
+     "acts": [
+      {
+       "do": "melt"
+      },
+      {
+       "do": "grow",
+       "what": "flowers",
+       "many": 16,
+       "reach": 1.2
+      }
+     ]
+    },
+    "water": {
+     "name": "Icicles",
+     "does": "They hang from every twig, to break off.",
+     "like": "Ice sheet",
+     "of": "ice",
+     "leaves": "winter sleep",
+     "first": false,
+     "plays": [
+      {
+       "effect": "hit water",
+       "big": 0.5
+      },
+      {
+       "effect": "frost",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "put",
+       "what": "icicles",
+       "many": 8,
+       "at": "every twig"
+      }
+     ]
+    },
+    "air": {
+     "name": "Ice bells",
+     "does": "It rings whenever somebody passes.",
+     "like": "Snow",
+     "of": "ice",
+     "leaves": "winter sleep",
+     "first": false,
+     "plays": [
+      {
+       "effect": "glints, glass as ice",
+       "big": 1.0
+      },
+      {
+       "effect": "fly air",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "ring",
+       "when": "somebody passes",
+       "reach": 2
+      }
+     ]
+    },
+    "ice": {
+     "name": "Glass wood",
+     "does": "It is as hard as glass, and one knock shatters it.",
+     "like": "Ice sheet",
+     "of": "ice",
+     "leaves": "ice",
+     "first": false,
+     "plays": [
+      {
+       "effect": "hit ice",
+       "big": 0.75
+      },
+      {
+       "effect": "glints",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "turn",
+       "into": "glass wood"
+      }
+     ]
+    },
+    "lightning": {
+     "name": "Fairy lights",
+     "does": "Every twig is alight for the whole night.",
+     "like": "Live water",
+     "of": "lights",
+     "leaves": "winter sleep",
+     "first": true,
+     "plays": [
+      {
+       "effect": "hit lightning",
+       "big": 0.75
+      },
+      {
+       "effect": "fairy lights",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "light",
+       "at": "every twig",
+       "reach": 4,
+       "stays": "until morning"
+      }
+     ]
+    },
+    "nature": {
+     "name": "Holly",
+     "does": "Holly with red berries grows through it.",
+     "like": "Living wall",
+     "of": "holly",
+     "leaves": "nature",
+     "first": false,
+     "plays": [
+      {
+       "effect": "leaves",
+       "big": 1.0
+      },
+      {
+       "effect": "blooms, petals as brick",
+       "big": 0.75
+      }
+     ],
+     "acts": [
+      {
+       "do": "grow",
+       "what": "holly",
+       "many": 1,
+       "tall": 1.6
+      }
+     ]
+    },
+    "earth": {
+     "name": "Bulbs",
+     "does": "It draws back into bulbs, to take along and plant.",
+     "like": "Winter sleep",
+     "of": "bulbs",
+     "leaves": "nature",
+     "first": false,
+     "plays": [
+      {
+       "effect": "gather nature",
+       "big": 2.0
+      },
+      {
+       "effect": "hit earth",
+       "big": 0.5
+      }
+     ],
+     "acts": [
+      {
+       "do": "put",
+       "what": "bulbs",
+       "many": 4
+      }
+     ]
+    }
+   },
+   "seconds": "three days",
+   "itself": [
+    {
+     "do": "keep"
+    }
+   ]
+  },
+  "magnet stone": {
+   "of": [
+    "lightning",
+    "earth"
+   ],
+   "acts_as": "earth",
+   "stays": "2 minutes, then plain stone",
+   "meets": {
+    "fire": {
+     "name": "Lets go",
+     "does": "It glows, and drops everything it held.",
+     "like": "Lava",
+     "of": "stone",
+     "leaves": "earth",
+     "first": false,
+     "plays": [
+      {
+       "effect": "hit fire",
+       "big": 0.75
+      },
+      {
+       "effect": "sparks",
+       "big": 0.5
+      }
+     ],
+     "acts": [
+      {
+       "do": "push",
+       "what": "iron",
+       "way": "in",
+       "stays": 0
+      }
+     ]
+    },
+    "water": {
+     "name": "Compass",
+     "does": "It floats, and turns to the nearest hidden iron.",
+     "like": "Magnet stone",
+     "of": "stone",
+     "leaves": "magnet stone",
+     "first": true,
+     "plays": [
+      {
+       "effect": "hit water",
+       "big": 0.5
+      },
+      {
+       "effect": "points to",
+       "big": 1.0,
+       "to": "the nearest hidden iron"
+      }
+     ],
+     "acts": [
+      {
+       "do": "lift",
+       "what": "this",
+       "high": 0.12,
+       "stays": 120
+      },
+      {
+       "do": "point",
+       "to": "nearest hidden iron",
+       "stays": 120
+      }
+     ]
+    },
+    "air": {
+     "name": "Nail storm",
+     "does": "What it held whirls round it, and nobody comes near.",
+     "like": "Sandstorm",
+     "of": "iron",
+     "leaves": "magnet stone",
+     "first": false,
+     "plays": [
+      {
+       "effect": "sandstorm, sand as iron, earth as iron",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "push",
+       "what": "iron",
+       "way": "round",
+       "speed": 5,
+       "reach": 1.2,
+       "stays": 12
+      }
+     ]
+    },
+    "ice": {
+     "name": "Hovers",
+     "does": "It lifts off the ground, and can be ridden.",
+     "like": "Floating iron",
+     "of": "stone",
+     "leaves": "floating iron",
+     "first": false,
+     "plays": [
+      {
+       "effect": "frost",
+       "big": 0.75
+      },
+      {
+       "effect": "floats",
+       "big": 1.25
+      }
+     ],
+     "acts": [
+      {
+       "do": "lift",
+       "what": "this",
+       "high": 0.5
+      }
+     ]
+    },
+    "lightning": {
+     "name": "Twice the pull",
+     "does": "It pulls carts and gates from 8 m.",
+     "like": "Magnet stone",
+     "of": "iron",
+     "leaves": "magnet stone",
+     "first": false,
+     "plays": [
+      {
+       "effect": "hit lightning",
+       "big": 1.0
+      },
+      {
+       "effect": "magnet",
+       "big": 2.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "push",
+       "what": "iron",
+       "way": "in",
+       "reach": 8,
+       "kilos": 400
+      }
+     ]
+    },
+    "nature": {
+     "name": "Holds fast",
+     "does": "Roots close round what it caught.",
+     "like": "Living wall",
+     "of": "roots",
+     "leaves": "magnet stone",
+     "first": false,
+     "plays": [
+      {
+       "effect": "grows",
+       "big": 0.75
+      },
+      {
+       "effect": "vine",
+       "big": 1.0,
+       "to": "what it caught"
+      }
+     ],
+     "acts": [
+      {
+       "do": "tie",
+       "what": "iron",
+       "to": "this",
+       "stays": "for good"
+      },
+      {
+       "do": "grow",
+       "what": "roots"
+      }
+     ]
+    },
+    "earth": {
+     "name": "Pushes away",
+     "does": "Now it pushes iron away: carts, gates, a blade that comes at you.",
+     "like": "Magnet stone",
+     "of": "iron",
+     "leaves": "magnet stone",
+     "first": false,
+     "plays": [
+      {
+       "effect": "hit air, air as lightning, sand as iron, nature as iron",
+       "big": 1.0
+      },
+      {
+       "effect": "magnet",
+       "big": 0.5
+      }
+     ],
+     "acts": [
+      {
+       "do": "push",
+       "what": "iron",
+       "way": "out",
+       "reach": 4,
+       "kilos": 400
+      }
+     ]
+    }
+   },
+   "seconds": 120,
+   "itself": [
+    {
+     "do": "push",
+     "what": "iron",
+     "way": "in",
+     "reach": 4,
+     "kilos": 40
+    }
+   ]
+  },
+  "floating iron": {
+   "of": [
+    "ice",
+    "lightning"
+   ],
+   "acts_as": "ice",
+   "stays": "20 s",
+   "meets": {
+    "fire": {
+     "name": "Drops",
+     "does": "It is warm again, and falls.",
+     "like": "Meltwater",
+     "of": "iron",
+     "leaves": "nothing",
+     "first": false,
+     "plays": [
+      {
+       "effect": "hiss",
+       "big": 0.5
+      },
+      {
+       "effect": "hit earth",
+       "big": 0.5
+      }
+     ],
+     "acts": [
+      {
+       "do": "lift",
+       "what": "this",
+       "stays": 0
+      }
+     ]
+    },
+    "water": {
+     "name": "Iced over",
+     "does": "A coat of ice keeps it up until that melts.",
+     "like": "Ice sheet",
+     "of": "ice",
+     "leaves": "floating iron",
+     "first": false,
+     "plays": [
+      {
+       "effect": "hit water",
+       "big": 0.5
+      },
+      {
+       "cover": "ice"
+      },
+      {
+       "effect": "floats",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "freeze",
+       "hard": 0,
+       "stays": 40
+      },
+      {
+       "do": "lift",
+       "what": "this",
+       "stays": 40
+      }
+     ]
+    },
+    "air": {
+     "name": "Sails",
+     "does": "The wind takes it. Stand on it and ride.",
+     "like": "Snow",
+     "of": "iron",
+     "leaves": "floating iron",
+     "first": true,
+     "plays": [
+      {
+       "effect": "hit air",
+       "big": 0.75
+      },
+      {
+       "effect": "fly air",
+       "big": 1.0
+      },
+      {
+       "effect": "floats",
+       "big": 1.0
+      }
+     ],
+     "acts": [
+      {
+       "do": "push",
+       "what": "this",
+       "way": "aim",
+       "speed": 6,
+       "stays": 8
+      }
+     ]
+    },
+    "ice": {
+     "name": "Longer",
+     "does": "It stays up for another minute.",
+     "like": "Floating iron",
+     "of": "iron",
+     "leaves": "floating iron",
+     "first": false,
+     "plays": [
+      {
+       "effect": "frost",
+       "big": 0.5
+      },
+      {
+       "effect": "floats",
+       "big": 1.25
+      }
+     ],
+     "acts": [
+      {
+       "do": "lift",
+       "what": "this",
+       "stays": 60
+      }
+     ]
+    },
+    "lightning": {
+     "name": "Shot",
+     "does": "It flies off where you aim, as straight as a bolt.",
+     "like": "Blast",
+     "of": "iron",
+     "leaves": "nothing",
+     "first": false,
+     "plays": [
+      {
+       "effect": "hit lightning",
+       "big": 1.0
+      },
+      {
+       "effect": "bolt",
+       "big": 1.0,
+       "to": "where you aim"
+      },
+      {
+       "effect": "hit air",
+       "big": 0.5
+      }
+     ],
+     "acts": [
+      {
+       "do": "push",
+       "what": "this",
+       "way": "aim",
+       "speed": 25
+      },
+      {
+       "do": "lift",
+       "what": "this",
+       "stays": 0,
+       "after": 1
+      }
+     ]
+    },
+    "nature": {
+     "name": "On a string",
+     "does": "A vine ties it to you, like a balloon.",
+     "like": "Living wall",
+     "of": "vine",
+     "leaves": "floating iron",
+     "first": false,
+     "plays": [
+      {
+       "effect": "leaves",
+       "big": 0.5
+      },
+      {
+       "effect": "vine",
+       "big": 1.0,
+       "to": "your hand"
+      },
+      {
+       "effect": "floats",
+       "big": 0.75
+      }
+     ],
+     "acts": [
+      {
+       "do": "tie",
+       "what": "this",
+       "to": "you",
+       "long": 2.5
+      },
+      {
+       "do": "lift",
+       "what": "this",
+       "high": 2.5,
+       "stays": 120
+      }
+     ]
+    },
+    "earth": {
+     "name": "Slams down",
+     "does": "It drops hard enough to break ice or a rotten floor.",
+     "like": "Split stone",
+     "of": "iron",
+     "leaves": "nothing",
+     "first": false,
+     "plays": [
+      {
+       "effect": "hit earth",
+       "big": 1.25
+      },
+      {
+       "effect": "dust",
+       "big": 0.5
+      }
+     ],
+     "acts": [
+      {
+       "do": "lift",
+       "what": "this",
+       "stays": 0
+      },
+      {
+       "do": "push",
+       "what": "this",
+       "way": "down",
+       "speed": 12
+      },
+      {
+       "do": "break",
+       "what": [
+        "ice",
+        "rotten floor"
+       ],
+       "at": "where it lands",
+       "reach": 0.8
+      }
+     ]
+    }
+   },
+   "seconds": 20,
+   "itself": [
+    {
+     "do": "lift",
+     "what": "this"
+    }
+   ]
+  }
+ },
+ "blocks": {
+  "burn": [
+   "what",
+   "reach",
+   "hard",
+   "stays",
+   "dries",
+   "runs",
+   "far",
+   "way",
+   "at"
+  ],
+  "wet": [
+   "litres",
+   "soil",
+   "reach",
+   "over"
+  ],
+  "push": [
+   "what",
+   "way",
+   "speed",
+   "kilos",
+   "high",
+   "goes",
+   "reach",
+   "stays"
+  ],
+  "freeze": [
+   "hard",
+   "deep",
+   "reach",
+   "stays"
+  ],
+  "strike": [
+   "to",
+   "hard",
+   "reach",
+   "stays",
+   "then"
+  ],
+  "grow": [
+   "what",
+   "many",
+   "tall",
+   "taller",
+   "thicker",
+   "breaks",
+   "wide",
+   "in",
+   "throws",
+   "rows",
+   "reach",
+   "at",
+   "where",
+   "to",
+   "each",
+   "hard",
+   "stays"
+  ],
+  "raise": [
+   "tall",
+   "reach",
+   "where"
+  ],
+  "turn": [
+   "into",
+   "deep",
+   "bigger",
+   "reach",
+   "stays"
+  ],
+  "cloud": [
+   "what",
+   "high",
+   "tall",
+   "reach",
+   "wider",
+   "way",
+   "goes",
+   "far",
+   "stays"
+  ],
+  "put": [
+   "what",
+   "many",
+   "wide",
+   "tall",
+   "way",
+   "at",
+   "where",
+   "stays"
+  ],
+  "cover": [
+   "what",
+   "thick",
+   "reach",
+   "over"
+  ],
+  "show": [
+   "what",
+   "where",
+   "reach",
+   "stays"
+  ],
+  "light": [
+   "reach",
+   "at",
+   "stays"
+  ],
+  "prints": [
+   "how",
+   "reach",
+   "stays",
+   "each"
+  ],
+  "throw": [
+   "what",
+   "many",
+   "far",
+   "way",
+   "reach",
+   "then",
+   "stays"
+  ],
+  "lift": [
+   "what",
+   "high",
+   "glides",
+   "reach",
+   "stays"
+  ],
+  "break": [
+   "what",
+   "reach",
+   "quiet",
+   "at"
+  ],
+  "open": [
+   "what",
+   "wide",
+   "when",
+   "reach",
+   "stays"
+  ],
+  "melt": [
+   "what",
+   "over",
+   "reach"
+  ],
+  "charge": [
+   "reach",
+   "stays"
+  ],
+  "stick": [
+   "what",
+   "to",
+   "reach",
+   "stays"
+  ],
+  "heat": [
+   "deep",
+   "reach",
+   "wider",
+   "at",
+   "stays"
+  ],
+  "tie": [
+   "what",
+   "to",
+   "long",
+   "stays"
+  ],
+  "keep": [
+   "stays"
+  ],
+  "call": [
+   "who",
+   "reach"
+  ],
+  "topple": [
+   "way",
+   "stays"
+  ],
+  "point": [
+   "to",
+   "stays"
+  ],
+  "ring": [
+   "when",
+   "reach"
+  ]
+ }
+}

@@ -15,15 +15,13 @@ const AHEAD := 0.7
 ## They pour into a vessel this near, and no further to the side than this, in radians.
 const POURS_TO := 1.4
 const ASIDE := 0.9
-## A pool with this much ink in it is good to write with.
-const INKY := 0.3
 
 var _shown: Thing
 var _near: Thing
 ## The door or window in reach, from DoorsAndWindows.pick.
 var _fixture := {}
 var _outlined: Array[Thing] = []
-## What the page in hand would do here, from PageCaster.aim_at.
+## What the page in hand would do where they aim, from PageCaster.aim_at.
 var _target := {}
 var _pouring := false
 var _stream: MeshInstance3D
@@ -47,7 +45,7 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	var held := Inventory.current.held()
-	player.pointing = pages.in_hand() != null
+	player.pointing = pages.is_holding()
 	_point(held)
 	hud.act.text = _act_name(held)
 	hud.act.visible = hud.act.text != ""
@@ -60,6 +58,9 @@ func _physics_process(delta: float) -> void:
 func _stance(held: Thing) -> String:
 	if held == null or player.stalk:
 		return ""
+	# A line that is being cast moves the arms itself.
+	if pages.stance() != "":
+		return pages.stance()
 	if player.aiming or player.pointing:
 		return "point"
 	return "pour" if _pouring else held.facts.get("stance", "carry")
@@ -69,21 +70,22 @@ func _act_name(held: Thing) -> String:
 	if player.busy or player.stalk or held == null:
 		return ""
 	if held.facts.has("page"):
-		return "Stop" if player.pointing else "Cast"
+		return "Cast"
 	if held.id == "quill" or held.id == "book":
 		return "Draw"
 	if held.facts.has("litres") and (held.litres > 0.02 or _pouring) and held.frozen <= 0.0:
 		return "Pour"
-	if held.id == "ink" and held.dips < int(held.facts.dips) and _is_by_ink():
+	if held.id == "ink" and held.dips < int(held.facts.dips) and _is_by_water():
 		return "Fill"
 	return "Put down"
 
 
-## True with a pool of ink at their feet.
-func _is_by_ink() -> bool:
+## True with a pool of water at their feet, deeper than a film. That is what fills a bottle
+## of ink for now: nothing in the game makes a pool of ink any more.
+func _is_by_water() -> bool:
 	var feet := player.global_position
 	for spot: Vector3 in [feet + player.facing() * AHEAD, feet]:
-		if Matter.current.water.depth_at(spot) > Water.FILM * 0.4 and Matter.current.water.tint_at(spot).x > INKY:
+		if Matter.current.water.depth_at(spot) > Water.FILM:
 			return true
 	return false
 
@@ -93,29 +95,33 @@ func _on_act() -> void:
 		player.get_up()
 	match hud.act.text:
 		"Cast":
-			player.aiming = true
-			hud.cancel.visible = true
-		"Stop":
-			pages.in_hand().cast.stop()
+			# A thrown one is aimed until the button is let go. The others go at once.
+			if pages.aims(Inventory.current.held()):
+				player.aiming = true
+				hud.cancel.visible = true
+			else:
+				pages.cast(Inventory.current.held(), Aim.from(player))
 		"Draw":
 			pages.begin()
 		"Pour":
 			_pouring = true
 		"Fill":
 			Inventory.current.held().fill_up()
-			hud.say("The bottle is full", "The pool is as black as any ink.")
+			hud.say("The bottle is full", "Waking ink is made with water, and a pool of it is enough.")
 		"Put down":
 			_put_down(Inventory.current.selected)
 
 
 func _on_act_released() -> void:
 	_pouring = false
+	pages.let_go()
 	if not player.aiming:
 		return
 	var kept := hud.cancel.get_global_rect().has_point(hud.act.finger())
 	_stop_aiming()
-	if _target and not kept and not player.busy:
-		pages.cast(Inventory.current.held(), _target)
+	var held := Inventory.current.held()
+	if not kept and not player.busy and held and held.facts.has("page"):
+		pages.cast(held, Aim.from(player))
 
 
 func _stop_aiming() -> void:
@@ -152,7 +158,7 @@ func _point(held: Thing) -> void:
 			hud.crosshair.show_target(_fixture.name, true)
 		else:
 			hud.crosshair.show_target(seen.facts.name + ", too far to reach" if seen else "", false)
-	pages.show_outlines(_target)
+	pages.show_aim(_target)
 	for thing in _outlined:
 		if is_instance_valid(thing) and not marked.has(thing):
 			thing.outline(false)

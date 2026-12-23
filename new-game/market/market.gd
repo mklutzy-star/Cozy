@@ -34,8 +34,6 @@ const AWAY := 40.0
 @export var player: Player
 
 var _baskets: Array[Thing] = []
-## The archways between the houses, once somebody has asked for them.
-var _gaps: Array[Dictionary] = []
 var _since_check := 0.0
 
 
@@ -127,31 +125,3 @@ func _block(body: StaticBody3D, size: Vector3, at: Vector3) -> void:
 
 
 # --- Gaps that a wall can shut -------------------------------------------------------
-
-## The gap under the crosshair, or the closest to it: {at, turn, wide, tall}, or empty.
-func aimed_gap(aim: Aim, reach: float) -> Dictionary:
-	if _gaps.is_empty():
-		_find_archways()
-	var best := {}
-	var least := INF
-	for gap in _gaps:
-		if aim.away(gap.at) > reach:
-			continue
-		var middle: Vector3 = gap.at + Vector3.UP * gap.tall / 2.0
-		var to := middle - aim.eye
-		var off := to.angle_to(aim.way)
-		# Straight through the opening counts, however wide it is.
-		if off < least and off < 0.12 + atan(gap.wide / 2.0 / to.length()):
-			least = off
-			best = gap
-	return best
-
-
-func _find_archways() -> void:
-	var plan: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://town/town-plan.json"))
-	for arch: Dictionary in plan.archways:
-		var turn := TownPlan.turn(arch)
-		for end: float in [-0.5, 0.5]:
-			var at := Vector3(arch.x, 0, arch.z) + turn * Vector3(0, 0, end * (arch.depth - 0.4))
-			at.y = island.height_at(at.x, at.z)
-			_gaps.append({at = at, turn = turn, wide = arch.width - 0.6, tall = 3.0})

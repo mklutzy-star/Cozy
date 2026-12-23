@@ -1,46 +1,24 @@
 class_name DebugMenu
 extends Node
-## A menu for testing: a spell maker, pages that are ready to cast, and every item, sorted
-## by kind. Tap one to get it. It only exists in debug builds, so a released game won't
-## have it.
+## A menu for testing: pages that are ready to cast, and every item, sorted by kind. Tap
+## one to get it. It only exists in debug builds, so a released game won't have it.
 
-## [title, things]. "full:" gives something full of water. The first two make pages.
+## [title, things]. "full:" gives something full of water. The first one makes pages.
 const KINDS := [
-	["Spell maker", []],
-	["Test pages", []],
+	["Pages", []],
 	["Writing", ["book", "quill", "ink", "paper"]],
 	["Vessels", ["pail", "full:pail", "jug", "full:jug"]],
 	["Broken jug", ["shard_1", "shard_2", "shard_3", "shard_4", "slip"]],
-	["Others", ["candle", "lantern", "glow_stone", "plant", "besom", "locket", "thread"]],
+	["Others", ["candle", "lantern", "plant", "besom", "locket", "thread"]],
 	["Scenery", ["chair", "leaf"]],
 ]
-## Pages to try: [name, what is on it]. After the @ comes the side, in degrees clockwise
-## from the top, and "out" for a symbol outside the ring.
+## Lines to try, as they would stand on a page.
 const PAGES := [
-	["Fire ball", "fire push@0"],
-	["Water ball", "water push@0"],
-	["Stone wall", "earth spread@90 stasis@180 raise@315"],
-	["Wall of fire", "fire spread@90 stasis@180 raise@315"],
-	["Up to the roof", "earth nature enlarge@0 raise@315"],
-	["Every way", "fire push@0 push@45 push@90 push@135 push@180 push@225 push@270 push@315"],
-	["Fire arrow", "fire bolt@0"],
-	["All eight", "fire water earth wind nature light dark space stasis@180"],
-	["Keyhole door", "space small@90 push@0 push@180 enlarge@0out stasis@180out"],
-	["Two windows", "space light enlarge@90 push@0 push@180 stasis@180out"],
-	["Shields", "space orbit@90"],
-	["Under the sea", "space wind enlarge@0"],
-	["Swim in it", "space water enlarge@0 stasis@180"],
-	["Bridge", "earth laser@0"],
-	["Lighthouse", "light laser@0 orbit@90 stasis@180"],
-	["Lamplighter", "fire homing@0 homing@90 homing@270"],
-	["Every candle", "fire push@0 area@180out"],
-	["Footprints", "light push@0"],
-	["Memory", "light dark push@0"],
-	["Rainbow", "light water wind push@0"],
-	["Mend the jug", "earth pull@180"],
-	["Ink", "water dark push@0"],
-	["Beanstalk", "nature strength@90 push@0"],
-	["Walk on water", "water wind orbit@90 linger@180"],
+	"touch fire", "touch water", "touch air", "touch ice", "touch lightning", "touch nature", "touch earth",
+	"throw fire", "throw water", "throw air", "throw ice", "throw lightning", "throw nature", "throw earth",
+	"self fire", "self water", "self air", "self ice", "self lightning", "self nature", "self earth",
+	"throw fire stronger", "throw water wider", "throw ice longer", "throw earth stronger stronger",
+	"throw stronger fire", "throw wider water", "throw longer nature", "touch longer water", "self wider fire",
 ]
 const WIDE := 1002.0
 const COLUMNS := 8
@@ -54,7 +32,6 @@ var open_button := RoundButton.new("Debug", 36.0)
 var tabs: Array[DebugTab] = []
 var cells: Array[DebugCell] = []
 var empty_button := DebugTab.new("Empty my bag")
-var maker := SpellMaker.new()
 
 var _panel := TouchZone.new()
 var _kind := 0
@@ -81,9 +58,6 @@ func _ready() -> void:
 		_panel.add_child(tab)
 	empty_button.tapped.connect(_empty_bag)
 	_panel.add_child(empty_button)
-	maker.position = Vector2(16, 74)
-	maker.made.connect(_give_page)
-	_panel.add_child(maker)
 
 
 func _on_shown() -> void:
@@ -101,20 +75,17 @@ func _show_kind(kind: int) -> void:
 	for cell in cells:
 		cell.queue_free()
 	cells.clear()
-	maker.visible = kind == 0
-	empty_button.visible = kind > 1
-	match kind:
-		0:
-			_panel.size.y = maker.position.y + SpellMaker.SIZE.y + 16.0
-		1:
-			for one: Array in PAGES:
-				_add_cell(one[0], PageInk.for_slot(marks_of(one[1])), _give_page.bind(marks_of(one[1])))
-		_:
-			for what: String in KINDS[kind][1]:
-				var sample := _make(what)
-				var title: String = sample.facts.name
-				_add_cell("Full " + title.to_lower() if sample.litres > 0.0 else title, ItemIcons.current.icon(sample), _give.bind(what))
-				sample.free()
+	empty_button.visible = kind > 0
+	if kind == 0:
+		_add_cell("%d of %d places" % [BookPages.places, SpellLine.MOST_PLACES], PageInk.for_slot(_marks_of("longer")), _add_place)
+		for one: String in PAGES:
+			_add_cell(_title_of(one), PageInk.for_slot(_marks_of(one)), _give_page.bind(_marks_of(one)))
+	else:
+		for what: String in KINDS[kind][1]:
+			var sample := _make(what)
+			var title: String = sample.facts.name
+			_add_cell("Full " + title.to_lower() if sample.litres > 0.0 else title, ItemIcons.current.icon(sample), _give.bind(what))
+			sample.free()
 	if cells:
 		_panel.size.y = cells[-1].position.y + DebugCell.SIZE.y + 66.0
 	empty_button.position = _panel.size - empty_button.size - Vector2(16, 14)
@@ -133,37 +104,40 @@ func _add_cell(title: String, picture: Texture2D, tapped: Callable) -> void:
 
 # --- Pages ----------------------------------------------------------------------------
 
-## What a line of PAGES puts on a page: {id, at} for each.
-static func marks_of(line: String) -> Array[Dictionary]:
-	var marks: Array[Dictionary] = []
-	var elements := Array(line.split(" ")).filter(PageMarks.is_element)
-	var seats: Array = PageSheet.seats(elements.size()).spots
-	for n in elements.size():
-		marks.append({id = elements[n], at = seats[n]})
-	for word in line.split(" "):
-		if not PageMarks.is_element(word):
-			var side := word.get_slice("@", 1)
-			marks.append({id = word.get_slice("@", 0), at = Vector2.UP.rotated(deg_to_rad(side.to_float())) * (SpellMaker.OUTSIDE if side.ends_with("out") else SpellMaker.INSIDE)})
+static func _marks_of(line: String) -> Array[String]:
+	var marks: Array[String] = []
+	marks.assign(line.split(" "))
 	return marks
 
 
+## "Throw fire stronger".
+static func _title_of(line: String) -> String:
+	return line[0].to_upper() + line.substr(1)
+
+
 ## The page goes into the book, unless it is there already, and then to hand.
-func _give_page(marks: Array[Dictionary]) -> void:
+func _give_page(marks: Array[String]) -> void:
 	var page: BookPages.Page = null
 	for other in BookPages.all:
-		if other.ringed == marks:
+		if other.done == marks:
 			page = other
 	if page == null:
-		page = BookPages.Page.new()
-		page.marks = marks
-		page.close_ring()
+		page = BookPages.made_of(marks)
 		BookPages.all.append(page)
 		BookPages.save()
 	if pages.put_in_reach(page) < 0:
 		hud.say("Your bag is full", "Tap Empty my bag, or put something down.")
 		return
 	hud.open_panel(null)
-	hud.say(BookPages.name_of(page.plan().ball), page.plan().words())
+	hud.say(page.read().title(), page.read().says())
+
+
+## One more place on every line, up to the most there will ever be, and then back to
+## what the game begins with.
+func _add_place() -> void:
+	BookPages.places = SpellLine.PLACES if BookPages.places >= SpellLine.MOST_PLACES else BookPages.places + 1
+	BookPages.save()
+	_show_kind(0)
 
 
 # --- Items ----------------------------------------------------------------------------
@@ -202,5 +176,4 @@ func _draw_panel() -> void:
 	box.bg_color = Color(Hud.INK, 0.9)
 	box.set_corner_radius_all(14)
 	_panel.draw_style_box(box, Rect2(Vector2.ZERO, _panel.size))
-	if _kind > 0:
-		_panel.draw_string(Hud.font(), Vector2(18, _panel.size.y - 28), "Tap a page to get it. It goes into the book as well." if _kind == 1 else "Tap a thing to get it.", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Hud.CREAM)
+	_panel.draw_string(Hud.font(), Vector2(18, _panel.size.y - 28), "Tap a page to get it. It goes into the book as well." if _kind == 0 else "Tap a thing to get it.", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Hud.CREAM)

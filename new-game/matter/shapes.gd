@@ -62,27 +62,6 @@ static func strip(lefts: PackedVector3Array, rights: PackedVector3Array, tool: S
 			tool.add_vertex(corner[0])
 
 
-## Pen strokes as a flat shape that stands upright, facing +z. The strokes run
-## from -1 to 1, and y goes down, as on paper.
-static func glyph(lines: Array[PackedVector2Array], size: float, wide: float) -> ArrayMesh:
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for stroke in lines:
-		var lefts := PackedVector3Array()
-		var rights := PackedVector3Array()
-		var last := stroke.size() - 1
-		for n in stroke.size():
-			var along := (stroke[mini(n + 1, last)] - stroke[maxi(n - 1, 0)]).normalized()
-			var side := along.orthogonal() * wide / 2.0
-			# The ends run on by half the width, so that corners have no gaps.
-			var end := -along * wide / 2.0 if n == 0 else (along * wide / 2.0 if n == last else Vector2.ZERO)
-			var spot := stroke[n] * size + end
-			lefts.append(Vector3(spot.x + side.x, -spot.y - side.y, 0))
-			rights.append(Vector3(spot.x - side.x, -spot.y + side.y, 0))
-		strip(lefts, rights, tool)
-	return tool.commit()
-
-
 ## A one-off scatter of flat flecks that frees itself.
 static func burst(at: Vector3, color: Color, amount: int, size: float, rise: float, life: float, spread := 1.0, gravity := 0.0) -> CPUParticles3D:
 	var flecks := CPUParticles3D.new()
@@ -191,23 +170,6 @@ static func sparks(at: Vector3, color: Color, amount: int, speed: float, life: f
 	return bits
 
 
-## Motes that are drawn in to one point, before a spell goes off.
-static func gathering(at: Vector3, color: Color, amount: int, reach: float, life: float) -> CPUParticles3D:
-	var motes := _scatter(at, amount, reach, 0.1, life, 1.0)
-	motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE_SURFACE
-	motes.explosiveness = 0.35
-	motes.mesh = _square_mesh()
-	motes.material_override = _glint(color)
-	motes.scale_amount_min = 0.014
-	motes.scale_amount_max = 0.034
-	motes.radial_accel_min = -3.0 * reach / (life * life)
-	motes.radial_accel_max = -2.0 * reach / (life * life)
-	motes.tangential_accel_min = reach * 2.0
-	motes.tangential_accel_max = reach * 4.0
-	motes.scale_amount_curve = _curve([Vector2(0, 0), Vector2(0.3, 1), Vector2(1, 0.5)])
-	return motes
-
-
 ## A burst of light that is gone in a moment.
 static func flash(at: Vector3, color: Color, strength: float, reach: float, life: float) -> OmniLight3D:
 	var light := OmniLight3D.new()
@@ -240,39 +202,6 @@ static func clods(at: Vector3, color: Color, amount: int, size: float, speed: fl
 	bits.scale_amount_curve = _curve([Vector2(0, 1), Vector2(0.8, 1), Vector2(1, 0)])
 	bits.gravity = Vector3(0, -9.8, 0)
 	return bits
-
-
-## A line that stays in the air behind whatever it is added to. The first colour
-## is the newest end.
-static func line(colors: Array[Color], wide: float, seconds: float) -> Trail3D:
-	var behind := Trail3D.new()
-	behind.width = wide
-	behind.lifetime = seconds
-	behind.min_section_length = 0.04
-	var at: Array[float] = []
-	for n in colors.size():
-		at.append(n / float(colors.size() - 1))
-	behind.color_gradient = _ramp(colors, at)
-	behind.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return behind
-
-
-## A tail for something that flies: tongues of four flat colours, the newest
-## first, that tear and wear away.
-static func trail(colors: Array[Color], wide: float, seconds: float) -> Trail3D:
-	var tail := line([Color.WHITE, Color(Color.WHITE, 0.0)], wide, seconds)
-	var skin := ShaderMaterial.new()
-	skin.shader = load("res://matter/trail.gdshader")
-	var tones := PackedVector3Array()
-	for color in colors:
-		tones.append(Vector3(color.r, color.g, color.b))
-	skin.set_shader_parameter("tones", tones)
-	# Its big pixels are as large as a flame's.
-	skin.set_shader_parameter("grain", Vector2(64.0, maxf(roundf(wide * 64.0), 3.0)))
-	tail.material_mode = LineBase3D.MATERIAL_MODE_CUSTOM
-	tail.material = skin
-	tail.pin_uv = true
-	return tail
 
 
 static func _scatter(at: Vector3, amount: int, wide: float, speed: float, life: float, spread: float) -> CPUParticles3D:
@@ -321,33 +250,6 @@ static func _ramp(colors: Array[Color], at: Array[float]) -> Gradient:
 	ramp.colors = PackedColorArray(colors)
 	ramp.offsets = PackedFloat32Array(at)
 	return ramp
-
-
-## A line of wind or water between two edges. Its shader shows as much of it as `head`
-## and `tail` say.
-static func ribbon(lefts: PackedVector3Array, rights: PackedVector3Array, color: Color) -> MeshInstance3D:
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	strip(lefts, rights, tool)
-	var skin := ShaderMaterial.new()
-	skin.shader = load("res://magic/ribbon.gdshader")
-	skin.set_shader_parameter("color", color)
-	skin.set_shader_parameter("head", 0.0)
-	var part := MeshInstance3D.new()
-	part.mesh = tool.commit()
-	part.material_override = skin
-	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return part
-
-
-## Draws a ribbon from one end to the other. It leaves the same way, and frees itself.
-static func draw_along(band: MeshInstance3D, seconds: float, after := 0.0, long := 0.4) -> void:
-	var skin: ShaderMaterial = band.material_override
-	var draw := band.create_tween()
-	draw.tween_method(func(t: float) -> void:
-		skin.set_shader_parameter("head", t)
-		skin.set_shader_parameter("tail", t - long), 0.0, 1.0 + long, seconds).set_delay(after)
-	draw.tween_callback(band.queue_free)
 
 
 ## A sheet laid over whatever is there, following bumps and steps. Its UV runs

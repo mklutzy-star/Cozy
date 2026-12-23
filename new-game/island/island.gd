@@ -45,12 +45,6 @@ func water_level(x: float, z: float) -> float:
 	return 0.0 if ground < 0.0 else -1000.0
 
 
-## No water shows inside this ball of air. A width of 0 lets it back.
-func keep_dry(middle: Vector3, wide: float) -> void:
-	for surface: MeshInstance3D in $Water.get_children():
-		(surface.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("dry", Vector4(middle.x, middle.y, middle.z, wide))
-
-
 ## Ground height in metres at a world position. Sea level is 0.
 func height_at(x: float, z: float) -> float:
 	var half := _west if x < (_west.position.x + _east.position.x) / 2.0 else _east

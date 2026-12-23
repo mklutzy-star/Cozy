@@ -12,10 +12,10 @@ var normal := Vector3.UP
 var size := 1.0
 ## How its flames look, as Flame has it.
 var kind := ""
-## Neither wind nor water puts it out.
-var is_kept := false
 ## How many more times it can creep to dry ground beside it.
 var creeps := 2
+## Seconds that it burns, if what is under it doesn't say.
+var burns_for := 0.0
 
 var _flame := Flame.new()
 var _mark := MeshInstance3D.new()
@@ -24,7 +24,7 @@ var _left := 0.0
 
 
 func _ready() -> void:
-	_left = BURNS_FOR.get(stuff, 1.6)
+	_left = burns_for if burns_for > 0.0 else BURNS_FOR.get(stuff, 1.6)
 	_burnt.shader = load("res://matter/scorch.gdshader")
 	_burnt.set_shader_parameter("seed", randf() * 50.0)
 	_mark.mesh = Shapes.drape(global_position, normal, 0.34, 4)
@@ -57,8 +57,18 @@ func fan() -> void:
 		put_out()
 	elif size < 1.8:
 		size += 0.4
-		_flame.create_tween().tween_property(_flame, "scale", Vector3.ONE * size, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_flame.grow_to(size)
 		_left += 4.0
+
+
+## More fire on the same spot: it is no smaller than that, and burns on as long.
+func feed(as_big: float, seconds: float) -> void:
+	if _flame == null:
+		return
+	_left = maxf(_left, seconds)
+	if as_big > size:
+		size = as_big
+		_flame.grow_to(size)
 
 
 ## A strong wind blows out a small fire, and drives a big one along.
@@ -84,17 +94,8 @@ func _creep(by: Vector3, more: int) -> void:
 			blaze.creeps = more
 
 
-## Nothing puts it out for as long as this spell goes on, or else for as long as it burns.
-func keep_going(spell: LastingSpell) -> void:
-	is_kept = true
-	creeps = 0
-	if spell:
-		_left = maxf(_left, spell.left())
-		spell.ended.connect(func() -> void: _left = minf(_left, 1.0))
-
-
 func put_out() -> void:
-	if _flame == null or is_kept and _left > 0.0:
+	if _flame == null:
 		return
 	_flame.die_down(0.2)
 	_flame = null
@@ -120,5 +121,5 @@ func _physics_process(delta: float) -> void:
 	if creeps > 0 and stuff == "soil" and _left < 3.5:
 		_creep(Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * 0.75, creeps - 1)
 		creeps = 0
-	if _left <= 0.0 or not is_kept and Matter.current.water.depth_at(global_position) > 0.002:
+	if _left <= 0.0 or Matter.current.water.depth_at(global_position) > 0.002:
 		put_out()

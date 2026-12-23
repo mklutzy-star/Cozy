@@ -18,8 +18,11 @@ static var all: Array[Mound] = []
 var skin: Material
 var tall := 0.45
 var wide := WIDE
-## A pillar has steep sides and a flat top to stand on.
+## A pillar has steep sides and a flat top to stand on. `wide` is how far its foot reaches
+## from the middle.
 var pillar := false
+## Seconds that it takes to come up.
+var rises_in := 0.7
 var is_molten := false
 ## Without one it stays, until there are too many.
 var spell: LastingSpell
@@ -38,45 +41,11 @@ func _ready() -> void:
 	collision_layer = Matter.GROUND
 	collision_mask = 0
 	sync_to_physics = false
-	var points := PackedVector3Array()
-	var rings: Array = []
-	if pillar:
-		rings = [[-0.3, 0.95], [tall * 0.5, 0.82], [tall, 0.78]]
-	else:
-		tall = minf(tall, wide * STEEP)
-		rings = [[-tall * 0.55, wide], [tall * 0.6, wide * 0.66], [tall, wide * 0.4]]
-	const SIDES := 9
-	for ring: Array in rings:
-		for n in SIDES:
-			var out := float(ring[1]) * (1.0 + 0.07 * sin(n * 2.4))
-			points.append(Vector3(cos(TAU * n / SIDES) * out, ring[0], sin(TAU * n / SIDES) * out))
-	points.append(Vector3(0, tall + (0.0 if pillar else 0.02), 0))
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	tool.set_smooth_group(-1)
-	for n in SIDES:
-		var next := (n + 1) % SIDES
-		for k in 2:
-			for corner: int in [k * SIDES + n, k * SIDES + next, (k + 1) * SIDES + n, k * SIDES + next, (k + 1) * SIDES + next, (k + 1) * SIDES + n]:
-				tool.set_uv(_patch(points[corner]))
-				tool.add_vertex(points[corner])
-		for corner: int in [2 * SIDES + n, 2 * SIDES + next, 3 * SIDES]:
-			tool.set_uv(_patch(points[corner]))
-			tool.add_vertex(points[corner])
-	tool.generate_normals()
 	var part := MeshInstance3D.new()
-	part.mesh = tool.commit()
-	if is_molten:
-		skin = ShaderMaterial.new()
-		(skin as ShaderMaterial).shader = load("res://magic/molten.gdshader")
-		(skin as ShaderMaterial).set_shader_parameter("seed", randf() * 40.0)
-		_glow = Glow.new(Color("ff8a3c"), 1.6, 3.0 + wide * 1.5)
-		_glow.position.y = tall + 0.4
-		add_child(_glow)
+	var hull := ConvexPolygonShape3D.new()
+	_shape(part, hull)
 	part.material_override = skin
 	add_child(part)
-	var hull := ConvexPolygonShape3D.new()
-	hull.points = points
 	var shape := CollisionShape3D.new()
 	shape.shape = hull
 	add_child(shape)
@@ -88,13 +57,57 @@ func _ready() -> void:
 	position.y = foot - tall - 0.1
 	if rider:
 		add_collision_exception_with(rider)
-	_move(foot, 0.7).tween_callback(func() -> void:
+	_move(foot, rises_in).tween_callback(func() -> void:
 		_rising = false
 		if rider:
 			remove_collision_exception_with(rider))
 	if spell:
 		spell.join(self)
 		spell.ended.connect(sink)
+
+
+## Makes what is seen of it, and what is solid. Whatever is a kind of mound has its own.
+func _shape(part: MeshInstance3D, hull: ConvexPolygonShape3D) -> void:
+	var points := PackedVector3Array()
+	var rings: Array = []
+	if pillar:
+		rings = [[-0.3, wide], [tall * 0.5, wide * 0.87], [tall, wide * 0.82]]
+	else:
+		tall = minf(tall, wide * STEEP)
+		rings = [[-tall * 0.55, wide], [tall * 0.6, wide * 0.66], [tall, wide * 0.4]]
+	var sides := 9 if wide < 2.0 else 13 if wide < 4.0 else 17
+	for ring: Array in rings:
+		for n in sides:
+			var out := float(ring[1]) * (1.0 + 0.07 * sin(n * 2.4))
+			points.append(Vector3(cos(TAU * n / sides) * out, ring[0], sin(TAU * n / sides) * out))
+	points.append(Vector3(0, tall + (0.0 if pillar else 0.02), 0))
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_smooth_group(-1)
+	for n in sides:
+		var next := (n + 1) % sides
+		for k in 2:
+			for corner: int in [k * sides + n, k * sides + next, (k + 1) * sides + n, k * sides + next, (k + 1) * sides + next, (k + 1) * sides + n]:
+				tool.set_uv(_patch(points[corner]))
+				tool.add_vertex(points[corner])
+		for corner: int in [2 * sides + n, 2 * sides + next, 3 * sides]:
+			tool.set_uv(_patch(points[corner]))
+			tool.add_vertex(points[corner])
+	tool.generate_normals()
+	part.mesh = tool.commit()
+	if is_molten:
+		skin = ShaderMaterial.new()
+		(skin as ShaderMaterial).shader = load("res://magic/molten.gdshader")
+		(skin as ShaderMaterial).set_shader_parameter("seed", randf() * 40.0)
+		_glow = Glow.new(Color("ff8a3c"), 1.6, 3.0 + wide * 1.5)
+		_glow.position.y = tall + 0.4
+		add_child(_glow)
+	hull.points = points
+
+
+## How far from its middle somebody can stand and still be on top of it.
+func stands_within() -> float:
+	return wide * 0.8 if pillar else wide * 0.48
 
 
 ## Lifts whoever stands on it. The physics alone would push them aside.
@@ -104,7 +117,7 @@ func _physics_process(delta: float) -> void:
 	if not _rising or not rider:
 		return
 	var off := rider.global_position - global_position
-	if Vector2(off.x, off.z).length() < (0.85 if pillar else wide * 0.48) and off.y < tall + 0.05 and off.y > -0.5:
+	if Vector2(off.x, off.z).length() < stands_within() and off.y < tall + 0.05 and off.y > -0.5:
 		rider.global_position.y = global_position.y + tall + 0.01
 		rider.velocity.y = 0.0
 

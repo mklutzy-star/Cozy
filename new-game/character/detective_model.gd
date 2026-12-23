@@ -14,21 +14,17 @@ const STANCES := {
 	# The open book is in the left hand, and the right one is free.
 	"read": [null, null, null, 0.56, 0.12, 0.95],
 	"point": [1.35, 0.14, 0.12, 0.56, 0.12, 0.95],
-	# Casting. The seal comes off the page, and then the right hand lets it go.
-	"ready": [1.15, -0.12, 0.55, 1.05, -0.18, 0.7],
-	"wound": [0.95, -0.05, 1.05, 0.55, 0.3, 1.5],
+	# Casting. It gathers in the right hand, which is drawn back to the shoulder and
+	# then pushes it off. Palms out for a touch, and both arms up for what is on yourself.
+	"wound": [0.3, 0.3, 2.05, 0.55, 0.3, 1.5],
 	"thrust": [1.52, 0.02, 0.02, -0.55, 0.3, 0.5],
 	"low": [0.5, 0.3, 0.3, 0.5, 0.3, 0.3],
 	"raise": [2.45, 0.16, 0.12, 2.45, 0.16, 0.12],
-	"cup": [0.85, -0.24, 0.95, 0.85, -0.24, 0.95],
 	"halt": [1.5, 0.05, 0.05, 1.5, 0.05, 0.05],
-	"across": [1.15, -0.75, 0.5, 0.2, 0.5, 0.6],
-	"swept": [1.3, 1.1, 0.1, -0.3, 0.5, 0.4],
 }
 ## How the body follows the arms: [lean back, crouch in metres].
 const BODIES := {
-	"ready": [0.04, 0.02], "wound": [0.1, 0.05], "thrust": [-0.24, 0.07], "low": [-0.2, 0.1], "raise": [0.12, 0.0],
-	"cup": [-0.06, 0.03], "halt": [-0.16, 0.06], "across": [-0.04, 0.05], "swept": [-0.1, 0.05],
+	"wound": [0.1, 0.05], "thrust": [-0.24, 0.07], "low": [-0.2, 0.1], "raise": [0.12, 0.0], "halt": [-0.16, 0.06],
 }
 ## Length of a leg, for bending the knees.
 const LEG := 0.8
@@ -80,15 +76,6 @@ func _ready() -> void:
 ## The highest point of the tilted hat.
 func crown() -> Vector3:
 	return _head.global_transform * Vector3(0.011, 0.397, 0.025)
-
-
-## Turns this copy of the detective into something else, all in one material.
-func become(material: Material) -> void:
-	for part: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
-		part.material_override = material
-		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# So that its coat doesn't pull at the real one.
-	_coat = ShaderMaterial.new()
 
 
 ## Only a ghost of them is left to see. 0 shows all of them.

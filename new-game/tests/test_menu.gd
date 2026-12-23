@@ -6,7 +6,7 @@ extends SceneTree
 ## comes up without the game having been read in.
 
 ## Scripts in the middle of the game. Whatever reads one of them in reads most of the rest.
-const OF_THE_GAME := ["res://ui/hud.gd", "res://magic/book_print.gd", "res://magic/warm_up.gd", "res://magic/spell_ball.gd", "res://character/player.gd", "res://main.tscn"]
+const OF_THE_GAME := ["res://ui/hud.gd", "res://magic/book_print.gd", "res://magic/warm_up.gd", "res://magic/seven/line_cast.gd", "res://flecks/flecks.gd", "res://character/player.gd", "res://main.tscn"]
 
 var _bad := 0
 var _checks := 0

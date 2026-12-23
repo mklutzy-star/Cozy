@@ -49,8 +49,6 @@ static func mesh(id: String) -> ArrayMesh:
 			arrays = _open_book().surface_get_arrays(0)
 		elif id == "fire_basket":
 			arrays = _fire_basket().surface_get_arrays(0)
-		elif id == "glow_stone":
-			arrays = _glow_stone().surface_get_arrays(0)
 		else:
 			var scene: Node = (load("res://items/models/%s.glb" % id) as PackedScene).instantiate()
 			var part: MeshInstance3D = scene.find_children("*", "MeshInstance3D", true, false)[0]
@@ -115,13 +113,6 @@ static func _candle() -> ArrayMesh:
 	kit.loft([[Vector3.ZERO, 0.035, 0.035], [Vector3(0, 0.008, 0), 0.05, 0.05], [Vector3(0, 0.014, 0), 0.05, 0.05]], 10, iron)
 	kit.loft([[Vector3(0, 0.012, 0), 0.017, 0.017], [Vector3(0, 0.12, 0), 0.015, 0.015]], 8, tallow)
 	kit.loft([[Vector3(0, 0.118, 0), 0.002, 0.002], [Vector3(0, 0.132, 0), 0.0015, 0.0015]], 4, Color("1b2236"))
-	return kit.commit(null, null)
-
-
-## A lump of spar with flat faces, that light comes out of.
-static func _glow_stone() -> ArrayMesh:
-	var kit := MeshKit.new()
-	kit.loft([[Vector3.ZERO, 0.026, 0.022], [Vector3(0.003, 0.018, 0), 0.047, 0.040], [Vector3(-0.004, 0.044, 0.003), 0.043, 0.038], [Vector3(-0.006, 0.066, -0.002), 0.022, 0.020]], 6, Color(HORN))
 	return kit.commit(null, null)
 
 

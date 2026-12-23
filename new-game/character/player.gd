@@ -29,6 +29,10 @@ const MIN_ZOOM := 1.8
 const MAX_ZOOM := 7.0
 const SHOULDER := 0.5
 const AIM_ZOOM := 2.2
+## How fast they come down while they hold on to the air, in metres a second.
+const GLIDES := 1.5
+## Under this many metres a second they walk slowly.
+const SLOWLY := 3.0
 
 ## True while the book is open and while casting: the detective stands still.
 var busy := false
@@ -38,12 +42,15 @@ var aiming := false
 var pointing := false
 ## True while casting, which keeps the camera close.
 var casting := false
-## The air that goes along with them, if there is any.
-var bubble: Bubble
-## True while they are on their way through a door in space.
-var passing := false
 ## The beanstalk they are climbing, if they are.
 var stalk: Beanstalk
+## True from a leap until they let go of the air, or land: they come down slowly.
+var gliding := false
+## Seconds for which they are soaked through: no fire burns them.
+var soaked := 0.0
+## How well leaves hide them: 1 while they stand still, 2 while they walk slowly too, 3 even
+## when they run. 0 without any.
+var hidden := 0
 ## Where they sit, lie or kneel, from Furnishings.spot, or empty.
 var seat := {}
 
@@ -64,9 +71,9 @@ var _over := 0.0
 var _over_to := 0.0
 ## Seconds before they take hold of one again.
 var _hands_off := 0.0
-
-## Where they have been in the last few minutes.
-var past := PastSteps.new()
+## A dash: how fast it goes, and how many seconds of it are left.
+var _dash := Vector3.ZERO
+var _dash_left := 0.0
 
 @onready var model: DetectiveModel = $Detective
 @onready var _yaw: Node3D = $CameraYaw
@@ -75,16 +82,18 @@ var past := PastSteps.new()
 
 func _ready() -> void:
 	_last_dry_spot = global_position
-	past.player = self
-	add_child(past)
 
 
 func _physics_process(delta: float) -> void:
 	var stick := Input.get_vector("walk_left", "walk_right", "walk_forward", "walk_back")
 	if busy:
 		stick = Vector2.ZERO
+	soaked = maxf(soaked - delta, 0.0)
 	if stalk:
 		_climb(stick, delta)
+		return
+	if _dash_left > 0.0:
+		_dash_on(delta)
 		return
 	if seat:
 		if stick.length() > 0.4:
@@ -96,8 +105,6 @@ func _physics_process(delta: float) -> void:
 	var speed := RUN_SPEED if push > 0.85 else WALK_SPEED * clampf(push / 0.6, 0.0, 1.0)
 	if aiming or pointing or Input.is_action_pressed("walk_slowly"):
 		speed = minf(speed, WALK_SPEED)
-	if bubble:
-		speed *= bubble.pace()
 	if _swims:
 		speed *= SWIMS
 	elif is_on_floor() and Matter.current.water.is_mud(global_position):
@@ -111,7 +118,11 @@ func _physics_process(delta: float) -> void:
 	if _swims:
 		velocity.y = move_toward(velocity.y, SWIMS_UP, GRAVITY * 1.5 * delta)
 		_swims = false
+	if gliding:
+		velocity.y = maxf(velocity.y, -GLIDES)
 	move_and_slide()
+	if gliding and is_on_floor() and velocity.y <= 0.0:
+		gliding = false
 	_push_things(flat)
 	_mind_deep_water()
 	_hands_off -= delta
@@ -229,21 +240,45 @@ func lift(speed: float) -> void:
 	velocity.y = maxf(velocity.y, minf(velocity.y + 1.2, speed))
 
 
+## Throws them this many metres up.
+func leap(high: float) -> void:
+	velocity.y = maxf(velocity.y, sqrt(2.0 * GRAVITY * high))
+
+
+## Takes them this far the way they face, in this many seconds. Walls stop them.
+func dash(far: float, seconds: float) -> void:
+	if stalk:
+		let_go()
+	if seat:
+		get_up()
+	_dash = -model.global_basis.z.normalized() * far / seconds
+	_dash.y = 0.0
+	_dash_left = seconds
+
+
+func _dash_on(delta: float) -> void:
+	# The last step is only as long as there is time left, so that it ends where it should.
+	var part := clampf(_dash_left / delta, 0.0, 1.0)
+	_dash_left -= delta
+	# Deep water stops a dash as it stops a walk.
+	var flat := _dash * part if _has_footing(global_position + _dash * delta + _dash.normalized() * 0.4) else Vector3.ZERO
+	velocity = Vector3(flat.x, minf(velocity.y, 0.0) - GRAVITY * delta, flat.z)
+	move_and_slide()
+	if _dash_left <= 0.001 or flat == Vector3.ZERO:
+		_dash_left = 0.0
+		velocity = Vector3(0.0, velocity.y, 0.0)
+	model.animate(RUN_SPEED, delta, false)
+
+
+## True while leaves hide them from whoever looks their way.
+func is_unseen() -> bool:
+	var pace := Vector2(velocity.x, velocity.z).length()
+	return hidden >= 3 or hidden == 2 and pace < SLOWLY or hidden == 1 and pace < 0.2
+
+
 ## There is water all round them, to swim in.
 func swim() -> void:
 	_swims = true
-
-
-## Puts them down somewhere else, turned by this much. The camera turns with them. It
-## begins close behind them, so that it isn't on the wrong side of a wall.
-func arrive(at: Vector3, turn: float) -> void:
-	global_position = at
-	velocity = Vector3(velocity.x, 0, velocity.z).rotated(Vector3.UP, turn)
-	model.rotation.y += turn
-	_yaw.rotation.y += turn
-	_yaw_before += turn
-	_arm.start_close()
-	reset_physics_interpolation()
 
 
 ## Which way the detective faces, on the level.
@@ -281,11 +316,6 @@ func look_over_shoulder(on: bool) -> void:
 func _push_things(move: Vector3) -> void:
 	for n in get_slide_collision_count():
 		var bump := get_slide_collision(n)
-		if bump.get_collider() is Ward and move.length() > 0.5:
-			# A hand's height, whichever part of them met it.
-			var at := bump.get_position()
-			at.y = global_position.y + 1.15
-			bump.get_collider().touched(at, 0.55)
 		var thing := bump.get_collider() as RigidBody3D
 		if thing == null or move.length() < 0.3:
 			continue
@@ -343,8 +373,6 @@ func _keep_out_of_the_sea(move: Vector3) -> Vector3:
 
 ## The lowest they can stand at a spot, in the sea or in the tarn.
 func deepest(spot: Vector3) -> float:
-	if bubble or SpellField.has_air(spot + Vector3.UP):
-		return Bubble.DEEPEST
 	return maxf(Matter.current.water_top(spot), 0.0) - WADING_DEPTH
 
 

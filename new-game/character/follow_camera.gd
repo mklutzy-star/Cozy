@@ -56,12 +56,6 @@ func shake(amount: float) -> void:
 	_shake = maxf(_shake, amount)
 
 
-## Close behind them, and then slowly back to where it was.
-func start_close() -> void:
-	_distance = minf(_distance, ENOUGH)
-	camera.position = Vector3(0, sin(_lift), cos(_lift)) * _distance
-
-
 ## How far the camera is from the detective's shoulders.
 func distance() -> float:
 	return _distance

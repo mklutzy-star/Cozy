@@ -26,6 +26,8 @@ static var current: Ice
 
 var player: Player
 var spell: LastingSpell
+## How far round the detective it forms.
+var round_feet := ROUND_FEET
 
 ## Each frozen cell: {n, level, melts, holder, born, touched, warm}. Cells lie in a
 ## honeycomb.
@@ -51,18 +53,19 @@ static func holds(at: Vector3) -> bool:
 	return not plate.is_empty() and absf(plate.level - at.y) < 0.4 and current._time < plate.melts + 0.4
 
 
-## Water freezes under the detective's feet for as long as this casting goes on.
-static func keep_under(someone: Player, casting: PageCast) -> void:
+## Water freezes under the detective's feet for as long as this spell goes on. False if
+## the ice of an earlier one is still there, or there is no water near enough to freeze.
+static func keep_under(someone: Player, clock: LastingSpell, world: Node) -> bool:
 	if current and is_instance_valid(current.spell):
-		return
+		return false
 	var ahead := someone.global_position + Vector3(someone.velocity.x, 0, someone.velocity.z) * 0.22
 	if absf(Matter.current.water_top(ahead) - ahead.y) > STEP:
-		return
+		return false
 	var ice := Ice.new()
 	ice.player = someone
-	ice.spell = casting.clock
-	casting.world.add_child(ice)
-	casting.say("The water freezes under your feet", "For as long as the ice goes round you. It's slippery.")
+	ice.spell = clock
+	world.add_child(ice)
+	return true
 
 
 func _ready() -> void:
@@ -133,7 +136,7 @@ func _physics_process(delta: float) -> void:
 		_since_look = 0.0
 		var feet := player.global_position
 		var ahead := feet + Vector3(player.velocity.x, 0, player.velocity.z) * 0.22
-		_freeze_round(ahead, ROUND_FEET, 5)
+		_freeze_round(ahead, round_feet, 5)
 	_since_warm += delta
 	if _since_warm > 0.2:
 		_feel_warmth(_since_warm)

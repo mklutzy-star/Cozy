@@ -1,11 +1,11 @@
 class_name SpellPage
 extends Control
-## The book of marks, lying open. The left page has every element and symbol there is.
-## Dragged onto the right page, they make a spell, which stays on that page. After the
-## last spell there is always an empty page.
+## The book of marks, lying open. The left page has the thirteen marks there are. Dragged
+## or tapped across, they make a line on the right page, which stays there. After the
+## last line there is always an empty page.
 
 signal closed
-## The spell on this page is wanted. `is_new` if its ring was only just drawn.
+## The spell on this page is wanted. `is_new` if the quill has only just finished it.
 signal taken(page: BookPages.Page, is_new: bool)
 
 const LEATHER := preload("res://magic/book/leather.png")
@@ -15,9 +15,9 @@ const COVER := Vector2(30, 20)
 const GRAIN := 5.0
 const BRASS := Color("c7a357")
 const RISES_IN := 0.3
-## Letters of the words at the head of the page.
-const TITLE := 28
-const BODY := 21
+## Letters of the name at the head of the page, and of the sentence under the line.
+const TITLE := 30
+const BODY := 28
 ## Seconds that something else stays there, before it says again what the spell does.
 const SAYS_FOR := 3.6
 ## How dark the pages are as they bend down into the spine: [pixels away, dark].
@@ -25,7 +25,7 @@ const SPINE := [[0.0, 0.62], [7.0, 0.36], [26.0, 0.17], [64.0, 0.06], [120.0, 0.
 
 ## What they still need before they can draw, in words, or "".
 var missing := ""
-var sheet: PageSheet:
+var sheet: LineSheet:
 	get: return _leaf.sheet
 
 var _book := Control.new()
@@ -47,6 +47,7 @@ var _page := Vector2.ZERO
 var _moving: Tween
 var _writing: Tween
 var _says_for := 0.0
+var _pictures := Callable()
 
 
 func _ready() -> void:
@@ -65,10 +66,12 @@ func _ready() -> void:
 		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		text.add_theme_color_override("font_color", BookPrint.BLACK)
 		text.visible_characters_behavior = TextServer.VC_GLYPHS_LTR
-	_title.add_theme_font_override("font", BookPrint.TYPE)
-	_body.add_theme_font_override("font", BookPrint.HAND)
-	_body.add_theme_constant_override("line_spacing", -2)
+	_title.add_theme_font_override("font", BookPrint.HAND)
+	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_body.add_theme_font_override("font", BookPrint.TYPE)
+	_body.add_theme_constant_override("line_spacing", -3)
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_body.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_marks.chosen.connect(_on_chosen)
 	_marks.lifted.connect(_on_lifted)
 	_marks.dragged.connect(func(at: Vector2) -> void: sheet.carry(at))
@@ -111,6 +114,9 @@ func _process(delta: float) -> void:
 func open() -> void:
 	if sheet.page.is_finished() or sheet.page.is_empty():
 		_show(_blank())
+	else:
+		# There may be more places by now.
+		_place_leaf()
 	_rise((size.y - _book.size.y) / 2.0, 1.0)
 	_tell(true)
 
@@ -132,6 +138,13 @@ func copy() -> Control:
 	return loose
 
 
+## Something about what the line makes, for the frame at the foot of the page:
+## Callable(line: SpellLine) -> Texture2D. Without one there is no frame.
+func show_pictures(from: Callable) -> void:
+	_pictures = from
+	_tell(false)
+
+
 ## Writes something at the head of the page for a few seconds.
 func say(title: String, body: String) -> void:
 	_write(title, body, true)
@@ -141,11 +154,11 @@ func say(title: String, body: String) -> void:
 func _write(title: String, body: String, slowly: bool) -> void:
 	if title == _title.text and body == _body.text:
 		return
-	var wide := BookPrint.TYPE.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, TITLE).x
+	var wide := BookPrint.HAND.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, TITLE).x
 	_title.add_theme_font_size_override("font_size", mini(TITLE, int(TITLE * (_title.size.x - 8.0) / maxf(wide, 1.0))))
 	_title.text = title
 	var points := BODY
-	while points > 12 and BookPrint.HAND.get_multiline_string_size(body, HORIZONTAL_ALIGNMENT_CENTER, _body.size.x, points).y - body.length() * points / _body.size.x > _body.size.y:
+	while points > 13 and BookPrint.TYPE.get_multiline_string_size(body, HORIZONTAL_ALIGNMENT_CENTER, _body.size.x, points).y + (BookPrint.TYPE.get_height(points) - 3.0) * 0.15 > _body.size.y:
 		points -= 1
 	_body.add_theme_font_size_override("font_size", points)
 	_body.text = body
@@ -171,7 +184,7 @@ func _rise(to: float, dark: float) -> void:
 	_moving.tween_property(self, "self_modulate:a", dark, RISES_IN * 0.7)
 
 
-# --- Putting a spell together ---------------------------------------------------------
+# --- Putting a line together -----------------------------------------------------------
 
 func _on_chosen(id: String) -> void:
 	if _can_draw():
@@ -198,44 +211,42 @@ func _on_changed() -> void:
 	_show_buttons()
 
 
-## Closes the ring. On a page that is finished already, it only brings the spell.
+## The quill draws its line under it all. On a page that is finished already, Done only
+## brings the spell.
 func _on_done() -> void:
-	if sheet.is_closing():
+	if sheet.is_finishing():
 		return
 	sheet.let_go()
-	if sheet.page.plan(true).ball.count() == 0:
-		say("There is nothing in it yet", "Put an element in the middle first.")
+	if not sheet.page.read(true).is_ready():
+		say("It can't be cast yet", "A line needs how it goes, and at least one element.")
 	elif sheet.page.is_finished():
 		taken.emit(sheet.page, false)
 	elif _can_draw():
-		sheet.close_ring()
+		sheet.finish()
 		_show_buttons()
 
 
-func _on_ringed() -> void:
+func _on_finished() -> void:
 	BookPages.save()
 	_show_buttons()
 	taken.emit(sheet.page, true)
 
 
-## Says what the spell on the page would do, with what is being carried over it.
+## Says what the line on the page would do, with what is being carried over it.
 func _tell(slowly: bool) -> void:
 	_says_for = 0.0
-	var marks := sheet.marks()
-	var plan := PagePlan.read(marks)
-	_marks.show_for(plan, marks)
-	if marks.is_empty():
-		_write("An empty page", "Drag an element to the middle to begin.", slowly)
-	else:
-		_write(BookPages.name_of(plan.ball), plan.words(), slowly)
+	var line := SpellLine.read(sheet.line())
+	_marks.show_for(line, sheet.places())
+	sheet.picture = _pictures.call(line) as Texture2D if _pictures.is_valid() else null
+	_write(line.title(), line.says(), slowly)
 
 
 func _show_buttons() -> void:
 	var page := sheet.page
 	var at := BookPages.all.find(page)
-	_clear.asleep = page.is_empty() or sheet.is_closing()
-	_undo.asleep = page.past.is_empty() or sheet.is_closing()
-	_done.asleep = page.plan(true).ball.count() == 0
+	_clear.asleep = page.is_empty() or sheet.is_finishing()
+	_undo.asleep = page.past.is_empty() or sheet.is_finishing()
+	_done.asleep = not page.read(true).is_ready()
 	_done.text = "Take" if page.is_finished() else "Done"
 	_back.visible = at > 0 or at < 0 and not BookPages.all.is_empty()
 	_next.visible = at >= 0
@@ -249,7 +260,7 @@ func turn(way: int) -> void:
 	if at < 0:
 		at = BookPages.all.size()
 	at += way
-	if at < 0 or way > 0 and not _next.visible or sheet.is_closing():
+	if at < 0 or way > 0 and not _next.visible or sheet.is_finishing():
 		return
 	sheet.let_go()
 	var before := _leaf
@@ -283,9 +294,10 @@ func _show(page: BookPages.Page, drop := true) -> void:
 
 
 func _follow(leaf: BookLeaf) -> void:
+	leaf.sheet.home_of = _marks.home_of
 	leaf.sheet.changed.connect(_on_changed)
 	leaf.sheet.tried.connect(_tell.bind(false))
-	leaf.sheet.ringed.connect(_on_ringed)
+	leaf.sheet.finished.connect(_on_finished)
 	leaf.sheet.hint.connect(func(words: String) -> void: say(_title.text, words))
 	leaf.sheet.swept.connect(turn)
 
@@ -309,30 +321,29 @@ func _arrange() -> void:
 	_turning.finish()
 	_turning.position = Vector2(_page.x, 0)
 	_turning.size = _page
-	_clear.position = Vector2(_page.x + 12.0, 12)
-	_undo.position = _clear.position + Vector2(0, _clear.size.y + 6.0)
-	_leave.position = Vector2(_page.x * 2.0 - _leave.size.x - 12.0, 12)
-	_done.position = Vector2(_page.x * 2.0 - _done.size.x - 8.0, _undo.position.y)
+	# The four buttons stand in a row over the line, with its name between them.
+	_clear.position = Vector2(_page.x + 12.0, 14)
+	_undo.position = _clear.position + Vector2(_clear.size.x + 6.0, 0)
+	_leave.position = Vector2(_page.x * 2.0 - _leave.size.x - 12.0, 14)
+	_done.position = Vector2(_leave.position.x - _done.size.x - 6.0, 9)
 	_back.position = Vector2(_page.x + 6.0, _page.y - LeafArrow.LARGE.y - 4.0)
 	_next.position = Vector2(_page.x * 2.0 - LeafArrow.LARGE.x - 6.0, _back.position.y)
-	var beside := _clear.position.x + _clear.size.x + 8.0
-	_title.position = Vector2(beside, 9)
-	_title.size = Vector2(_leave.position.x - 8.0 - beside, 36)
-	_body.position = Vector2(beside, 46)
-	_body.size = Vector2(_title.size.x, 74)
+	var beside := _undo.position.x + _undo.size.x + 8.0
+	_title.position = Vector2(beside, 14)
+	_title.size = Vector2(_done.position.x - 8.0 - beside, _clear.size.y)
 	_place_leaf()
 	for part: Control in [_cover, _bends]:
 		part.queue_redraw()
 
 
-## Symbols can go anywhere on the page but under the words and the buttons.
+## The sentence goes under the line, however many rows that has.
 func _place_leaf() -> void:
 	_leaf.position = Vector2(_page.x, 0)
 	_leaf.size = _page
-	var in_the_way: Array[Rect2] = []
-	for button: Control in [_clear, _undo, _leave, _done, _back, _next]:
-		in_the_way.append(Rect2(button.position - _leaf.position, button.size).grow(4.0))
-	_leaf.lay_out(_body.position.y + _body.size.y, in_the_way)
+	_leaf.lay_out()
+	var room := sheet.words_room()
+	_body.position = _leaf.position + room.position
+	_body.size = room.size
 
 
 ## The world behind the book is dimmed.

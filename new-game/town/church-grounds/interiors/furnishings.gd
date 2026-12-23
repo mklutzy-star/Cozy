@@ -636,7 +636,7 @@ func _process(delta: float) -> void:
 	var burning: Array[Piece] = _lights.filter(func(piece: Piece) -> bool:
 		# Light would shine straight through a floor, so only this storey's counts.
 		var up := piece.where.origin.y - here.y
-		return piece.lit and up > -2.9 and up < 5.0 and not Darkness.covers(piece.wick()))
+		return piece.lit and up > -2.9 and up < 5.0)
 	burning.sort_custom(func(a: Piece, b: Piece) -> bool: return a.where.origin.distance_squared_to(here) < b.where.origin.distance_squared_to(here))
 	for n in burning.size():
 		var piece := burning[n]

@@ -105,9 +105,6 @@ var _ice_to := Vector3.ZERO
 var _held: Array[Array] = []
 var _staying: Dictionary[int, bool] = {}
 
-## Drops in these fields hang in the air.
-var stopped: Array[SpellField] = []
-
 var _drop_at := PackedVector3Array()
 var _drop_speed := PackedVector3Array()
 var _drop_litres := PackedFloat32Array()
@@ -268,9 +265,12 @@ func _move(from: int, to: int, deep: float) -> void:
 
 
 ## Sets the water round a spot hard. It keeps its place and its litres. Where it is
-## shallow it thaws first.
-func freeze(at: Vector3, reach: float, seconds: float) -> int:
+## shallow it thaws first. `only_new` leaves what is hard already as it is, for water
+## that runs onto cold ground.
+func freeze(at: Vector3, reach: float, seconds: float, only_new := false) -> int:
 	var count := 0
+	if only_new and _frozen.size() >= _index.size():
+		return 0
 	if _frozen.is_empty():
 		_ice_from = at
 		_ice_to = at
@@ -278,7 +278,7 @@ func freeze(at: Vector3, reach: float, seconds: float) -> int:
 	_ice_to = _ice_to.max(at + Vector3.ONE * reach)
 	for where: Vector3i in _index:
 		var n := _index[where]
-		if _depth[n] > FILM * 0.5 and _middle(n).distance_to(at) < reach:
+		if _depth[n] > FILM * 0.5 and _middle(n).distance_to(at) < reach and not (only_new and _frozen.has(n)):
 			_frozen[n] = seconds * (0.5 + 0.5 * smoothstep(0.0, 0.01, _depth[n])) * randf_range(0.94, 1.06)
 			for way in 4:
 				var other := _links[way][n]
@@ -455,18 +455,8 @@ func _move_drops(delta: float) -> void:
 	var n := 0
 	while n < _drop_at.size():
 		var from := _drop_at[n]
-		if stopped and stopped.any(func(field: SpellField) -> bool: return field.holds(from)):
-			n += 1
-			continue
 		_drop_speed[n] += Vector3.DOWN * GRAVITY * delta
 		var to := from + _drop_speed[n] * delta
-		var door := SpellDoor.on_the_way(from, to)
-		if door:
-			var out := door.through(from, _drop_speed[n])
-			_drop_at[n] = out.at
-			_drop_speed[n] = out.going
-			n += 1
-			continue
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Matter.GROUND | Matter.SMALL | Matter.BIG | Matter.BARRIER | Matter.SHELL))
 		if hit.is_empty() and to.y > -1.0:
 			_drop_at[n] = to
@@ -476,11 +466,7 @@ func _move_drops(delta: float) -> void:
 		var speed := _drop_speed[n]
 		var tint := _drop_tint[n]
 		_remove_drop(n)
-		if hit and hit.collider is Ward:
-			# It runs off to the side.
-			hit.collider.touched(hit.position, 0.3)
-			add_drop(hit.position + hit.normal * 0.03, speed.slide(hit.normal) * 0.6 + hit.normal * 0.8, litres, tint)
-		elif hit and hit.normal.y < 0.3 and to.y > -1.0:
+		if hit and hit.normal.y < 0.3 and to.y > -1.0:
 			# It struck a wall, so it runs down it.
 			add_drop(hit.position + hit.normal * 0.02, Vector3(0, speed.y * 0.3, 0), litres, tint)
 			if _drop_at.size() >= MOST_DROPS:

@@ -10,6 +10,8 @@ const KINDS := {
 }
 ## Flames taller than this have more than one tongue, and throw embers.
 const BIG := 0.2
+## A flame this tall is the pixel fire as it is drawn. A taller one is that many times as big.
+const AS_DRAWN := 0.36
 
 ## Every flame that gives off heat.
 static var all: Array[Flame] = []
@@ -25,6 +27,13 @@ var shines := true
 var warms := true
 var skins: Array[ShaderMaterial] = []
 
+## A fire is drawn in squares, as the spells are. A candle flame is too small for that.
+## The squares are drawn where the flame is, and outlive it by a moment.
+var _pixels: Flecks
+var _in_pixels := false
+## How many times its height it has grown to.
+var _height := 1.0
+
 
 
 func _enter_tree() -> void:
@@ -37,7 +46,10 @@ func _ready() -> void:
 		_sheet = QuadMesh.new()
 		_sheet.size = Vector2(0.72, 1.0)
 		_sheet.center_offset = Vector3(0, 0.5, 0)
-	_add_tongue(Vector3.ZERO, 1.0)
+	_in_pixels = tall > BIG and kind == ""
+	set_process(_in_pixels)
+	if not _in_pixels:
+		_add_tongue(Vector3.ZERO, 1.0)
 	if not shines:
 		return
 	if kind == "black":
@@ -45,7 +57,7 @@ func _ready() -> void:
 			_add_tongue(Vector3(-0.22, 0, 0.06) * tall, 0.62)
 			_add_tongue(Vector3(0.24, 0, -0.05) * tall, 0.52)
 		return
-	if tall > BIG:
+	if tall > BIG and not _in_pixels:
 		_add_tongue(Vector3(-0.22, 0, 0.06) * tall, 0.62)
 		_add_tongue(Vector3(0.24, 0, -0.05) * tall, 0.52)
 		add_child(Shapes.embers(tall))
@@ -65,6 +77,34 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	all.erase(self)
+	_end_pixels()
+
+
+func _process(_delta: float) -> void:
+	if not is_instance_valid(_pixels):
+		_pixels = Flecks.lasting("fire", global_position, _big())
+		(Matter.current if Matter.current else get_parent()).add_child(_pixels)
+	_pixels.global_position = global_position
+
+
+## How big a fire of squares this is: 1 is about a metre tall, with its smoke.
+func _big() -> float:
+	return snappedf(clampf(tall * _height / AS_DRAWN, 0.5, 2.5), 0.25)
+
+
+func _end_pixels() -> void:
+	if is_instance_valid(_pixels):
+		_pixels.finish()
+	_pixels = null
+
+
+## Grows or shrinks to so many times its height.
+func grow_to(height: float, seconds := 0.35) -> void:
+	var before := _big()
+	_height = height
+	create_tween().tween_property(self, "scale", Vector3.ONE * height, seconds).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if _in_pixels and _big() != before:
+		_end_pixels()
 
 
 ## How far off it is felt, in metres.
@@ -74,12 +114,15 @@ func reach() -> float:
 
 ## Leaps up from nothing, a little too high, and settles.
 func flare(seconds := 0.45, height := 1.0) -> void:
+	_height = height
 	scale = Vector3.ONE * 0.05
 	create_tween().tween_property(self, "scale", Vector3.ONE * height, seconds).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## Shrinks to nothing and frees itself.
 func die_down(seconds := 0.3) -> void:
+	set_process(false)
+	_end_pixels()
 	var down := create_tween()
 	down.tween_property(self, "scale", Vector3.ONE * 0.05, seconds).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	down.tween_callback(queue_free)
