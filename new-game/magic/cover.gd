@@ -9,20 +9,33 @@ const STAYS := {"snow": 120.0, "ash": 90.0, "dust": 60.0}
 ## The three tones that each is drawn in, as FleckRecipes has them: light, middle and dark.
 const TONES := {"snow": ["snow", 1, 2, 4], "ash": ["soot", 2, 3, 5], "dust": ["sand", 2, 3, 5]}
 ## It is worked out in this many squares across.
-const SIDE := 48
+const SIDE := 128
 ## It looks at what is underneath in this many places across.
 const BLOCKS := 14
 const MOST := 10
 ## Seconds that it takes to go, and how much faster beside a fire.
 const GOES_IN := 9.0
 const LOOKS_EVERY := 0.3
-## What a foot leaves of it, from 0 to 1, and how big a foot is, in metres.
+## What a foot leaves of it, from 0 to 1. Of a boot there is the sole and the heel: how far
+## ahead each has its middle, and how wide and how long it is from there, in metres.
 const PRESSED := 0.3
-const SOLE := Vector2(0.075, 0.17)
+const SOLE := [0.065, Vector2(0.068, 0.115)]
+const HEEL := [-0.12, Vector2(0.056, 0.055)]
+const FOOT := 0.2
+## The sole has a bar across it every so many metres. They shine more than what is between.
+const BARS := 0.058
+const BETWEEN := 0.6
+## It remembers so many of them, in the order in which they were made, and the light in them
+## goes out over so many seconds.
+const MOST_STEPS := 80
+const GOES_OUT := 3.0
 ## Litres of water that snow leaves for each square metre, and the most that it leaves.
 const LEAVES := 1.2
 const MOST_WATER := 9.0
 const MELTS_IN := 14
+
+## A square that nobody has trodden on.
+const BARE := Color(1, 0, 0)
 
 static var all: Array[Cover] = []
 
@@ -35,9 +48,17 @@ var comes_in := 1.5
 var stays := 120.0
 
 var _skin := ShaderMaterial.new()
-var _picture := Image.create_empty(SIDE, SIDE, false, Image.FORMAT_R8)
+## How high the snow is in each square, and whether it glows.
+var _picture := Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RG8)
 var _texture: ImageTexture
 var _grown := 0.0
+var _steps: Array[Transform3D] = []
+## Lightning is in its prints: for how many seconds yet, how many of them are lit, and how
+## long it takes from one to the next.
+var _glows_for := 0.0
+var _lit := 0
+var _each := 0.14
+var _since_lit := 0.0
 var _worn := 0.0
 ## How much it wears off in a second. 0 while it lies still.
 var _wears := 0.0
@@ -85,7 +106,7 @@ static func hides(at: Vector3) -> bool:
 static func tread(at: Vector3, turned: Basis) -> void:
 	for cover in all:
 		if absf(at.y - cover.global_position.y) < 0.8 and Vector2(at.x - cover.global_position.x, at.z - cover.global_position.z).length() < cover.reach:
-			cover._press(at, turned)
+			cover._step_on(Transform3D(turned, at))
 
 
 func _ready() -> void:
@@ -93,7 +114,7 @@ func _ready() -> void:
 	all.append(self)
 	if all.size() > MOST:
 		all[0].go()
-	_picture.fill(Color.WHITE)
+	_picture.fill(BARE)
 	_texture = ImageTexture.create_from_image(_picture)
 	var tones: Array = TONES[what]
 	_skin.shader = load("res://magic/cover.gdshader")
@@ -125,7 +146,9 @@ func refresh(seconds: float) -> void:
 	_worn = 0.0
 	_wears = 0.0
 	_going = false
-	_picture.fill(Color.WHITE)
+	_steps.clear()
+	_glows_for = 0.0
+	_picture.fill(BARE)
 	_texture.update(_picture)
 	_show_it()
 
@@ -138,6 +161,32 @@ func melt(seconds: float) -> void:
 	_wears = (1.0 - _worn) / maxf(seconds, 0.1)
 	if what == "snow":
 		_drops_left = MELTS_IN
+
+
+## Its prints light up for so many seconds, one after the other as they were made. Returns how
+## many there are. Those that are made in the meantime glow as well.
+func glow(each: float, seconds: float) -> int:
+	_each = each
+	_glows_for = seconds
+	_lit = 0
+	_since_lit = each
+	stays = maxf(stays, _age + seconds)
+	_skin.set_shader_parameter("glows", 1.0)
+	return _steps.size()
+
+
+func _light_the_steps(delta: float) -> void:
+	_glows_for -= delta
+	_since_lit += delta
+	_skin.set_shader_parameter("glows", clampf(_glows_for / GOES_OUT, 0.0, 1.0))
+	while _lit < _steps.size() and _since_lit >= _each:
+		_since_lit -= _each
+		var step := _steps[_lit]
+		_press(step.origin, step.basis, 1.0)
+		_lit += 1
+		get_parent().add_child(Flecks.burst("twinkles, glass as lit snow", step.origin + Vector3.UP * 0.1, 0.5))
+	if _lit >= _steps.size():
+		_since_lit = minf(_since_lit, _each)
 
 
 ## It thins out by itself.
@@ -159,6 +208,8 @@ func _physics_process(delta: float) -> void:
 		_show_it()
 	if _age > stays:
 		go()
+	if _glows_for > 0.0:
+		_light_the_steps(delta)
 	_since_look += delta
 	if what == "snow" and not _going and _since_look > LOOKS_EVERY:
 		_since_look = 0.0
@@ -185,12 +236,20 @@ func _show_it() -> void:
 	_skin.set_shader_parameter("worn", _worn)
 
 
-## Presses the squares under a foot down.
-func _press(at: Vector3, turned: Basis) -> void:
+func _step_on(step: Transform3D) -> void:
+	_steps.append(step)
+	if _steps.size() > MOST_STEPS:
+		_steps.pop_front()
+		_lit = maxi(_lit - 1, 0)
+	_press(step.origin, step.basis, 0.0)
+
+
+## Presses the squares under a foot down, dark or with light in them.
+func _press(at: Vector3, turned: Basis, glows: float) -> void:
 	var one := reach * 2.0 / SIDE
 	var middle := Vector2(at.x - global_position.x, at.z - global_position.z)
 	var ahead := Vector2(-turned.z.x, -turned.z.z).normalized()
-	var out := ceili(SOLE.y / one) + 1
+	var out := ceili(FOOT / one) + 1
 	var cell := Vector2i(((middle / (reach * 2.0) + Vector2(0.5, 0.5)) * SIDE).floor())
 	var pressed := false
 	for y in range(-out, out + 1):
@@ -199,10 +258,14 @@ func _press(at: Vector3, turned: Basis) -> void:
 			if there.x < 0 or there.y < 0 or there.x >= SIDE or there.y >= SIDE:
 				continue
 			var off := (Vector2(there) + Vector2(0.5, 0.5)) * one - Vector2.ONE * reach - middle
-			var along := off.dot(ahead) / SOLE.y
-			var aside := off.dot(ahead.orthogonal()) / SOLE.x
-			if along * along + aside * aside < 1.0:
-				_picture.set_pixelv(there, Color(PRESSED, 0, 0))
+			if _is_under(off, ahead, SOLE) or _is_under(off, ahead, HEEL):
+				var is_bar := fposmod(off.dot(ahead), BARS) < BARS * 0.45
+				_picture.set_pixelv(there, Color(PRESSED, glows * (1.0 if is_bar else BETWEEN), 0))
 				pressed = true
 	if pressed:
 		_texture.update(_picture)
+
+
+static func _is_under(off: Vector2, ahead: Vector2, part: Array) -> bool:
+	var size: Vector2 = part[1]
+	return absf(off.dot(ahead) - (part[0] as float)) < size.y and absf(off.dot(ahead.orthogonal())) < size.x

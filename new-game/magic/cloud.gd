@@ -234,6 +234,8 @@ func _stick() -> void:
 	for thing in Matter.current.things:
 		if thing.is_inside_tree() and _is_in(thing.middle()):
 			Stuck.on(thing, "gold", STUCK_FOR)
+	if caster and _is_in(caster.global_position):
+		Stuck.on(caster, "gold", STUCK_FOR)
 
 
 ## Steam opens the glue of a letter. There are no loose letters in the game yet, so for now

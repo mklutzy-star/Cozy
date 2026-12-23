@@ -13,7 +13,7 @@ extends RefCounted
 ## of the element that does the same alone, and the modifiers change the rest.
 
 ## The blocks that there are.
-const BLOCKS: Array[String] = ["burn", "wet", "push", "freeze", "strike", "grow", "raise", "cloud", "turn", "cover", "lift", "charge", "melt", "heat", "open", "break", "throw", "put", "prints", "topple", "show"]
+const BLOCKS: Array[String] = ["burn", "wet", "push", "freeze", "strike", "grow", "raise", "cloud", "turn", "cover", "lift", "charge", "melt", "heat", "open", "break", "throw", "put", "prints", "topple", "show", "light"]
 ## The words that each block knows. Where a word takes a name, these are the names that
 ## it knows. A line with any other word in it is not done yet: see `knows`.
 const WORDS := {
@@ -27,17 +27,18 @@ const WORDS := {
 	"cloud": {"what": ["rain cloud", "storm cloud", "steam", "snow cloud", "sandstorm", "pollen"], "high": [], "tall": [], "reach": [], "way": ["wind"], "far": [], "stays": []},
 	"turn": {"into": ["living wall", "winter sleep", "magnet stone", "brick"], "reach": [], "stays": []},
 	"cover": {"what": ["snow", "ash", "dust"], "thick": [], "reach": [], "over": []},
-	"lift": {"what": ["iron"], "high": [], "reach": [], "stays": []},
+	"lift": {"what": ["iron"], "high": [], "reach": [], "stays": [], "glides": ["yes"]},
 	"charge": {"reach": [], "stays": []},
 	"melt": {"over": [], "reach": []},
 	"heat": {"deep": [], "reach": [], "stays": []},
 	"open": {"what": ["doors"], "reach": []},
 	"break": {"what": ["cracked", "stone"], "reach": [], "quiet": ["yes"]},
 	"throw": {"what": ["lava"], "many": [], "far": [], "then": ["fire"]},
-	"put": {"what": ["print in brick", "glass wall"], "where": ["prints"], "wide": [], "tall": [], "stays": ["for good"]},
-	"prints": {"how": ["keep"], "stays": ["for good"]},
+	"put": {"what": ["print in brick", "glass wall", "gold shell"], "where": ["prints"], "at": ["what it stuck to"], "wide": [], "tall": [], "stays": ["for good"]},
+	"prints": {"how": ["keep", "glow"], "each": [], "stays": []},
 	"topple": {"way": ["aim"], "after": [], "stays": []},
 	"show": {"what": ["nearest hidden thing"], "stays": []},
+	"light": {"at": ["every twig"], "reach": [], "stays": []},
 }
 ## The most fires from one fire, and the most drops from one splash.
 const MOST_FIRES := 6
@@ -64,12 +65,16 @@ const RISES_AFTER := 0.1
 const THROWS := 0.55
 ## Seconds for water that a spell brought to come down, before it can freeze.
 const WATER_LANDS := 0.55
+## How thick a sheet of ice is at its thinnest, in metres.
+const SHEET := 0.003
 ## How big an effect is, as it is, stronger, and stronger twice.
 const BIG: Array[float] = [1.0, 1.5, 2.0]
 ## Effects that lie flat on what they hit, and want to know which way that faces.
 const FLAT: Array[String] = ["leaves", "splits"]
 ## A fire this near to a place counts as fire there.
 const FIRE_NEAR := 0.6
+## As near as this to a place the detective stands in it.
+const AT_YOU := 0.6
 ## Litres of water, mud or ice near a place that count as being there.
 const ENOUGH := 0.1
 ## Everything but clouds that can be at a place already, the first of them first. What
@@ -282,6 +287,7 @@ static func _do(act: Dictionary, spot: Spot) -> bool:
 		"prints": return LeftActs.prints(spot, act)
 		"topple": return LeftActs.topple(spot, act)
 		"show": return LeftActs.show(spot, act)
+		"light": return LeftActs.light(spot, act)
 	push_error("Acts has no \"%s\"." % act.do)
 	return false
 
@@ -324,6 +330,8 @@ static func play(plays: Array, spot: Spot) -> void:
 	var ahead := Vector3(spot.way.x, 0.0, spot.way.z)
 	for one: Dictionary in plays:
 		if one.has("cover"):
+			if spot.shown.has(one.cover):
+				continue
 			for thing in spot.things(spot.reach + 0.5):
 				Stuck.on(thing, one.cover, Cloud.STUCK_FOR)
 		elif one.has("effect") and not spot.shown.has(one.effect) and not one.has("every") and not one.has("to") and not FleckRecipes.goes_on(one.effect):
@@ -349,7 +357,7 @@ static func land(element: String, spot: Spot, with_clouds := true) -> Dictionary
 				if met.leaves != here:
 					if cloud and is_instance_valid(cloud):
 						cloud.finish()
-					elif left and is_instance_valid(left) and Cards.counts(here, left.tags()):
+					elif left and is_instance_valid(left) and Seven.is_element(here) and Cards.counts(here, left.tags()):
 						left.finish()
 				return met
 			spot.of.clear()
@@ -360,18 +368,29 @@ static func land(element: String, spot: Spot, with_clouds := true) -> Dictionary
 ## What is at a place already, for what comes there to meet: one of the 16 leftovers, an
 ## element, or "" for nothing. A cloud comes first, then what stands there, then what
 ## lies on the ground. Bare ground, paving and the walls of houses are nothing, and loose
-## things keep the rules that each element has for them. What is rooted isn't loose.
+## things keep the rules that each element has for them, unless pollen sticks to them. What
+## is rooted isn't loose.
 static func there(spot: Spot, with_clouds := true) -> String:
 	if with_clouds:
 		var cloud := Cloud.over(spot.at)
 		if cloud:
 			return Cloud.IS[cloud.what]
 	if is_loose(spot):
-		return "floating iron" if is_there("floating iron", spot) else ""
+		if is_there("floating iron", spot):
+			return "floating iron"
+		# The cloud goes on, but what it stuck to has it still.
+		return "pollen" if Stuck.is_on(spot.thing(), "gold") else ""
+	if is_dusted(spot):
+		return "pollen"
 	for what: String in CAN_BE_THERE + Seven.elements().filter(func(one: String) -> bool: return not CAN_BE_THERE.has(one)):
 		if is_there(what, spot):
 			return what
 	return ""
+
+
+## Whether the detective stands there with pollen on them.
+static func is_dusted(spot: Spot) -> bool:
+	return spot.caster != null and spot.caster.global_position.distance_to(spot.at) < AT_YOU and Stuck.is_on(spot.caster, "gold")
 
 
 static func is_loose(spot: Spot) -> bool:
@@ -441,12 +460,24 @@ static func _lies(spot: Spot) -> Vector3:
 
 
 ## Where an element goes when it is sent to a place. Lightning takes the tallest iron
-## that it finds near there, and everything else goes where it is sent.
+## that it finds near there, unless it is sent to something that a spell has left: then it
+## meets that, also under a thing that stands on it. Everything else goes where it is sent.
 static func drawn_to(element: String, spot: Spot) -> void:
 	for act: Dictionary in Cards.acts(element):
-		var iron := tallest_iron(spot.at, act.finds, []) if act.has("finds") else null
+		if not act.has("finds") or _is_left(there(spot)):
+			continue
+		var under := Matter.current.ray(spot.at + Vector3.UP * 0.05, spot.at + Vector3.DOWN, Matter.GROUND) if is_loose(spot) else {}
+		if under and _is_left(there(spot.moved(under))):
+			spot.put(under)
+			continue
+		var iron := tallest_iron(spot.at, act.finds, [])
 		if iron:
 			spot.put({position = Matter.current.at_top(iron), normal = Vector3.UP, collider = iron})
+
+
+## Whether it is one of the leftovers of a mix, and not just an element.
+static func _is_left(what: String) -> bool:
+	return what != "" and not Seven.is_element(what)
 
 
 # --- Fire ---------------------------------------------------------------------------------
@@ -726,6 +757,8 @@ static func _freeze_after(spot: Spot, with: Dictionary, seconds: float) -> void:
 	if is_instance_valid(spot.world):
 		var now := spot.again()
 		now.of = []
+		if now.is_on_ground() and not now.is_open_water():
+			Matter.current.water.fill_in(now.at, maxf(now.reach, 0.6), SHEET)
 		freeze(now, with)
 
 

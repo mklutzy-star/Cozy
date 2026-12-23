@@ -115,13 +115,37 @@ static func put(spot: Acts.Spot, with: Dictionary) -> bool:
 			return tile != null
 		"glass wall":
 			return GlassWall.stand(spot, with.wide, with.tall)
+		"gold shell":
+			if GoldShell.grow_round(spot):
+				return true
+			spot.say("Nothing is in the pollen", "Whoever stands in it keeps their shape in gold.")
 	return false
 
 
 ## What becomes of the footprints there.
-static func prints(spot: Acts.Spot, _with: Dictionary) -> bool:
-	# Those in mud that has been baked are in the brick already.
-	return Left.at_spot(spot.at, "brick") != null
+static func prints(spot: Acts.Spot, with: Dictionary) -> bool:
+	if with.how == "keep":
+		# Those in mud that has been baked are in the brick already.
+		return Left.at_spot(spot.at, "brick") != null
+	var snow := Cover.at_spot(spot.at, "snow")
+	if snow == null:
+		return false
+	if snow.glow(with.each, spot.lasts(with)) == 0:
+		spot.say("Nobody has walked here", "Any new footprint in this snow will glow.")
+	return true
+
+
+# --- Light ----------------------------------------------------------------------------------
+
+## Something that is there shines from now on: every twig of what sleeps, or the ice that has
+## lightning in it.
+static func light(spot: Acts.Spot, with: Dictionary) -> bool:
+	if with.get("at", "") == "every twig":
+		return FairyLights.hang(spot, with.reach)
+	var ice := Left.at_spot(spot.at, "lit ice") as LitIce
+	if ice:
+		ice.shine(with.reach)
+	return ice != null
 
 
 # --- The beanstalk falls --------------------------------------------------------------------

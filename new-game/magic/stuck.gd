@@ -1,26 +1,31 @@
 class_name Stuck
 extends Node
 ## Squares that stick to a thing for a while: pollen, or snow. They turn and move with it,
-## and are gone when their time is up, or when somebody picks it up.
+## and are gone when their time is up, or when somebody picks it up. On a person it is only
+## seen now and then, as a glint.
 
 ## Seconds between two looks at whether it is still there.
 const LOOKS_EVERY := 0.05
 ## This many squares on a thing that is this long, and never more than so many.
 const FOR_EACH_METRE := 160.0
 const MOST := 220
+## Seconds from one glint on a person to the next, and how tall and wide a person is.
+const GLINTS_EVERY := 0.7
+const PERSON := Vector2(0.28, 1.6)
 
 var left := 60.0
 var tones := "gold"
 
+## What it sticks to. A person isn't a thing.
 var _thing: Thing
 var _shown: Flecks
 var _since := 0.0
 
 
-## Sticks this to a thing, or gives what sticks to it already more time.
-static func on(thing: Thing, its_tones: String, seconds: float) -> void:
+## Sticks this to a thing or a person, or gives what sticks there already more time.
+static func on(what: Node3D, its_tones: String, seconds: float) -> void:
 	var key := "Stuck " + its_tones
-	var there := thing.get_node_or_null(key) as Stuck
+	var there := what.get_node_or_null(key) as Stuck
 	if there:
 		there.left = maxf(there.left, seconds)
 		return
@@ -28,15 +33,22 @@ static func on(thing: Thing, its_tones: String, seconds: float) -> void:
 	stuck.name = key
 	stuck.tones = its_tones
 	stuck.left = seconds
-	thing.add_child(stuck)
+	what.add_child(stuck)
 
 
-static func is_on(thing: Thing, its_tones: String) -> bool:
-	return thing.has_node("Stuck " + its_tones)
+static func is_on(what: Node3D, its_tones: String) -> bool:
+	return what.has_node("Stuck " + its_tones)
+
+
+static func off(what: Node3D, its_tones: String) -> void:
+	if is_on(what, its_tones):
+		what.remove_child(what.get_node("Stuck " + its_tones))
 
 
 func _ready() -> void:
 	_thing = get_parent() as Thing
+	if _thing == null:
+		return
 	_shown = Flecks.cover(_places(), tones, 2.0, _thing.global_position)
 	Matter.current.add_child(_shown)
 	_follow()
@@ -71,6 +83,12 @@ func _process(delta: float) -> void:
 	_since += delta
 	if left <= 0.0:
 		queue_free()
+		return
+	if _thing == null:
+		if _since > GLINTS_EVERY:
+			_since = 0.0
+			var out := Vector2.from_angle(randf() * TAU) * PERSON.x
+			Matter.current.add_child(Flecks.burst("twinkles, glass as " + tones, (get_parent() as Node3D).global_position + Vector3(out.x, randf() * PERSON.y, out.y), 0.25))
 		return
 	if _since > LOOKS_EVERY:
 		_since = 0.0

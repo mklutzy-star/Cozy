@@ -452,6 +452,9 @@ func _on_self(spot: Acts.Spot) -> void:
 
 func _begin_on_self(element: String, spot: Acts.Spot) -> void:
 	_show_hit(element, spot, Acts.BIG[spot.hard] * (1.0 if line.how_more.is_empty() else WIDER_ON_SELF))
+	# The pollen on them meets it first.
+	if Acts.is_dusted(spot) and Acts.land(element, spot):
+		return
 	OnSelf.begin(element, spot, line.reach(), held)
 
 

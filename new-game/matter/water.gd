@@ -34,6 +34,8 @@ const THAWS_OVER := 9.0
 ## A step down of more than this turns the water into falling drops.
 const FALL := 0.3
 const MOST_SQUARES := 1600
+## A sheet of ice goes over what is this much higher or lower than its middle, in metres.
+const FILLS_UP_TO := 1.0
 ## When there are that many, this many of the thinnest and farthest off give way to new water,
 ## but none that is nearer to it than so many metres. It tries that once a second at most.
 const GIVE_WAY := 300
@@ -301,6 +303,33 @@ func freeze(at: Vector3, reach: float, seconds: float, only_new := false) -> int
 			_stir(n)
 			count += 1
 	return count
+
+
+## Fills up a round patch of ground until water lies so deep everywhere in it, whether it is
+## a hump or a hollow. It is for a sheet of ice, which freezes before anything can run off.
+func fill_in(at: Vector3, reach: float, deep: float) -> void:
+	var out := ceili(reach / SIDE)
+	var middle := Vector2i(floori(at.x / SIDE), floori(at.z / SIDE))
+	for x in range(-out, out + 1):
+		for z in range(-out, out + 1):
+			var here := (Vector2(middle + Vector2i(x, z)) + Vector2(0.5, 0.5)) * SIDE
+			if here.distance_to(Vector2(at.x, at.z)) > reach:
+				continue
+			var hit := Matter.current.ray(Vector3(here.x, at.y + FILLS_UP_TO, here.y), Vector3(here.x, at.y - FILLS_UP_TO, here.y), Matter.GROUND | Matter.BIG)
+			if hit.is_empty() or hit.normal.y < 0.7:
+				continue
+			var lies := depth_at(hit.position)
+			if lies < deep:
+				_add_to_ground(hit.position, (deep - lies) * AREA * 1000.0, not (hit.collider.collision_layer & Matter.GROUND))
+
+
+## Where there is ice this near to a place.
+func ice_near(at: Vector3, reach: float) -> PackedVector3Array:
+	var places := PackedVector3Array()
+	for n: int in _frozen:
+		if _middle(n).distance_to(at) < reach:
+			places.append(_middle(n))
+	return places
 
 
 func melt(at: Vector3, reach: float) -> void:

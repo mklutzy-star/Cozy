@@ -35,6 +35,8 @@ var rider: Player
 ## It stands still under snow, until something warm comes to it.
 var asleep := false
 
+## The snow on it, one for each part of its mesh.
+var _snow: Array[ShaderMaterial] = []
 var _passes: Player
 var _since_look := 0.0
 
@@ -120,22 +122,37 @@ func _step_aside(someone: Player) -> void:
 ## Snow lies on every leaf of it, and it stands still until it is warm.
 func sleep() -> void:
 	asleep = true
-	var snow := ShaderMaterial.new()
-	snow.shader = load("res://magic/winter.gdshader")
-	_look.material_overlay = snow
-	create_tween().tween_method(func(share: float) -> void: snow.set_shader_parameter("lies", share), 0.0, 1.0, 0.6)
+	_snow.clear()
+	for n in _look.mesh.get_surface_count():
+		var under := _look.mesh.surface_get_material(n).duplicate() as ShaderMaterial
+		var snow := ShaderMaterial.new()
+		snow.shader = load("res://magic/winter.gdshader")
+		var leaves: Variant = under.get_shader_parameter("leaf_cards")
+		if leaves is Texture2D:
+			snow.set_shader_parameter("leaf_cards", leaves)
+			snow.set_shader_parameter("has_cards", true)
+		under.next_pass = snow
+		_look.set_surface_override_material(n, under)
+		_snow.append(snow)
+	create_tween().tween_method(_let_it_lie, 0.0, 1.0, 0.6)
+
+
+func _let_it_lie(share: float) -> void:
+	for snow in _snow:
+		snow.set_shader_parameter("lies", share)
 
 
 func wake() -> void:
 	if not asleep:
 		return
 	asleep = false
-	var snow := _look.material_overlay as ShaderMaterial
 	var melts := create_tween()
-	melts.tween_method(func(share: float) -> void: snow.set_shader_parameter("lies", share), 1.0, 0.0, 1.5)
+	melts.tween_method(_let_it_lie, 1.0, 0.0, 1.5)
 	melts.tween_callback(func() -> void:
 		if not asleep:
-			_look.material_overlay = null)
+			for n in _look.mesh.get_surface_count():
+				_look.set_surface_override_material(n, null)
+			_snow.clear())
 
 
 func _physics_process(delta: float) -> void:

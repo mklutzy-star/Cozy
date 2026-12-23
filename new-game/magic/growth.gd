@@ -82,6 +82,7 @@ var _gust := Vector3.ZERO
 var _going := false
 ## Where its plants stand.
 var _roots: Array[Vector3] = []
+var _tops := PackedVector3Array()
 var _dies_at := INF
 var _has_flowered := false
 var _since_brushed := 0.0
@@ -107,6 +108,15 @@ static func at_spot(at: Vector3, on: Thing = null) -> Growth:
 ## All that grow on the ground within reach of a spot.
 static func around(at: Vector3, near: float) -> Array[Growth]:
 	return _all.filter(func(growth: Growth) -> bool: return growth.host == null and growth.global_position.distance_to(at) < growth.reach + near)
+
+
+## Where the tops of its plants are, and halfway up to them.
+func tips() -> PackedVector3Array:
+	var places := PackedVector3Array()
+	for place in _tops:
+		places.append(place)
+		places.append(global_position + (place - global_position) * randf_range(0.5, 0.9))
+	return places
 
 
 ## Everything that grows round here dies back.
@@ -143,6 +153,7 @@ func _sprout() -> void:
 				_place(kind[0], float(kind[2]), places, customs)
 	for place in places:
 		_roots.append(place.origin)
+		_tops.append(place.origin + place.basis.y * 0.85)
 	# Those that lie flat are one card each, and the rest are two crossed.
 	for crossed: bool in [true, false]:
 		var some := range(places.size()).filter(func(n: int) -> bool: return (customs[n].b < 0.5) == crossed)

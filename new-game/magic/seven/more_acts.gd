@@ -119,6 +119,9 @@ static func charge(spot: Acts.Spot, with: Dictionary) -> bool:
 		if there:
 			there.finish()
 		return there != null
+	if seconds == INF:
+		# Only ice keeps it for good.
+		return LitIce.keep(spot)
 	if not Acts.is_there("water", spot) and not Acts.is_there("mud", spot):
 		if not spot.brings("water"):
 			return false
@@ -355,7 +358,9 @@ static func lift(spot: Acts.Spot, with: Dictionary) -> bool:
 	var count := 0
 	for thing in spot.things(with.get("reach", maxf(spot.reach, 0.5) + 1.0)):
 		if Reactions.takes(with, thing.facts.tags) and not thing.facts.has("rooted"):
-			Lifted.lift(thing, with.get("high", 1.0), spot.after_line(stays(spot, with)))
+			var lifted := Lifted.lift(thing, with.get("high", 1.0), spot.after_line(stays(spot, with)))
+			if with.has("glides"):
+				lifted.point_along(spot.way if Vector2(spot.way.x, spot.way.z).length() > 0.1 or spot.caster == null else spot.caster.facing())
 			count += 1
 	return count > 0
 

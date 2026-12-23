@@ -29,6 +29,7 @@ var _scenes: Array[Array] = [
 	["What a mix has left does what is written for it, on wet ground", _wet_leftovers],
 	["What stands there counts by its tags: a tree, herbs, a tub, a grate, a lamp", _by_tags],
 	["Fire and lightning on what is left: lava bombs, brick, a wall of glass, a bridge, a rainbow", _fire_on_what_is_left],
+	["Ice and lightning on what is left: a rail, footprints, a lamp, gold shells, fairy lights", _ice_and_lightning_on_what_is_left],
 ]
 
 
@@ -1080,3 +1081,58 @@ func _fire_on_what_is_left() -> void:
 	check(bow != null and _cloud_at(at) == "rain cloud", "A rainbow: and the rain goes on")
 	var found := Hidden.nearest(at)
 	check(bow != null and not found.is_empty() and bow.ends_at.distance_to(found.at) < 0.5, "it ends at what is hidden, %.0f m away" % (bow.ends_at.distance_to(at) if bow else 0.0))
+
+
+func _ice_and_lightning_on_what_is_left() -> void:
+	var at := await _mix(0, "touch water ice wider wider")
+	await _wait(1.4)
+	var pail := _put("pail", at + Vector3(0.4, 0.1, 0.1))
+	await _wait(0.4)
+	await _cast("touch lightning", at)
+	var hangs := Lifted.of(pail)
+	check(hangs != null and hangs.glides, "Rail of ice: iron on the ice comes up and hangs over it")
+	await _wait(1.0)
+	var was := pail.global_position
+	pail.apply_central_impulse(Vector3(-1.2, 0, 0) * pail.mass)
+	await _wait(2.5)
+	check(was.distance_to(pail.global_position) > 1.0, "one push sends it to the other end (%.1f m)" % was.distance_to(pail.global_position))
+	at = await _mix(2, "touch air ice")
+	await _wait(1.8)
+	for n in 5:
+		Cover.tread(at + Vector3((n % 2) * 0.24 - 0.12, 0.0, 0.6 - 0.3 * n), Basis.IDENTITY)
+	await _cast("touch lightning", at + Vector3(0.3, 0, 0))
+	var snow := Cover.at_spot(at, "snow")
+	check(snow != null and snow._glows_for > 10.0 and await _until(func() -> bool: return snow._lit >= 5, 2.0), "Glowing tracks: the footprints in the snow light up one after the other")
+	at = await _mix(4, "touch water lightning")
+	await _wait(1.0)
+	await _cast("touch ice", at)
+	await _wait(0.6)
+	check(Left.at_spot(at, "lit ice") != null and LiveWater.at_spot(at) == null, "Lightning in ice: the water is hard, and the lightning stays in it")
+	await _cast("touch fire", at)
+	check(await _until(func() -> bool: return LiveWater.at_spot(at) != null, 4.0), "until fire lets it out again")
+	at = _ground(_field(12) + Vector2(0, -2.3))
+	var jug := _put("jug", at + Vector3(0.5, 0.05, 0.0))
+	await _mix(12, "touch air nature")
+	await _stand(Vector2(at.x + 0.2, at.z + 0.4))
+	check(await _until(func() -> bool: return Stuck.is_on(_player, "gold") and Stuck.is_on(jug, "gold"), 4.0), "Pollen sticks to a jug and to the detective")
+	await _cast("self ice", _player.global_position)
+	await _wait(1.4)
+	var shells := Left.all.filter(func(one: Left) -> bool: return one is GoldShell)
+	check(shells.size() == 2 and not Stuck.is_on(_player, "gold"), "Gold shells: both keep their shape in gold (%d)" % shells.size())
+	await _walk(Vector3(-1, 0, 0), 1.0)
+	var off := _player.global_position.x - at.x
+	await _walk(Vector3(1, 0, 0), 2.0)
+	check(off < -0.8 and _player.global_position.x < at.x, "the detective steps out of theirs, and can't walk through it again (%.1f and %.1f m)" % [off, _player.global_position.x - at.x])
+	at = await _mix(14, "touch nature stronger")
+	await _wait(2.0)
+	await _cast("touch ice nature", at)
+	await _wait(0.8)
+	await _cast("touch lightning", at)
+	await _wait(0.4)
+	var hung := func() -> int: return Left.all.filter(func(one: Left) -> bool: return one is FairyLights).size()
+	check(hung.call() > 0, "Fairy lights: a bush that sleeps in snow is hung with them")
+	for shrub in Shrub.around(at, 2.0):
+		shrub.wake()
+	for growth in Growth.around(at, 2.0):
+		growth.wake()
+	check(await _until(func() -> bool: return hung.call() == 0, 3.0), "and they go when it wakes")

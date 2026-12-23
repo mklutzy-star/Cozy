@@ -571,6 +571,11 @@ const ALL := {
 		{"tones": "fire", "many": 9, "shape": "disc", "reach": 0.5, "low": 0.05, "way": "up", "speed": [0.5, 1.4], "life": [0.5, 1.1], "wide": [2, 1], "tone": [-0.4, 1.0], "darkens": 2.0, "curl": [0.1, 0.9], "goes_on": true},
 	],
 	# Where a rainbow ends gold comes up.
+	# The light catches something small.
+	"twinkles": [
+		{"tones": "glass", "many": 5, "shape": "ball", "reach": 0.5, "low": 0.0, "way": "up", "speed": 0.0, "over": 0.3, "life": [0.16, 0.34], "wide": [5, 5], "tone": -1.0, "picture": "star"},
+		{"tones": "glass", "many": 6, "shape": "ball", "reach": 0.6, "low": 0.0, "way": "up", "speed": [0.0, 0.2], "over": 0.35, "life": [0.16, 0.5], "wide": [1, 1], "tone": [-1.0, 0.6]},
+	],
 	"rainbow end": [
 		{"tones": "gold", "many": 26, "shape": "disc", "reach": 0.45, "way": "up", "speed": [0.3, 1.1], "life": [0.7, 1.5], "wide": [8, 8], "tone": [-0.6, 0.8], "curl": [0.08, 0.6], "picture": "spark", "goes_on": true},
 		{"tones": "gold", "many": 30, "shape": "ring", "reach": 0.5, "way": "up", "speed": [0.2, 0.7], "life": [0.4, 0.9], "wide": [2, 1], "tone": [-0.4, 1.2], "whirl": 0.35, "goes_on": true},

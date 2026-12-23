@@ -6,7 +6,7 @@ extends Node3D
 
 const FOLDERS := ["res://magic/", "res://matter/", "res://flecks/"]
 ## These are also drawn as many at once, which counts as another shader.
-const AS_MANY := ["smoke", "petal", "plant", "vine_leaf", "ice", "mud_prints"]
+const AS_MANY := ["smoke", "petal", "plant", "vine_leaf", "ice", "mud_prints", "fairy_lights"]
 ## In front of the camera and under the ground.
 const PLACE := Vector3(0, -1.2, -5.0)
 ## The sizes that the seven elements are cast in, beside the usual one.
