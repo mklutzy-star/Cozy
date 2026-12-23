@@ -201,13 +201,12 @@ const ALL := {
 	],
 	"splinters": [
 		{"tones": "wood", "many": 13, "shape": "ball", "reach": 0.07, "way": "up", "cone": 1.0, "speed": [1.0, 3.6], "lift": [0.5, 1.8], "falls": 9.8, "springs": 0.25, "life": [0.5, 0.9], "wide": [2, 1], "tone": [0.4, 2.4], "tail": 3, "gap": 0.018},
-		{"tones": "wood", "many": 7, "shape": "ball", "reach": 0.07, "way": "up", "cone": 1.0, "speed": [0.8, 2.6], "lift": [0.6, 1.8], "falls": 9.8, "springs": 0.25, "life": [0.6, 1.0], "wide": [5, 5], "tone": [0.6, 1.8], "picture": "shard"},
+		{"tones": "wood", "many": 7, "shape": "ball", "reach": 0.07, "way": "up", "cone": 1.0, "speed": [0.8, 2.6], "lift": [0.6, 1.8], "falls": 9.8, "springs": 0.25, "life": [0.6, 1.0], "wide": [4, 4], "tone": [0.6, 1.8], "picture": "shard"},
 		{"tones": "wood", "many": 16, "shape": "ball", "reach": 0.08, "way": "up", "cone": 1.2, "speed": [0.6, 3.6], "lift": [0.3, 1.8], "falls": 9.8, "springs": 0.3, "life": [0.4, 0.8], "wide": [1, 1], "tone": [0.2, 2.6]},
 	],
 	"crumbs": [
 		{"tones": "stone", "many": 7, "shape": "ball", "reach": 0.05, "way": "up", "cone": 1.0, "speed": [0.6, 2.6], "lift": [0.3, 1.5], "falls": 9.8, "springs": 0.28, "life": [0.6, 1.0], "wide": [2, 1], "tone": [0.0, 1.8], "solid": true},
 		{"tones": "stone", "many": 18, "shape": "ball", "reach": 0.05, "way": "up", "cone": 1.2, "speed": [0.6, 3.2], "lift": [0.2, 1.6], "falls": 9.8, "springs": 0.3, "life": [0.4, 0.8], "wide": [1, 1], "tone": [-0.8, 1.8]},
-		{"tones": "fire", "many": 14, "shape": "ball", "reach": 0.03, "way": "up", "cone": 1.2, "speed": [1.4, 5.0], "falls": 9.8, "springs": 0.4, "life": [0.25, 0.55], "wide": [1, 1], "tone": [-1.0, 0.6], "darkens": 1.8, "tail": 2, "gap": 0.02},
 		{"tones": "stone", "many": 5, "shape": "ball", "reach": 0.06, "way": "up", "cone": 0.8, "speed": [0.3, 1.0], "drag": 2.0, "life": [0.35, 0.7], "wide": [3, 7], "tone": [-0.4, 0.8], "picture": PUFFS, "wears": true},
 	],
 	"straws": [

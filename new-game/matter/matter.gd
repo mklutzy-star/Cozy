@@ -492,6 +492,25 @@ func break_up(thing: Thing, push := Vector3.ZERO) -> void:
 		piece.apply_central_impulse((Vector3(out.x, 0.12, out.y) * 5.0 + push / weight * 0.6) * piece.mass)
 
 
+## Something is hit there, and what it is made of says what flies off: chips, sparks as well
+## if it is stone, and drops if it is wet.
+func chip(tags: Array, at: Vector3, big: float, out: Vector3) -> void:
+	var what := Tags.chips(tags)
+	if what:
+		add_child(Flecks.burst(what, at, big, out))
+	if Tags.mostly(tags) == "stone":
+		add_child(Flecks.burst("sparks", at, big * 0.6, out))
+	if tags.has("wet"):
+		add_child(Flecks.burst("splash", at, big * 0.6))
+
+
+## A brittle thing goes to crumbs, and everything it is made of flies about.
+func smash(thing: Thing) -> void:
+	for word: String in thing.facts.tags:
+		chip([word], thing.middle(), 0.4 + thing.half_size(), Vector3.UP)
+	remove(thing)
+
+
 # --- Shared -----------------------------------------------------------------
 
 ## The tags of what a ray has hit: what it is made of, what state it is in, and what is

@@ -21,6 +21,9 @@ const float SLAB = 2.0;
 /// Nearer to the eye than this they get smaller, so that none is ever seen bigger than from
 /// here, and nothing that flies past the camera hides what is going on.
 const float NEAR = 2.4;
+/// The grid itself is never nearer than this, also when the middle of the effect is behind
+/// the eye, so that no pixel gets huge.
+const float NEAREST = 1.2;
 
 const int PICTURE = 15;
 /// A square that is lit from above. The pictures come after it.
@@ -258,8 +261,8 @@ void vertex() {
 		// One right in front of the eye would hide everything.
 		is_there = is_there && seen.z < -0.7;
 		vec3 mid = (VIEW_MATRIX * vec4(middle, 1.0)).xyz;
-		mid.z = min(mid.z, -0.3);
-		float slab = min(mid.z + floor((seen.z - mid.z) / SLAB + 0.5) * SLAB, -0.3);
+		mid.z = min(mid.z, -NEAREST);
+		float slab = min(mid.z + floor((seen.z - mid.z) / SLAB + 0.5) * SLAB, -NEAREST);
 		float nearer = seen.z / slab;
 		vec2 anchor = mid.xy * slab / mid.z;
 		vec2 low = floor((seen.xy / nearer - anchor - size * 0.5) / PIXEL + 0.5) * PIXEL + anchor;

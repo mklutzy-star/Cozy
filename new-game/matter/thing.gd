@@ -12,8 +12,8 @@ const SWAYS := 9.0
 ## Jolt lets things sink two centimetres into the ground, so a blade counts as this thick to
 ## either side of its middle, in metres.
 const THIN := 0.02
-## How hard a blow has to be to break what is made of clay, in kg m/s. Nothing flies off
-## faster than this, in m/s.
+## How hard a blow has to be to break what is brittle, in kg m/s. Nothing flies off faster
+## than this, in m/s.
 const CRACKS := 0.8
 const FASTEST := 8.0
 
@@ -319,13 +319,18 @@ func stick() -> void:
 	freeze = true
 
 
-## Something hits it at this place, that way and so hard, in kg m/s. Clay breaks, what stands
-## fast sways, and what only leans or hangs somewhere comes off.
+## Something hits it at this place, that way and so hard, in kg m/s. What is brittle breaks,
+## what stands fast sways, and what only leans or hangs somewhere comes off.
 func knock(at: Vector3, way: Vector3, force: float) -> void:
 	var push := way * minf(force, FASTEST * mass)
-	if facts.has("breaks_into") and force > CRACKS:
-		Matter.current.break_up(self, push * 0.4)
-	elif facts.has("rooted"):
+	if Tags.number(facts.tags, "brittle") > 0.0 and force > CRACKS:
+		if facts.has("breaks_into"):
+			Matter.current.break_up(self, push * 0.4)
+		else:
+			Matter.current.smash(self)
+		return
+	Matter.current.chip(tags(), at, minf(0.7 + force * 0.04, 1.3), -way)
+	if facts.has("rooted"):
 		rock(way, force)
 	elif stuck <= 0.0:
 		freeze = false

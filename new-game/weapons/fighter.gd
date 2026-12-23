@@ -30,8 +30,8 @@ const HIGHEST := 0.5
 ## than usual to get to it, in metres.
 const BESIDE := 0.7
 const STRETCHES := 0.45
-## How far a shot can be aimed, in metres, and how near to a thing the crosshair has to be
-## for a quick one, in radians.
+## How far a shot can be aimed, in metres. The crosshair is on a thing if it is this near to
+## it, in radians.
 const FAR := 120.0
 const NEAR_IT := 0.03
 
@@ -271,10 +271,6 @@ func _go_on(delta: float) -> void:
 			STRIKES:
 				_strike_on(delta)
 			CHARGES:
-				var fills: float = _facts.fills
-				if _charged < fills and _charged + delta >= fills:
-					# It is as strong as it gets, and the tip of it says so.
-					Matter.current.add_child(Flecks.burst("glint", bearing.place.global_transform * _tip()))
 				_charged += delta
 				_aim_at_something()
 		_tilt = move_toward(_tilt, _pitch, delta * 8.0)
@@ -282,6 +278,10 @@ func _go_on(delta: float) -> void:
 	if doing != RESTS:
 		_heading = lerp_angle(_heading, _goal, 1.0 - exp(-delta * TURNS))
 	_show(delta)
+	var fills: float = _facts.fills
+	if doing == CHARGES and not still and _charged >= fills and _charged - delta < fills:
+		# It is as strong as it gets, and the tip of it says so.
+		Matter.current.add_child(Flecks.burst("glint", bearing.place.global_transform * _tip()))
 	if doing == STRIKES and not still and _time > was:
 		_strike_through(delta, was, blend, tilt)
 	_stood = player.model.global_transform
@@ -495,10 +495,10 @@ func _aim_at_something() -> void:
 	var found := _nearest(reach + _go + STRETCHES)
 	var low := 0.0
 	if found:
-		var to := found.middle() - _shoulders()
+		var to: Vector3 = found.middle - _shoulders()
 		var away := Vector2(to.x, to.z).length()
 		_goal = atan2(-to.x, -to.z)
-		_go = clampf(away - found.girth() - reach * 0.75, 0.0, _go + STRETCHES)
+		_go = clampf(away - (found.girth as float) - reach * 0.75, 0.0, _go + STRETCHES)
 		low = atan2(to.y, maxf(away - _go, 0.3))
 	else:
 		var seen := Aim.from(player)
@@ -507,20 +507,31 @@ func _aim_at_something() -> void:
 	_pitch = clampf(low, _lowest(), HIGHEST)
 
 
-## The nearest thing in the way that they strike, for as far as they get.
-func _nearest(reach: float) -> Thing:
-	var best: Thing = null
-	var least := INF
+## What they strike at, for as far as they get: what the crosshair is on, or else the nearest
+## in the way that they turn to. Its middle, and how far that is from its side. Empty if
+## there is nothing.
+func _nearest(reach: float) -> Dictionary:
+	var all: Array[Dictionary] = []
 	for one in Matter.current.things:
-		if not one.is_inside_tree() or one.mass < 0.05:
-			continue
-		var to := one.middle() - _shoulders()
-		var away := Vector2(to.x, to.z).length() - one.girth()
-		if away > reach or to.y > 1.0 or to.y < -1.6:
-			continue
+		if one.is_inside_tree() and one.mass > 0.05:
+			all.append({middle = one.middle(), girth = one.girth(), big = one.half_size()})
+	for piece in Furnishings.in_reach(_shoulders(), reach + 0.5):
+		var size := piece.box.size
+		all.append({middle = piece.place * piece.box.get_center(), girth = minf(size.x, size.z) / 2.0, big = size.length() / 2.0})
+	var aim := Aim.from(player)
+	var best := {}
+	var least := INF
+	for one in all:
+		var to: Vector3 = one.middle - _shoulders()
+		var away := Vector2(to.x, to.z).length() - (one.girth as float)
 		var aside := absf(angle_difference(_goal, atan2(-to.x, -to.z)))
-		if aside < BESIDE and away + aside * 2.0 < least and Matter.current.ray(_shoulders(), one.middle(), Matter.GROUND).is_empty():
-			least = away + aside * 2.0
+		if away > reach or to.y > 1.0 or to.y < -1.6 or aside > BESIDE:
+			continue
+		var seen: Vector3 = one.middle - aim.eye
+		var off := seen.angle_to(aim.way)
+		var score := off - 1.0 if off < NEAR_IT + atan((one.big as float) * 0.6 / seen.length()) else away + aside * 2.0
+		if score < least and Matter.current.ray(_shoulders(), one.middle as Vector3, Matter.GROUND).is_empty():
+			least = score
 			best = one
 	return best
 
@@ -551,6 +562,9 @@ func _mark() -> Vector3:
 	var from := aim.eye + aim.way * maxf((_shoulders() - aim.eye).dot(aim.way), 0.0)
 	var to := aim.eye + aim.way * FAR
 	var seen := Matter.current.ray(from, to, Matter.GROUND | Matter.SMALL | Matter.BIG)
+	var small := Furnishings.first_met(from, seen.position as Vector3 if seen else to, 0.01)
+	if small:
+		return small.at
 	if doing != CHARGES and _move != _charge and not (seen and seen.collider is Thing):
 		var found := aim.pick(Aim.FAR, func(one: Thing) -> bool: return one.mass > 0.05, NEAR_IT)
 		if found:

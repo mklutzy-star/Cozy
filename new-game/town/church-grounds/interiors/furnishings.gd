@@ -57,6 +57,8 @@ class Piece:
 	var loose: MeshInstance3D
 	var is_open := false
 	var flame: Flame
+	## What it belongs to.
+	var building: Furnishings
 
 	func middle() -> Vector3:
 		return where * box.get_center()
@@ -79,6 +81,14 @@ class Piece:
 	func is_bare() -> bool:
 		return facts.tags.has("tallow") and not facts.tags.has("glass")
 
+	## Where a line from one place to another gets to it, or this near to it. Null if it doesn't.
+	func met_by(from: Vector3, to: Vector3, near: float) -> Variant:
+		var inside := place.affine_inverse()
+		var at: Variant = box.grow(near).intersects_segment(inside * from, inside * to)
+		if at == null:
+			return null
+		return place * (at as Vector3)
+
 	## True if a spot is this near its flame, or on it if it is a stove or a grate.
 	func feels(at: Vector3, near: float) -> bool:
 		return wick().distance_to(at) < near or (facts.has("fire") and box.grow(0.1).has_point(place.affine_inverse() * at))
@@ -90,6 +100,8 @@ var _lights: Array[Piece] = []
 ## Everyone who could reach something in here is inside this box.
 var _around := AABB()
 var _rooms: Dictionary[String, MeshInstance3D] = {}
+## Rooms that something has gone from, so that they have to be drawn anew.
+var _changed: Dictionary[String, bool] = {}
 ## The ones with no roof, which are always in the sun.
 var _outdoors: Array[String] = []
 var _lamps: Array[OmniLight3D] = []
@@ -172,26 +184,60 @@ static func find(id: String) -> Dictionary:
 
 # --- Things that get knocked about -------------------------------------------------------
 
-## Whatever small thing stands there to be taken comes off its table, and is loose in the
-## world. Returns how many did.
-static func come_loose(at: Vector3, reach: float, kilos: float) -> int:
-	var count := 0
+## The small things that stand within reach of a place, there to be taken.
+static func in_reach(at: Vector3, reach: float) -> Array[Piece]:
+	var found: Array[Piece] = []
 	for body in all:
 		if not body._around.has_point(at):
 			continue
-		var rooms: Dictionary[String, bool] = {}
 		for piece in body.pieces:
-			var middle := piece.place * piece.box.get_center()
-			if piece.gone or piece.facts.act != "take" or (piece.facts.get("kg", 1.0) as float) > kilos or middle.distance_to(at) > reach or not body._is_clear(at + Vector3.UP * 0.4, middle):
+			if not piece.gone and piece.facts.act == "take" and (piece.place * piece.box.get_center()).distance_to(at) <= reach:
+				found.append(piece)
+	return found
+
+
+## The first of them that a line from one place to another gets to, or this near to, as
+## {piece, at}. Empty if it gets to none.
+static func first_met(from: Vector3, to: Vector3, by: float) -> Dictionary:
+	var first := {}
+	var least := INF
+	for body in all:
+		if not body._around.intersects_segment(from, to):
+			continue
+		for piece in body.pieces:
+			if piece.gone or piece.facts.act != "take":
 				continue
-			var thing := body._as_thing(piece)
-			thing.freeze = false
-			piece.gone = true
-			rooms[piece.room] = true
+			var at: Variant = piece.met_by(from, to, by)
+			if at != null and from.distance_to(at as Vector3) < least:
+				least = from.distance_to(at as Vector3)
+				first = {"piece": piece, "at": at}
+	return first
+
+
+## Those within reach that aren't too heavy come off their tables. Returns how many did.
+static func come_loose(at: Vector3, reach: float, kilos: float) -> int:
+	var count := 0
+	for piece in in_reach(at, reach):
+		if (piece.facts.get("kg", 1.0) as float) <= kilos and piece.building._is_clear(at + Vector3.UP * 0.4, piece.place * piece.box.get_center()):
+			piece.building.let_loose(piece)
 			count += 1
-		for room in rooms:
-			body._draw_room(room)
 	return count
+
+
+## From now on it is loose in the world.
+func let_loose(piece: Piece) -> Thing:
+	var thing := _as_thing(piece)
+	piece.gone = true
+	if _changed.is_empty():
+		_draw_changed.call_deferred()
+	_changed[piece.room] = true
+	return thing
+
+
+func _draw_changed() -> void:
+	for room in _changed:
+		_draw_room(room)
+	_changed.clear()
 
 
 func _on_heated(at: Vector3) -> void:
@@ -417,6 +463,7 @@ func _exit_tree() -> void:
 
 func _add(note: Dictionary) -> void:
 	var piece := Piece.new()
+	piece.building = self
 	piece.id = note.id
 	piece.model = note.model
 	piece.facts = DATA.data.models[note.model]

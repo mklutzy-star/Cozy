@@ -74,6 +74,8 @@ func _physics_process(delta: float) -> void:
 	var from := global_position
 	_going.y -= FALLS * delta
 	var to := from + _going * delta
+	if _meets_small_things(from, to):
+		return
 	var past: Array[RID] = []
 	for tries in 6:
 		var hit := Matter.current.ray(from, to, Matter.GROUND | Matter.SMALL | Matter.BIG, past)
@@ -87,6 +89,16 @@ func _physics_process(delta: float) -> void:
 	basis = Basis.looking_at(_going.normalized())
 
 
+## What stands on tables has nothing solid to it until something hits it.
+func _meets_small_things(from: Vector3, to: Vector3) -> bool:
+	var first := Furnishings.first_met(from, to, 0.01)
+	if first.is_empty() or Matter.current.ray(from, first.at as Vector3, Matter.GROUND | Matter.BIG):
+		return false
+	var piece: Furnishings.Piece = first.piece
+	_meets({position = first.at, normal = to.direction_to(from), collider = piece.building.let_loose(piece)})
+	return true
+
+
 ## It has met something. True if it goes on through it.
 func _meets(hit: Dictionary) -> bool:
 	var at: Vector3 = hit.position
@@ -97,13 +109,12 @@ func _meets(hit: Dictionary) -> bool:
 			leaf.building.break_pane(leaf, at + way)
 			return true
 	Furnishings.come_loose(at, 0.2, 0.5)
-	var what := Tags.chips(tags)
-	if what:
-		Matter.current.add_child(Flecks.burst(what, at, 0.6, hit.normal as Vector3))
 	Matter.current.add_child(Flecks.burst("strikes", at, 0.55))
 	var thing := hit.collider as Thing
 	if thing:
 		thing.knock(at, way, _facts.push as float * _strength)
+	else:
+		Matter.current.chip(tags, at, 0.6, hit.normal as Vector3)
 	if _facts.has("model") and Tags.most(tags, "hard") == 0.0 and not (thing and thing.is_queued_for_deletion()):
 		_stick_in(hit.collider as Node3D, at + way * DEEP)
 	elif _facts.has("model"):

@@ -9,15 +9,16 @@
 		"creeps": "1 if a fire goes on from there to the ground beside it. Grass does that.",
 		"chips": "The effect that shows what flies off it when it is hit: one of those in flecks/fleck_recipes.gd.",
 		"hard": "1 if an arrow breaks on it instead of sticking in it.",
-		"gives": "1 if a blade goes on through it."
+		"gives": "1 if a blade goes on through it.",
+		"brittle": "1 if a blow breaks it. A thing goes by what it mostly is."
 	},
 	"made of": {
 		"wood": {"weighs": 600, "burns": 25, "catches": 6, "flame": 0.4, "feeds": 14, "chips": "splinters"},
 		"iron": {"weighs": 3000, "chips": "sparks", "hard": 1, "about": "Also tin and steel. It glows when it is hot."},
 		"brass": {"weighs": 8500, "chips": "sparks", "hard": 1, "about": "Also copper, bronze, gold and silver. It glows when it is hot."},
 		"stone": {"weighs": 2600, "chips": "crumbs", "hard": 1, "about": "Also slate, plaster and limewash."},
-		"clay": {"weighs": 1900, "chips": "crumbs, stone as brick", "hard": 1, "about": "Also brick, roof tiles and china."},
-		"glass": {"weighs": 2500, "chips": "crumbs, stone as glass", "hard": 1},
+		"clay": {"weighs": 1900, "chips": "crumbs, stone as brick", "hard": 1, "brittle": 1, "about": "Also brick, roof tiles and china."},
+		"glass": {"weighs": 2500, "chips": "crumbs, stone as glass", "hard": 1, "brittle": 1},
 		"cloth": {"weighs": 500, "burns": 6, "catches": 2, "flame": 0.12, "feeds": 6, "chips": "fluff", "gives": 1, "about": "Also wool, thread and rope."},
 		"leather": {"weighs": 850, "burns": 12, "catches": 4, "flame": 0.12, "feeds": 8, "chips": "fluff, cloud as earth"},
 		"paper": {"weighs": 800, "burns": 3, "catches": 1, "flame": 0.12, "feeds": 4, "chips": "fluff", "gives": 1},
@@ -25,7 +26,7 @@
 		"plant": {"weighs": 500, "burns": 3, "catches": 1, "flame": 0.12, "feeds": 5, "chips": "leaves", "gives": 1, "about": "What grows, and leaves and fruit."},
 		"soil": {"weighs": 1500, "feeds": 7, "creeps": 1, "chips": "clods", "about": "Also sand. Out of doors it has grass on it, and that is what burns."},
 		"water": {"weighs": 1000, "chips": "splash", "gives": 1, "about": "Also in a tub, a font or a kettle."},
-		"ice": {"weighs": 917, "chips": "crumbs, stone as ice", "hard": 1, "about": "Also snow."},
+		"ice": {"weighs": 917, "chips": "crumbs, stone as ice", "hard": 1, "brittle": 1, "about": "Also snow."},
 		"tallow": {"weighs": 900, "chips": "crumbs, stone as snow", "about": "Also beeswax. It burns by its wick."},
 		"feather": {"weighs": 300, "burns": 3, "catches": 1, "flame": 0.12, "feeds": 3, "chips": "fluff", "gives": 1}
 	},

@@ -9,15 +9,17 @@ enum {NOTHING, STRUCK, STOPPED}
 const WIDE := 0.1
 ## A blade that is this deep in a wall stops. With less it scrapes along.
 const DEEP := 0.24
+## Things on tables are looked for this far round them.
+const AROUND := 3.2
 ## What is no higher than this over their feet is the floor to them.
 const FLOOR := 0.35
 ## The wind of it, in m/s, and how far to the side that goes.
 const WIND := 6.0
 const WIND_WIDE := 0.35
-## Things on furniture that are this near to where it lands come loose, in metres.
-const JOLTS := 0.3
-## How much weight it knocks off a table, in kg.
-const KNOCKS := 0.5
+## How far from where it lands everything on a table jumps, in metres, and how heavy it can
+## be, in kg for each kg m/s of the blow.
+const JOLTS := 0.45
+const LIFTS := 0.1
 ## How far from it a slam is felt, in metres, and the wind of it, in m/s.
 const SLAM_REACH := 1.5
 const SLAM_WIND := 9.0
@@ -35,6 +37,8 @@ var _last_inner := Vector3.INF
 var _last_tip := Vector3.INF
 var _blade := CapsuleShape3D.new()
 var _query := PhysicsShapeQueryParameters3D.new()
+## What stands on tables and shelves within reach.
+var _on_tables: Array[Furnishings.Piece] = []
 var _blew := false
 var _scraped := 0.0
 
@@ -47,6 +51,7 @@ func _init(player: Player, weapon: Dictionary, move: Dictionary) -> void:
 	_query.shape = _blade
 	_query.collision_mask = Matter.SMALL | Matter.BIG
 	_query.exclude = [player.get_rid()]
+	_on_tables = Furnishings.in_reach(player.global_position + Vector3.UP, AROUND)
 
 
 ## The weapon is here now: the hand, and the two ends of what hits. Says whether it has hit
@@ -74,9 +79,15 @@ func _hit_things(inner: Vector3, tip: Vector3) -> int:
 	_blade.height = along.length() + WIDE * 2.0
 	_query.transform = Transform3D(Basis(Quaternion(Vector3.UP, along.normalized())), (inner + tip) / 2.0)
 	var met := NOTHING
+	var things: Array[Thing] = []
+	for piece in _on_tables:
+		if not piece.gone and piece.met_by(inner, tip, WIDE * 0.5) != null:
+			things.append(piece.building.let_loose(piece))
 	for found in _player.get_world_3d().direct_space_state.intersect_shape(_query, 8):
-		var thing := found.collider as Thing
-		if thing == null or _met.has(thing.get_instance_id()):
+		if found.collider is Thing:
+			things.append(found.collider)
+	for thing in things:
+		if _met.has(thing.get_instance_id()):
 			continue
 		_met[thing.get_instance_id()] = true
 		var at := Geometry3D.get_closest_point_to_segment(thing.middle(), inner, tip)
@@ -93,7 +104,6 @@ func _way_at(at: Vector3, inner: Vector3, tip: Vector3) -> Vector3:
 
 
 func _strike(thing: Thing, at: Vector3, way: Vector3) -> void:
-	_chips(thing.tags(), at, -way)
 	Matter.current.add_child(Flecks.burst("strikes", at, 0.8 + 0.4 * strength))
 	thing.knock(at, (way + _player.facing() * 0.35 + Vector3.UP * 0.25).normalized(), _facts.push as float * strength)
 
@@ -116,18 +126,18 @@ func _hit_the_world(grip: Vector3, tip: Vector3) -> int:
 	if tags.has("glass") and _break_glass(at):
 		_past.append(hit.rid)
 		return STRUCK
-	Furnishings.come_loose(at, JOLTS, KNOCKS * strength)
 	# A scrape along a wall throws something off every so often.
 	_scraped -= tip.distance_to(_last_tip)
 	if _scraped <= 0.0:
 		_scraped = 0.45
-		_chips(tags, at, normal)
+		Matter.current.chip(tags, at, 0.7 + 0.5 * strength, normal)
 	if is_floor or Tags.most(tags, "gives") > 0.0:
 		return NOTHING
 	var first := not _met.has(hit.collider.get_instance_id())
 	_met[hit.collider.get_instance_id()] = true
 	if first:
 		Matter.current.add_child(Flecks.burst("strikes", at + normal * 0.05, 0.8))
+		_jolt(at, JOLTS, _facts.push as float * strength)
 	if at.distance_to(tip) > DEEP:
 		return STOPPED
 	return STRUCK if first else NOTHING
@@ -159,15 +169,6 @@ func _wet(tip: Vector3) -> void:
 	Matter.current.add_child(Flecks.burst("splash", tip, 0.7))
 
 
-## What it is made of says what flies off it, and drops do if it is wet.
-func _chips(tags: Array, at: Vector3, out: Vector3) -> void:
-	var what := Tags.chips(tags)
-	if what:
-		Matter.current.add_child(Flecks.burst(what, at, 0.7 + 0.5 * strength, out))
-	if tags.has("wet"):
-		Matter.current.add_child(Flecks.burst("splash", at, 0.4 + 0.3 * strength))
-
-
 # --- Slams ----------------------------------------------------------------------------------
 
 ## The head of it comes down on the ground, and everything round there feels it.
@@ -177,22 +178,28 @@ func slam(head: Vector3) -> void:
 	if hit.is_empty():
 		return
 	var at: Vector3 = hit.position
-	var tags := Matter.current.tags_on(hit)
-	var force: float = _facts.push * strength
-	_chips(tags, at, Vector3.UP)
+	Matter.current.chip(Matter.current.tags_on(hit), at, 0.7 + 0.5 * strength, Vector3.UP)
 	Matter.current.add_child(Flecks.burst("slam", at, 0.7 + 0.5 * strength))
 	Matter.current.blow_out(at, SLAM_REACH * 1.6, SLAM_WIND * strength)
-	Furnishings.come_loose(at, SLAM_REACH, KNOCKS * strength)
 	for thing: Thing in Matter.current.things.duplicate():
 		var away := thing.middle() - at
-		if not thing.is_inside_tree() or away.length() > SLAM_REACH + thing.half_size():
-			continue
-		var share := 1.0 - 0.7 * clampf(away.length() / SLAM_REACH, 0.0, 1.0)
-		if away.length() < 0.45 + thing.half_size() * 0.5 and not _met.has(thing.get_instance_id()):
+		if thing.is_inside_tree() and away.length() < 0.45 + thing.half_size() * 0.5 and not _met.has(thing.get_instance_id()):
+			_met[thing.get_instance_id()] = true
 			_strike(thing, thing.middle(), (away.normalized() + Vector3.UP).normalized())
-		elif thing.facts.has("rooted"):
-			thing.rock(Vector3(away.x, 0, away.z).normalized(), force * share * 0.5)
+	_jolt(at, SLAM_REACH, _facts.push as float * strength)
+
+
+## The ground or a table jumps, and with it everything on it, as far as this.
+func _jolt(at: Vector3, reach: float, force: float) -> void:
+	Furnishings.come_loose(at, reach, LIFTS * force)
+	for thing in Matter.current.things:
+		var away := thing.middle() - at
+		if not thing.is_inside_tree() or _met.has(thing.get_instance_id()) or away.length() > reach + thing.half_size():
+			continue
+		var share := 1.0 - 0.7 * clampf(away.length() / reach, 0.0, 1.0)
+		var flat := Vector3(away.x, 0, away.z).normalized()
+		if thing.facts.has("rooted"):
+			thing.rock(flat, force * share * 0.5)
 		elif not thing.freeze:
-			# The ground jumps under it.
 			thing.sleeping = false
-			thing.apply_central_impulse((Vector3(away.x, 0, away.z).normalized() + Vector3.UP * 1.6) * minf(force * 0.35, 2.2 * thing.mass) * share)
+			thing.apply_central_impulse((flat + Vector3.UP * 1.6) * minf(force * 0.35, 2.2 * thing.mass) * share)
