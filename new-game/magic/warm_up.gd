@@ -10,16 +10,22 @@ const AS_MANY := ["smoke", "petal", "plant", "vine_leaf", "flecks", "ice", "trac
 ## In front of the camera and under the ground.
 const PLACE := Vector3(0, -1.2, -5.0)
 
+## How far it has come, from 0 to 1. The loading screen stays until it has done.
+var share := 0.0
+
 ## Holding on to these keeps them ready.
 var _kept: Array[Resource] = []
 
 
 func _ready() -> void:
+	add_to_group(Menu.GETTING_READY)
 	position = PLACE
 	for folder: String in FOLDERS:
 		for file in ResourceLoader.list_directory(folder):
 			if file.get_extension() in ["gdshader", "png"]:
 				_kept.append(load(folder + file))
+	var shaders := _kept.filter(func(thing: Resource) -> bool: return thing is Shader).size()
+	var drawn := 0
 	# Everything lit is drawn in another way once a lamp shines on it.
 	var lamp := OmniLight3D.new()
 	lamp.light_energy = 0.001
@@ -33,6 +39,8 @@ func _ready() -> void:
 			if thing.resource_path.get_file().get_basename() in AS_MANY:
 				_add_dot(MultiMeshInstance3D.new(), skin)
 			await get_tree().process_frame
+			drawn += 1
+			share = 0.9 * drawn / shaders
 	for bits: GeometryInstance3D in [Shapes.sparks(Vector3.ZERO, Color.WHITE, 1, 0.0, 0.1, 0.0001), Shapes.clods(Vector3.ZERO, Color.WHITE, 1, 0.0001, 0.0), Shapes.line([Color.WHITE, Color.WHITE], 0.0001, 0.5)]:
 		# One burst would be over, and freed, within a single slow frame.
 		if bits is CPUParticles3D:
@@ -43,6 +51,7 @@ func _ready() -> void:
 		bits.position.x += 0.5
 		await get_tree().process_frame
 	await get_tree().create_timer(0.5).timeout
+	share = 1.0
 	for child in get_children():
 		child.queue_free()
 

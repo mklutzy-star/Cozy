@@ -6,6 +6,7 @@ _Last updated 23 December 2026._
 
 ## In the game now
 
+- **Menu and loading screen:** the game opens with the church, seen from the street below its lychgate, and a Play button. The view drifts, rooks fly round the spire and the lantern flickers. After Play a bar with a percentage fills through three steps, each with its words: loading the island and the town, setting out the town, getting the magic ready. Then the church fades into the game. The church is a picture taken in the game, so retake it when the church changes (`tools/take_menu_picture.tscn`). The menu's two scripts must not name anything of the game, or the menu would have to wait for the game before it could be shown.
 - **Island:** the west half, with a crag, a pool, heather, beaches and northern cliffs.
 - **Harbour town:** the east half. Of its 379 buildings, 365 are still plain blocks (346 of them houses) without rooms. The wall, 17 towers, 3 gates, 10 archways, a quay, 5 jetties and 2 harbour arms are plain too.
 - **Church grounds:** a finished, textured church, nuns' house, maids' house, priest's house and orphanage at (252, -129), furnished from the ground floor to the attics. The church tower can be climbed to the belfry, and its clock on the south side really runs (`tower_clock.gd`; set `hours` once the game has its own time).
@@ -29,7 +30,7 @@ _Last updated 23 December 2026._
 - **Debug menu:** a Debug button at the top left. Its first tab puts a page together with taps, the second has 24 pages that are ready to cast, and the others give any item, sorted by kind. It is for testing and is left out of release builds. New items need adding to the list in `debug/debug_menu.gd`.
 - **Items:** a writing table in the market with the book, quill, ink, paper, a pot of slip, a plant, a candle, a lantern, a locket, thread and a broken jug, with a pail, a besom and a chair beside it. 8 hotbar slots and 24 in the bag.
 - **Physics:** Jolt moves things. Our own rules add fire, wind, floating and wetting, and our own water engine makes water flow, splash, pool and soak away.
-- **Start:** in the market, at (290, -12), facing north to the table.
+- **Start:** after the menu, in the market, at (290, -12), facing north to the table.
 
 ## How magic works
 
@@ -78,13 +79,13 @@ Nothing cancels out, and what is missing matters too: fire and water are steam, 
 
 ## Not in the game yet
 
-Furniture in the guildhall, the inn, the watch house and the detective's house, rooms in the castle and the ordinary houses, other characters, dialogue, clues, sound, saving where the detective is and what they carry, day and night, the mainland. What magic does with sounds, letters and other people waits for those. It has not been tested on a real tablet.
+Furniture in the guildhall, the inn, the watch house and the detective's house, rooms in the castle and the ordinary houses, other characters, dialogue, clues, sound, saving where the detective is and what they carry, a Continue button and settings on the menu, day and night, the mainland. What magic does with sounds, letters and other people waits for those. It has not been tested on a real tablet.
 
 Not decided yet by Jullien: what space should be called, and whether magic should ever work on living bodies.
 
 ## Still stand-ins
 
-The game's name, every place name, the name "waking ink", and the late Victorian period. The lore decides these.
+The game's name, every place name, the name "waking ink", and the late Victorian period. The lore decides these. The menu writes the game's name at the top left once the project's name is no longer "New Game".
 
 ## Measurements to use
 
@@ -97,7 +98,9 @@ The game's name, every place name, the name "waking ink", and the late Victorian
 
 | What | File |
 |---|---|
-| The whole scene | `main.tscn` |
+| The menu and the loading screen, which the game starts with | `menu/menu.tscn`, `menu/menu.gd`, `menu/menu_view.gd` |
+| The church on the menu, and how to take that picture again | `menu/church.jpg`, `tools/take_menu_picture.tscn` |
+| The whole game, which the menu loads | `main.tscn` |
 | Town positions, sizes and names | `town/town-plan.json` |
 | Town blocks | `town/town_builder.gd` |
 | Land shape and plants | `island/island_builder.gd` |
@@ -155,6 +158,9 @@ Run them from the `new-game` folder with Godot 4.8. Each says how many checks fa
 - `godot --headless --path . -s tests/test_mixes.gd`: every mix of elements with every symbol, in a few seconds.
 - `godot --headless --path . -s tests/test_looks.gd`: makes and frees the ball of every mix.
 - `godot --headless --fixed-fps 60 --path . -s tests/test_scenes.gd`: seventeen scenes in the real town, cast with the real button. `-- 4 13` runs only those two.
+- `godot --headless --path . -s tests/test_menu.gd`: starts the game as a player does, through the menu, a touch on Play and the bar.
+
+The first three open `main.tscn` themselves and never see the menu.
 
 Take a thing out of the world with `Matter.current.remove(thing)`, never with `queue_free()`. Godot can crash when something that Jolt still touches is freed.
 
