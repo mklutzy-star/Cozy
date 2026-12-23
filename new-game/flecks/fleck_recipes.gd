@@ -60,8 +60,9 @@ const TONES := {
 	"glass": ["ffffff", "f0fffa", "c4f0e4", "8fd6c8", "5aa89f", "2f6d6a"],
 	"lit ice": ["ffffff", "f7f0ff", "d8ccff", "a89cff", "7466ee", "33269e"],
 	"lit snow": ["c4f4ff", "8fe3ff", "46b9ff", "2f8bff", "2a5df2", "1b2f9e"],
+	"moss": ["a9b85e", "86a046", "668236", "4c6a2b", "385222", "263a1a"],
 }
-const ROWS: Array[String] = ["fire", "water", "air", "ice", "lightning", "nature", "earth", "smoke", "steam", "sand", "gold", "petals", "crust", "stone", "iron", "snow", "mud", "glass", "cloud", "soot", "rainbow", "brick", "lit ice", "lit snow"]
+const ROWS: Array[String] = ["fire", "water", "air", "ice", "lightning", "nature", "earth", "smoke", "steam", "sand", "gold", "petals", "crust", "stone", "iron", "snow", "mud", "glass", "cloud", "soot", "rainbow", "brick", "lit ice", "lit snow", "moss"]
 
 ## 1 is a tone lighter, 3 a tone darker.
 const DRAWN := {
@@ -504,9 +505,16 @@ const ALL := {
 	],
 	# Hot air that goes straight up and takes along whoever steps into it.
 	"draught": [
-		{"tones": "steam", "many": 60, "shape": "disc", "reach": 0.36, "low": 0.05, "way": "up", "speed": [3.4, 6.4], "life": [0.4, 0.85], "wide": [4, 11], "tone": [0.2, 1.6], "picture": PUFFS, "wears": true, "goes_on": true},
-		{"tones": "air", "many": 330, "shape": "jets", "jets": 3, "reach": 0.5, "way": "up", "speed": 5.0, "life": 0.8, "wide": [4, 1], "tone": -0.4, "darkens": 2.6, "whirl": 0.55, "winds": 1.25, "even": true, "goes_on": true},
-		{"tones": "fire", "many": 26, "shape": "disc", "reach": 0.4, "way": "up", "speed": [2.4, 5.0], "life": [0.4, 0.9], "wide": [2, 1], "tone": [-0.6, 1.0], "darkens": 2.0, "goes_on": true},
+		{"tones": "air", "many": 30, "shape": "disc", "reach": 0.62, "low": 0.1, "way": "up", "speed": [5.0, 8.0], "life": [0.4, 0.62], "wide": [2, 1], "tone": [-0.4, 1.0], "darkens": 1.6, "tail": 7, "gap": 0.02, "goes_on": true},
+		{"tones": "steam", "many": 44, "shape": "disc", "reach": 0.42, "low": 0.05, "way": "up", "speed": [3.4, 6.4], "life": [0.4, 0.8], "wide": [4, 12], "tone": [0.2, 1.8], "curl": [0.08, 0.8], "picture": PUFFS, "wears": true, "goes_on": true},
+		{"tones": "air", "many": 170, "shape": "jets", "jets": 1, "reach": 0.66, "way": "up", "speed": 4.2, "life": 0.8, "wide": [5, 1], "tone": -0.4, "darkens": 3.0, "whirl": 0.7, "winds": 2.5, "even": true, "goes_on": true},
+		{"tones": "fire", "many": 26, "shape": "disc", "reach": 0.4, "way": "up", "speed": [2.4, 5.0], "life": [0.4, 0.9], "wide": [2, 1], "tone": [-0.6, 1.0], "darkens": 2.0, "curl": [0.1, 1.0], "goes_on": true},
+	],
+	# Where it leaves the ground. The air round it is drawn in.
+	"draught's foot": [
+		{"tones": "steam", "many": 34, "shape": "disc", "reach": 0.7, "low": 0.08, "way": "up", "speed": [0.6, 2.4], "drag": 0.6, "life": [0.5, 0.9], "wide": [6, 13], "tone": [0.4, 2.0], "outer": 0.8, "picture": PUFFS, "rim": true, "wears": true, "goes_on": true},
+		{"tones": "air", "many": 18, "shape": "ring", "reach": 1.7, "hollow": 0.7, "low": 0.1, "way": "in", "life": [0.5, 0.8], "wide": [8, 8], "tone": [0.4, 1.8], "whirl": 0.35, "picture": "wisp", "goes_on": true},
+		{"tones": "fire", "many": 14, "shape": "disc", "reach": 0.45, "low": 0.05, "way": "up", "speed": [0.8, 2.2], "life": [0.3, 0.6], "wide": [3, 1], "tone": [-0.4, 1.0], "darkens": 2.4, "goes_on": true},
 	],
 	# All the rain at once.
 	"cloudburst": [
@@ -517,7 +525,8 @@ const ALL := {
 	],
 	"hail": [
 		{"tones": "smoke", "many": 90, "shape": "ball", "reach": 1.3, "flat": 0.32, "low": 3.2, "way": "any", "speed": [0.0, 0.2], "life": [1.3, 2.4], "wide": [9, 14], "tone": [0.6, 2.2], "whirl": 0.07, "picture": PUFFS, "rim": true, "wears": true, "goes_on": true},
-		{"tones": "ice", "many": 60, "shape": "disc", "reach": 1.2, "low": 3.0, "way": "down", "speed": [6.0, 8.0], "cone": 0.06, "falls": 9.8, "springs": 0.42, "life": [0.7, 1.1], "wide": [4, 3], "tone": [-0.4, 0.8], "solid": true, "goes_on": true},
+		{"tones": "ice", "many": 80, "shape": "disc", "reach": 1.25, "low": 3.0, "way": "down", "speed": [6.0, 8.0], "cone": 0.06, "falls": 9.8, "springs": 0.42, "life": [0.7, 1.1], "wide": [2, 2], "tone": [-0.8, 0.6], "solid": true, "goes_on": true},
+		{"tones": "snow", "many": 40, "shape": "disc", "reach": 1.25, "low": 3.0, "way": "down", "speed": [9.0, 11.0], "life": 0.28, "wide": [2, 1], "tone": [0.0, 1.6], "tail": 5, "gap": 0.012, "goes_on": true},
 		{"tones": "ice", "many": 60, "shape": "disc", "reach": 1.2, "way": "aside", "speed": [0.4, 1.8], "lift": [0.8, 2.4], "falls": 9.8, "life": [0.2, 0.5], "wide": [2, 1], "tone": [-0.8, 1.0], "goes_on": true},
 	],
 	# As a pinch of pollen goes up in a flame: all light, and nothing burns.
@@ -588,6 +597,17 @@ const ALL := {
 		{"tones": "mud", "many": 16, "shape": "disc", "reach": 1.05, "way": "aside", "speed": [0.1, 0.5], "lift": [0.8, 1.9], "falls": 9.8, "life": [0.3, 0.42], "wide": [2, 1], "tone": [-0.8, 0.8], "goes_on": true},
 	],
 	# Something comes up out of the ground, or rolls over it: crumbs, and a little dust.
+	# A hard lump comes down and bounces.
+	"chips": [
+		{"tones": "ice", "many": 9, "shape": "disc", "reach": 0.05, "way": "aside", "speed": [0.5, 1.9], "lift": [0.8, 2.3], "falls": 9.8, "springs": 0.3, "life": [0.3, 0.6], "wide": [2, 1], "tone": [-1.0, 0.8], "grows": false},
+		{"tones": "snow", "many": 5, "shape": "disc", "reach": 0.06, "low": 0.03, "way": "aside", "speed": [0.4, 1.2], "drag": 3.0, "life": [0.25, 0.5], "wide": [3, 7], "tone": [0.4, 1.6], "picture": PUFFS, "wears": true, "grows": false},
+	],
+	# A pane flies out of its frame. Its middle is a metre and a bit over where this plays.
+	"shatters": [
+		{"tones": "glass", "many": 34, "shape": "wall", "reach": 0.32, "low": 0.8, "tall": 0.8, "way": "ahead", "speed": [0.3, 2.6], "cone": 0.5, "lift": [0.0, 1.4], "falls": 9.8, "springs": 0.22, "life": [0.6, 1.1], "wide": [8, 8], "tone": [-0.8, 1.6], "picture": ["shard", "chip", "shard"]},
+		{"tones": "glass", "many": 60, "shape": "wall", "reach": 0.34, "low": 0.8, "tall": 0.8, "way": "ahead", "speed": [0.3, 3.4], "cone": 0.6, "lift": [0.0, 1.8], "falls": 9.8, "springs": 0.3, "life": [0.5, 1.2], "wide": [2, 1], "tone": [-1.0, 1.0]},
+		{"tones": "glass", "many": 7, "shape": "wall", "reach": 0.3, "low": 0.85, "tall": 0.7, "way": "up", "speed": 0.0, "over": 0.12, "life": [0.1, 0.18], "wide": [16, 16], "tone": -1.0, "picture": "star"},
+	],
 	"clods": [
 		{"tones": "earth", "many": 30, "shape": "disc", "reach": 0.32, "way": "aside", "speed": [0.2, 1.3], "lift": [0.9, 2.8], "falls": 9.8, "springs": 0.22, "life": [0.7, 1.2], "wide": [4, 3], "tone": [0.0, 1.6], "solid": true},
 		{"tones": "sand", "many": 14, "shape": "ring", "reach": 0.26, "way": "aside", "speed": [0.6, 1.6], "drag": 3.0, "life": [0.4, 0.8], "wide": [4, 8], "tone": [0.6, 1.8], "picture": PUFFS, "wears": true},
@@ -608,6 +628,18 @@ const ALL := {
 	"vent": [
 		{"tones": "steam", "many": 22, "shape": "disc", "reach": 0.26, "low": 0.1, "way": "up", "speed": [0.5, 1.1], "life": [0.9, 1.7], "wide": [4, 11], "tone": [0.0, 1.8], "darkens": -0.6, "curl": [0.12, 0.5], "picture": PUFFS, "wears": true, "goes_on": true},
 		{"tones": "water", "many": 16, "shape": "disc", "reach": 0.24, "low": 0.05, "way": "up", "speed": [0.7, 1.9], "cone": 0.35, "falls": 9.8, "life": [0.25, 0.5], "wide": [2, 1], "tone": [-1.0, 1.4], "goes_on": true},
+	],
+	# Small lights that go up among reeds, as the sea lights up where something stirs it.
+	"living lights": [
+		{"tones": "glass", "many": 34, "shape": "disc", "reach": 1.05, "low": 0.1, "tall": 1.1, "way": "up", "speed": [0.03, 0.2], "life": [1.4, 2.8], "wide": [1, 1], "tone": [-1.0, 0.8], "curl": [0.12, 0.5], "goes_on": true},
+		{"tones": "lit snow", "many": 12, "shape": "disc", "reach": 1.1, "low": 0.1, "tall": 0.9, "way": "up", "speed": [0.02, 0.14], "life": [1.6, 3.0], "wide": [2, 1], "tone": [-0.4, 1.4], "curl": [0.14, 0.4], "goes_on": true},
+		{"tones": "glass", "many": 5, "shape": "disc", "reach": 0.95, "low": 0.3, "tall": 0.9, "way": "up", "speed": 0.0, "life": [0.25, 0.5], "wide": [8, 8], "tone": [-1.0, 0.0], "picture": "spark", "goes_on": true},
+	],
+	# A bank of it that lies on the ground, wider than it is high, with thin ends that trail off.
+	"fog": [
+		{"tones": "steam", "many": 64, "shape": "disc", "reach": 0.98, "low": 0.16, "tall": 0.2, "way": "aside", "speed": [0.02, 0.1], "life": [2.2, 3.8], "wide": [12, 19], "tone": [1.0, 2.6], "curl": [0.06, 0.2], "picture": PUFFS, "wears": true, "goes_on": true},
+		{"tones": "steam", "many": 40, "shape": "disc", "reach": 0.8, "low": 0.3, "tall": 0.4, "way": "aside", "speed": [0.02, 0.14], "life": [2.0, 3.4], "wide": [10, 16], "tone": [0.2, 1.4], "curl": [0.08, 0.2], "picture": PUFFS, "wears": true, "goes_on": true},
+		{"tones": "steam", "many": 40, "shape": "ring", "reach": 1.2, "hollow": 0.2, "low": 0.07, "tall": 0.24, "way": "aside", "speed": [0.05, 0.3], "life": [1.6, 2.8], "wide": [8, 8], "tone": [1.4, 2.8], "picture": "wisp", "wears": true, "goes_on": true},
 	],
 	# The light catches something small.
 	"twinkles": [

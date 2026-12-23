@@ -31,8 +31,9 @@ var wide := WIDE
 ## A pillar has steep sides and a flat top to stand on. `wide` is how far its foot reaches
 ## from the middle.
 var pillar := false
-## Seconds that it takes to come up.
+## Seconds that it takes to come up, and to sink back.
 var rises_in := 0.7
+var sinks_in := 1.5
 ## It begins at this share of how wide it is, and spreads from there.
 var spreads_from := 1.0
 var is_molten := false
@@ -262,7 +263,7 @@ func sink() -> void:
 		spell.part(self)
 	# What grew on it has nothing to stand on any more.
 	Growth.clear(global_position + Vector3.UP * tall, wide * 0.8)
-	_move(position.y - tall - 0.3, 1.5).tween_callback(queue_free)
+	_move(position.y - tall - 0.3, sinks_in).tween_callback(queue_free)
 
 
 func _move(to: float, seconds: float) -> Tween:

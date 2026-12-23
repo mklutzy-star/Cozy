@@ -10,6 +10,11 @@ extends RefCounted
 
 ## Seconds that the leaves of the file stay if it has no number for it.
 const USUAL := 20.0
+## A whirl of sand that takes in more is never wider than this, in metres, nor drawn bigger, and
+## no cloud that is gone sooner than this many seconds has a dial.
+const WIDEST := 4.5
+const BIGGEST := 3.0
+const SHORT := 4.0
 ## Steam takes this much water with it, and rain, in litres.
 const TAKES := 5.0
 ## Plants up to this far from where a fire began catch from it.
@@ -53,6 +58,12 @@ static func stays(spot: Acts.Spot, with: Dictionary) -> float:
 
 ## Makes a cloud over a place, or makes the one that is there into this.
 static func cloud(spot: Acts.Spot, with: Dictionary) -> bool:
+	return new_cloud(spot, with) != null
+
+
+## The same, for whoever wants to do more with it. `looks` is an effect that it is drawn as, if
+## that isn't the one of its name.
+static func new_cloud(spot: Acts.Spot, with: Dictionary) -> Cloud:
 	var what: String = with.what
 	var matter := Matter.current
 	var ground := spot.below(9.0)
@@ -60,24 +71,33 @@ static func cloud(spot: Acts.Spot, with: Dictionary) -> bool:
 	at.y = maxf(at.y, matter.water_top(at))
 	var made := Cloud.new()
 	made.what = what
+	# Steam that somebody sends off goes low over the ground, as a bank of fog.
+	made.looks = with.get("looks", "fog" if what == "steam" and with.get("way", "") == "aim" else "")
 	made.reach = with.get("reach", maxf(spot.reach, 1.0))
-	var there := Cloud.over(spot.at) if Cloud.IS.has(what) else null
+	made.big = spot.big_of(made.looks if made.looks and made.looks != "fog" else what) * clampf(1.0 + (spot.reach - Cards.REACH) * 0.3, 1.0, 1.8)
+	var there := Cloud.over(spot.at) if Cloud.IS.has(what) or what == "downpour" else null
 	if there:
 		at = there.global_position
 		made.reach = with.get("reach", there.reach)
-		there.finish()
+		if with.has("wider"):
+			made.reach = minf(there.reach * (with.wider as float), WIDEST)
+			made.big = minf(there.big * made.big, BIGGEST)
+		there.finish(true)
+	elif with.has("wider"):
+		made.free()
+		return null
 	made.seconds = stays(spot, with) if what != "snow cloud" or with.has("stays") else 3.0 * spot.long
-	made.big = spot.big_of(what) * clampf(1.0 + (spot.reach - Cards.REACH) * 0.3, 1.0, 1.8)
 	if what == "blizzard":
 		# It is as wide as what it hides.
 		made.big = maxf(made.big, made.reach / Cloud.STORM_IS_WIDE)
-	if with.get("way", "") == "wind":
+	if with.has("way"):
 		var speed := (with.far as float) / made.seconds if with.has("far") else with.get("goes", Cloud.DRIFTS) as float
-		made.drift = Cloud.WIND * minf(speed, Cloud.FASTEST)
+		made.drift = (SkyActs.sent(spot) if with.way == "aim" else Cloud.WIND) * minf(speed, Cloud.FASTEST)
 	made.hard = spot.hard
 	made.caster = spot.caster
 	made.hud = spot.hud
-	made.spell = spot.after_line(made.seconds)
+	# What only pours for a moment has no dial.
+	made.spell = spot.after_line(made.seconds) if made.seconds > SHORT else null
 	made.position = at
 	match what:
 		"steam":
@@ -94,8 +114,15 @@ static func cloud(spot: Acts.Spot, with: Dictionary) -> bool:
 			var live := LiveWater.at_spot(spot.at)
 			if live:
 				live.finish()
+		"sandstorm":
+			# A dune that nothing holds goes up in it again.
+			var dune := Mound.at_spot(spot.at) as Dune
+			if dune:
+				dune.blow_away()
 	spot.world.add_child(made)
-	return true
+	if with.get("way", "") == "aim":
+		SkyActs.see_off(made)
+	return made
 
 
 ## Lays snow, ash, dust or sand on the ground, which comes from the middle outwards. With
@@ -103,11 +130,16 @@ static func cloud(spot: Acts.Spot, with: Dictionary) -> bool:
 static func cover(spot: Acts.Spot, with: Dictionary) -> bool:
 	if with.what == "nothing":
 		return GroundActs.uncover(spot)
+	if with.get("thick", 0.0) >= Dune.HEAPS:
+		return Dune.bury(spot, with)
 	var ground := spot.below(6.0)
 	if ground.is_empty() or spot.is_open_water():
 		return false
 	var what: String = with.what
 	var reach := maxf(with.get("reach", maxf(spot.reach, 1.0)), 0.6)
+	if spot.raised is Dune:
+		# It lies round the foot of it as well.
+		reach = maxf(reach, spot.raised.wide + 0.6)
 	if what == "snow":
 		for blaze in Matter.current.blazes:
 			if blaze.is_burning() and blaze.global_position.distance_to(ground.position) < reach:
@@ -130,6 +162,8 @@ static func charge(spot: Acts.Spot, with: Dictionary) -> bool:
 	if seconds == INF:
 		# Only ice keeps it for good.
 		return LitIce.keep(spot)
+	if spot.rule.get("on", "") == "storm cloud":
+		return SkyActs.puddles_live(spot, seconds)
 	if not Acts.is_there("water", spot) and not Acts.is_there("mud", spot):
 		if not spot.brings("water"):
 			return false
@@ -266,7 +300,7 @@ static func turn(spot: Acts.Spot, with: Dictionary) -> bool:
 ## those that stand here already.
 static func _stones_at(spot: Acts.Spot) -> Array[Mound]:
 	if not is_instance_valid(spot.raised):
-		return raised_near(spot, 0.4)
+		return raised_near(spot, 0.4).filter(func(one: Mound) -> bool: return not one is Dune)
 	var stones: Array[Mound] = [spot.raised]
 	return stones
 
@@ -414,20 +448,24 @@ static func open(spot: Acts.Spot, with: Dictionary) -> bool:
 ## What can break does: with "cracked" only what has a crack already, or is brittle, and
 ## with "stone" clay and stone. A stone that a spell has raised splits in two.
 static func break_it(spot: Acts.Spot, with: Dictionary) -> bool:
+	if with.get("what") is Array:
+		return SkyActs.break_panes(spot, with)
 	var count := 0
 	for thing in spot.things(with.get("reach", maxf(spot.reach, 0.5) + 0.3)):
 		if thing.facts.has("breaks_into") and Reactions.takes(with, thing.tags()):
-			_shatter(thing, spot)
+			shatter(thing, spot)
 			count += 1
 	if with.get("what", "") == "stone":
 		for stone in raised_near(spot, 0.3):
+			if stone is Dune:
+				continue
 			_split(stone, spot)
 			count += 1
 	return count > 0
 
 
 ## It falls into the pieces that it is made of. Somebody can mend it again.
-static func _shatter(thing: Thing, spot: Acts.Spot) -> void:
+static func shatter(thing: Thing, spot: Acts.Spot) -> void:
 	var at := thing.global_position
 	var home := thing.home
 	var pieces: Array = thing.facts.breaks_into
@@ -498,6 +536,14 @@ static func grow_what(spot: Acts.Spot, with: Dictionary) -> bool:
 			return _mushrooms(spot, with)
 		"mushroom steps":
 			return MushroomSteps.grow_up(spot, with)
+		"glow reeds":
+			return SkyActs.glow_reeds(spot, with)
+		"moss and ferns":
+			return SkyActs.moss_and_ferns(spot, with)
+		"flowers":
+			return SkyActs.flower_rain(spot, with)
+		"beach grass":
+			return SkyActs.beach_grass(spot, with)
 	return false
 
 

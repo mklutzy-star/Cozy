@@ -15,6 +15,9 @@ var feet: Vector3
 var point: Vector3
 ## What the ray hit: {position, normal, collider}, or empty.
 var hit: Dictionary
+## The cloud that hangs before all of that, and where the crosshair is on it. Null if none does.
+var cloud: Cloud
+var cloud_at := Vector3.INF
 
 
 static func from(player: Player) -> Aim:
@@ -27,6 +30,10 @@ static func from(player: Player) -> Aim:
 	var start := aim.eye + aim.way * maxf((aim._chest() - aim.eye).dot(aim.way), 0.0)
 	aim.hit = Matter.current.ray(start, start + aim.way * FAR, Matter.GROUND | Matter.BIG)
 	aim.point = aim.hit.position if aim.hit else start + aim.way * FAR
+	var before := Cloud.in_the_way(start, aim.point)
+	if before:
+		aim.cloud = before.cloud
+		aim.cloud_at = before.at
 	return aim
 
 

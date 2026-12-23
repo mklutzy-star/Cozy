@@ -60,7 +60,7 @@ var _last_at := Vector3.INF
 ## Where a line would go from here: {at, lands, label, color, things, reach}. `lands` has
 ## one entry for each that leaves the hand at once: {hit, points, to}. A hit is
 ## {position, normal, collider}, {position, water} on open water, or only {position} in
-## the air.
+## the air. On a cloud it is the place under that, and `up` where it goes in.
 static func look(its_line: SpellLine, caster: Player, aim: Aim) -> Dictionary:
 	var lands: Array[Dictionary] = []
 	match its_line.how:
@@ -84,7 +84,7 @@ static func look(its_line: SpellLine, caster: Player, aim: Aim) -> Dictionary:
 					var under := Matter.current.ray(there + Vector3.UP * 4.0, there + Vector3.DOWN * 8.0, Matter.GROUND | Matter.BIG)
 					if under:
 						there = _or_water(under).position
-				lands.append(_way(its_line.flies(), from, there, its_line, caster))
+				lands.append(_way(its_line.flies(), from, there, its_line, caster, aim.cloud if turn == 0.0 else null))
 	var middle: Dictionary = lands[0].hit
 	var reach := its_line.steps[0].reach()
 	var things: Array[Thing] = []
@@ -128,6 +128,8 @@ static func _touched(its_line: SpellLine, aim: Aim) -> Dictionary:
 	if seen:
 		return {position = seen.middle(), normal = Vector3.UP, collider = seen}
 	var chest := aim.feet + Vector3.UP * 1.2
+	if aim.cloud and chest.distance_to(aim.cloud_at) <= far + 0.4:
+		return aim.cloud.met_at(aim.cloud_at)
 	var wet := aim.on_water()
 	if wet.is_finite() and chest.distance_to(wet) <= far + 0.4:
 		return {position = wet, water = true}
@@ -141,6 +143,8 @@ static func _touched(its_line: SpellLine, aim: Aim) -> Dictionary:
 ## Where a throw is aimed: under the crosshair, or as far that way as it flies.
 static func _thrown_to(its_line: SpellLine, caster: Player, aim: Aim) -> Vector3:
 	var far := its_line.reach()
+	if aim.cloud and aim.away(aim.cloud_at) <= far:
+		return Vector3(aim.cloud.global_position.x, aim.cloud_at.y, aim.cloud.global_position.z)
 	var wet := aim.on_water()
 	if wet.is_finite() and aim.away(wet) <= far:
 		return wet
@@ -154,14 +158,25 @@ static func _thrown_to(its_line: SpellLine, caster: Player, aim: Aim) -> Vector3
 	return _or_water(under).position if under else out
 
 
-## The way that one element takes to a place, and what it lands on: {hit, points, to}.
-static func _way(element: String, from: Vector3, to: Vector3, its_line: SpellLine, caster: Player) -> Dictionary:
+## The way that one element takes to a place, and what it lands on: {hit, points, to, into}.
+## `into` is the cloud that it is thrown at, if that is what it is.
+static func _way(element: String, from: Vector3, to: Vector3, its_line: SpellLine, caster: Player, into: Cloud) -> Dictionary:
 	var past: Array[RID] = [caster.get_rid()]
 	if SpellLine.is_at_once(element):
-		var hit := Matter.current.ray(from, to + from.direction_to(to) * 0.3, Flight.SOLID, past)
-		return {hit = hit if hit else {position = to}, points = PackedVector3Array([from, hit.position if hit else to]), to = to}
-	var seen := Flight.foreseen(Flight.thrown(element, from, to, its_line.goes().has("straight"), its_line.reach(), past))
-	return {hit = seen.hit, points = seen.points, to = to}
+		var hit := _at_once(from, to, past, into)
+		return {hit = hit, points = PackedVector3Array([from, hit.get("up", hit.position)]), to = to, into = into}
+	var going := Flight.thrown(element, from, to, its_line.goes().has("straight"), its_line.reach(), past)
+	going.into = into
+	var seen := Flight.foreseen(going)
+	return {hit = seen.hit, points = seen.points, to = to, into = into}
+
+
+## What lightning strikes on its way to a place.
+static func _at_once(from: Vector3, to: Vector3, past: Array[RID], into: Cloud) -> Dictionary:
+	var hit := Matter.current.ray(from, to if into else to + from.direction_to(to) * 0.3, Flight.SOLID, past)
+	if hit:
+		return hit
+	return into.met_at(to) if into else {position = to}
 
 
 # --- Casting it -----------------------------------------------------------------------------
@@ -267,23 +282,24 @@ func _touch() -> void:
 	if SpellLine.is_at_once(line.flies()):
 		Acts.drawn_to(line.flies(), spot)
 	if line.beats.any(func(beat: SpellLine.Beat) -> bool: return SpellLine.is_at_once(beat.element)):
-		world.add_child(Flecks.between("bolt", _hand(), spot.at, Acts.BIG[_strongest()]))
+		world.add_child(Flecks.between("bolt", _hand(), spot.seen_at, Acts.BIG[_strongest()]))
 	_land(spot)
 
 
 func _throw(from: Vector3, landing: Dictionary) -> void:
 	var past: Array[RID] = [player.get_rid()]
 	var to: Vector3 = landing.to
+	var into := landing.into as Cloud if is_instance_valid(landing.into) else null
 	if SpellLine.is_at_once(line.flies()):
 		# Lightning doesn't fly. It is there.
-		var hit := Matter.current.ray(from, to + from.direction_to(to) * 0.3, Flight.SOLID, past)
-		var spot := _place(hit if hit else {position = to}, from.direction_to(to) * 40.0)
+		var spot := _place(_at_once(from, to, past, into), from.direction_to(to) * 40.0)
 		Acts.drawn_to(line.flies(), spot)
-		world.add_child(Flecks.between("bolt", _hand(), spot.at, Acts.BIG[_strongest()]))
+		world.add_child(Flecks.between("bolt", _hand(), spot.seen_at, Acts.BIG[_strongest()]))
 		_landed(spot)
 		return
 	var flight := Flight.new()
 	flight.going = Flight.thrown(line.flies(), from, to, line.goes().has("straight"), line.reach(), past)
+	flight.going.into = into
 	flight.big = Acts.BIG[_strongest()]
 	flight.with = line.rides()
 	flight.landed.connect(func(hit: Dictionary, way: Vector3) -> void:
@@ -464,13 +480,13 @@ func _show_hit(element: String, spot: Acts.Spot, big: float) -> void:
 	var ahead := Vector3(spot.way.x, 0.0, spot.way.z)
 	if ahead.length() < 0.1:
 		ahead = player.facing()
-	world.add_child(Flecks.burst("hit " + element, spot.at, big, spot.normal, ahead))
+	world.add_child(Flecks.burst("hit " + element, spot.seen_at, big, spot.normal, ahead))
 	_flash(element, spot)
 
 
 func _flash(element: String, spot: Acts.Spot) -> void:
 	var light: Dictionary = Cards.of(element).light
-	world.add_child(Shapes.flash(spot.at + spot.normal * 0.4, LineMarks.color(element), (light.flash as float) * (1.0 + 0.3 * spot.hard), light.shines as float, 0.3))
+	world.add_child(Shapes.flash(spot.seen_at + spot.normal * 0.4, LineMarks.color(element), (light.flash as float) * (1.0 + 0.3 * spot.hard), light.shines as float, 0.3))
 	if spot.hard > 0 and spot.at.distance_to(player.global_position) < 8.0:
 		player.arm().shake(0.025 * spot.hard)
 

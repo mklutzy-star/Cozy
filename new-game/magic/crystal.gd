@@ -89,13 +89,7 @@ func _shape(part: MeshInstance3D, hull: ConvexPolygonShape3D) -> void:
 				tool.add_vertex(point)
 	tool.generate_normals()
 	part.mesh = tool.commit()
-	if _ice == null:
-		_ice = StandardMaterial3D.new()
-		_ice.vertex_color_use_as_albedo = true
-		_ice.vertex_color_is_srgb = true
-		_ice.roughness = 0.35
-		_ice.metallic_specular = 0.6
-	skin = _ice
+	skin = paint()
 	var points := PackedVector3Array()
 	for n in 12:
 		var out := Vector2.from_angle(TAU * n / 12.0) * _stands
@@ -111,6 +105,17 @@ func _shape(part: MeshInstance3D, hull: ConvexPolygonShape3D) -> void:
 		rim.shape = low
 		rim.position.y = low.height * 0.5 - 0.3
 		add_child(rim)
+
+
+## What ice looks like: the tones are in the corners of its mesh.
+static func paint() -> StandardMaterial3D:
+	if _ice == null:
+		_ice = StandardMaterial3D.new()
+		_ice.vertex_color_use_as_albedo = true
+		_ice.vertex_color_is_srgb = true
+		_ice.roughness = 0.35
+		_ice.metallic_specular = 0.6
+	return _ice
 
 
 func stands_within() -> float:

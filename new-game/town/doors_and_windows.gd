@@ -14,6 +14,12 @@ const REACH := 2.2
 ## How near to one steam has to burst to blow it open.
 const BURSTS := 0.8
 const THICK := 0.08
+## Seconds until somebody has put new glass in, if nobody is this near then, in metres.
+const MENDED_IN := 600.0
+const LOOKS_AGAIN := 60.0
+const NOBODY_NEAR := 25.0
+## The pieces of a pane come down this much below its middle.
+const PIECES := 1.2
 
 static var all: Array[DoorsAndWindows] = []
 
@@ -38,6 +44,10 @@ class Leaf:
 	var is_open: bool
 	## 0 is shut, 1 is open.
 	var swung: float
+	## Its glass is gone, and only its lead is left.
+	var is_broken := false
+	## What it belongs to.
+	var building: DoorsAndWindows
 	var blocker := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 
@@ -51,6 +61,7 @@ var leaves: Array[Leaf] = []
 ## Everyone who could reach one of them is inside this box.
 var _around := AABB()
 var _materials: Array[ShaderMaterial] = []
+var _glass: Array[ShaderMaterial] = []
 ## Whoever last used one, so that it doesn't shut on them.
 var _player: Player
 
@@ -83,7 +94,7 @@ static func pick(aim: Aim) -> Dictionary:
 				var off := (spot - aim.eye).angle_to(aim.way)
 				if off < least and aim.away(spot) < REACH and absf(spot.y - aim.feet.y - 1.2) < 1.4 and body._is_clear(spot, aim):
 					least = off
-					best = {"body": body, "leaf": leaf, "name": leaf.title, "action": "Close" if leaf.is_open else "Open"}
+					best = {"body": body, "leaf": leaf, "name": "Broken " + leaf.title.to_lower() if leaf.is_broken else leaf.title, "action": "Close" if leaf.is_open else "Open"}
 	return best
 
 
@@ -133,7 +144,7 @@ func burst(at: Vector3) -> bool:
 	var best: Leaf = null
 	var least := BURSTS
 	for leaf in leaves:
-		var away := (global_transform * (leaf.hinge + leaf.across / 2.0 + Vector3.UP * leaf.tall / 2.0)).distance_to(at) - leaf.tall / 2.0
+		var away := _middle(leaf).distance_to(at) - leaf.tall / 2.0
 		if not leaf.is_open and away < least:
 			least = away
 			best = leaf
@@ -148,10 +159,57 @@ static func fly_open(with: Dictionary, at: Vector3, reach: float, player: Player
 		if not those.reaches(at, reach):
 			continue
 		for leaf in those.leaves:
-			var middle := those.global_transform * (leaf.hinge + leaf.across / 2.0 + Vector3.UP * leaf.tall / 2.0)
-			if Reactions.takes(with, leaf.tags) and not leaf.is_open and middle.distance_to(at) < reach + leaf.tall / 4.0 and those.use(leaf, player):
+			if Reactions.takes(with, leaf.tags) and not leaf.is_open and those._middle(leaf).distance_to(at) < reach + leaf.tall / 4.0 and those.use(leaf, player):
 				count += 1
 	return count
+
+
+## Every pane within reach of a place that this act breaks, the nearest first.
+static func panes_near(with: Dictionary, at: Vector3, reach: float) -> Array[Leaf]:
+	var found: Array[Leaf] = []
+	for those in all:
+		if those.reaches(at, reach):
+			found.append_array(those.leaves.filter(func(leaf: Leaf) -> bool:
+				return not leaf.is_broken and those._middle(leaf).distance_to(at) < reach + leaf.tall / 2.0 and Reactions.takes(with, leaf.tags)))
+	found.sort_custom(func(one: Leaf, other: Leaf) -> bool:
+		return one.building._middle(one).distance_squared_to(at) < other.building._middle(other).distance_squared_to(at))
+	return found
+
+
+## The glass flies out of it, towards this place. Somebody mends it, much later.
+func break_pane(leaf: Leaf, towards: Vector3) -> void:
+	if leaf.is_broken:
+		return
+	leaf.is_broken = true
+	_show_broken()
+	var out := global_basis * leaf.across.cross(Vector3.UP).normalized()
+	var middle := global_transform * (leaf.hinge + leaf.edge() / 2.0 + Vector3.UP * leaf.tall / 2.0)
+	Matter.current.add_child(Flecks.burst("shatters", middle + Vector3.DOWN * PIECES, clampf(leaf.tall, 0.75, 1.5), Vector3.UP, out if out.dot(towards - middle) > 0.0 else -out))
+	_mend_later(leaf, MENDED_IN)
+
+
+func _mend_later(leaf: Leaf, seconds: float) -> void:
+	await get_tree().create_timer(seconds, false).timeout
+	var eye := get_viewport().get_camera_3d()
+	if eye and eye.global_position.distance_to(_middle(leaf)) < NOBODY_NEAR:
+		_mend_later(leaf, LOOKS_AGAIN)
+		return
+	leaf.is_broken = false
+	_show_broken()
+
+
+func _show_broken() -> void:
+	var which := PackedFloat32Array()
+	which.resize(96)
+	for n in leaves.size():
+		which[n] = float(leaves[n].is_broken)
+	for glass in _glass:
+		glass.set_shader_parameter("broken", which)
+
+
+## The middle of a leaf when it is shut.
+func _middle(leaf: Leaf) -> Vector3:
+	return global_transform * (leaf.hinge + leaf.across / 2.0 + Vector3.UP * leaf.tall / 2.0)
 
 
 func _physics_process(delta: float) -> void:
@@ -186,6 +244,7 @@ func _physics_process(delta: float) -> void:
 func _read(notes: Array, building: String) -> void:
 	for note: Dictionary in notes:
 		var leaf := Leaf.new()
+		leaf.building = self
 		leaf.kind = note.kind
 		leaf.tags = BuildingTags.of_leaf(building, leaves.size(), leaf.kind)
 		leaf.blocker.set_meta("tags", leaf.tags)
@@ -226,6 +285,8 @@ func _dress(building: Node3D) -> void:
 			after.set_shader_parameter("picture", before.albedo_texture)
 			part.set_surface_override_material(surface, after)
 			_materials.append(after)
+			if is_glass:
+				_glass.append(after)
 
 
 func _show_turns() -> void:

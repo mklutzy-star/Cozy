@@ -17,8 +17,9 @@ uniform float burnt = 0.0;
 // How much of the frost on them is left. One plant thaws before another, and
 // each from its foot up.
 uniform float frost = 0.0;
-// Flowers of the night shine by themselves.
+// Flowers of the night shine by themselves, in this tone.
 uniform float glow = 0.0;
+uniform vec3 glow_tone = vec3(0.70, 0.78, 1.0);
 
 varying flat float which;
 varying flat float flat_down;
@@ -73,7 +74,7 @@ void fragment() {
 	ALBEDO = for_screen(color) * 0.7;
 	// Petals are what is not green.
 	float petal = smoothstep(0.02, 0.2, max(leaf.r, leaf.b) - leaf.g);
-	EMISSION = for_screen(mix(leaf.rgb, vec3(0.70, 0.78, 1.0), 0.3) * mix(0.16, 1.0, petal) * glow * (1.0 - max(wither, burnt)));
+	EMISSION = for_screen(mix(leaf.rgb, glow_tone, 0.3) * mix(0.16, 1.0, petal) * glow * (1.0 - max(wither, burnt)));
 	ROUGHNESS = 1.0;
 }
 

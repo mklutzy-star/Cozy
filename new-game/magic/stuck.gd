@@ -1,14 +1,18 @@
 class_name Stuck
 extends Node
-## Squares that stick to a thing for a while: pollen, or snow. They turn and move with it,
-## and are gone when their time is up, or when somebody picks it up. On a person it is only
-## seen now and then, as a glint.
+## Squares that stick to a thing for a while: pollen, snow, moss or mud. They turn and move with
+## it, and are gone when their time is up, or when somebody picks it up. Water washes mud off.
+## What falls or grows lies on top of a thing more than at its sides. On a person it is only seen now and then: pollen as a glint, and mud as it drips off them.
 
 ## Seconds between two looks at whether it is still there.
 const LOOKS_EVERY := 0.05
 ## This many squares on a thing that is this long, and never more than so many.
 const FOR_EACH_METRE := 160.0
 const MOST := 220
+## Of these there is this share of all the places at its sides and under it.
+const LIES_ON_TOP := {"moss": 0.16, "snow": 0.1}
+## What is seen of it on a person, by its tones, and how big. The rest glints.
+const ON_A_PERSON := {"mud": ["clods, earth as mud, sand as mud", 0.25]}
 ## Seconds from one glint on a person to the next, and how tall and wide a person is.
 const GLINTS_EVERY := 0.7
 const PERSON := Vector2(0.28, 1.6)
@@ -46,6 +50,8 @@ static func off(what: Node3D, its_tones: String) -> void:
 
 
 func _ready() -> void:
+	if tones == "mud":
+		Matter.current.doused.connect(_on_doused)
 	_thing = get_parent() as Thing
 	if _thing == null:
 		return
@@ -62,10 +68,16 @@ func _places() -> PackedVector3Array:
 		return places
 	var to_thing := _thing.global_transform.affine_inverse() * _thing.mesh.global_transform
 	var many := clampi(roundi(_thing.half_size() * 2.0 * FOR_EACH_METRE), 24, MOST)
-	@warning_ignore("integer_division")
-	var triangles := faces.size() / 3
+	# As much of it on each triangle as that is large.
+	var sums := PackedFloat32Array()
+	var sum := 0.0
+	for k in range(0, faces.size(), 3):
+		var across := (faces[k + 1] - faces[k]).cross(faces[k + 2] - faces[k])
+		var up := (to_thing.basis * across).normalized().y
+		sum += across.length() * (1.0 if absf(up) > 0.5 else LIES_ON_TOP.get(tones, 1.0) as float)
+		sums.append(sum)
 	for n in many:
-		var k := (randi() % triangles) * 3
+		var k := mini(sums.bsearch(randf() * sum), sums.size() - 1) * 3
 		var one := randf()
 		var other := randf()
 		if one + other > 1.0:
@@ -88,11 +100,21 @@ func _process(delta: float) -> void:
 		if _since > GLINTS_EVERY:
 			_since = 0.0
 			var out := Vector2.from_angle(randf() * TAU) * PERSON.x
-			Matter.current.add_child(Flecks.burst("twinkles, glass as " + tones, (get_parent() as Node3D).global_position + Vector3(out.x, randf() * PERSON.y, out.y), 0.25))
+			var seen: Array = ON_A_PERSON.get(tones, ["twinkles, glass as " + tones, 0.25])
+			Matter.current.add_child(Flecks.burst(seen[0], (get_parent() as Node3D).global_position + Vector3(out.x, randf() * PERSON.y, out.y), seen[1]))
 		return
 	if _since > LOOKS_EVERY:
 		_since = 0.0
 		_follow()
+
+
+func _on_doused(at: Vector3, near: float) -> void:
+	var rain := Cloud.pouring_on(at)
+	if Matter.current.water.is_mud(at) or rain and rain.tint.y > 0.0:
+		# More of the same.
+		return
+	if at.distance_to((get_parent() as Node3D).global_position) < near + 0.4:
+		get_parent().remove_child(self)
 
 
 func _follow() -> void:

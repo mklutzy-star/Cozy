@@ -5,7 +5,8 @@ extends Node3D
 ## Lightning never flies: it is there at once. How fast each of them goes is on its card.
 
 ## Where it ended: {position, normal, collider} on something solid, {position, water} on
-## open water, and only {position} when its way ended in the air. `way` is how it was going.
+## open water, and only {position} when its way ended in the air. Where it went into a cloud
+## that is the place under the cloud, and `up` is where in the air. `way` is how it was going.
 signal landed(hit: Dictionary, way: Vector3)
 
 ## Thrown straight and fast, it is this many times as fast, and nothing pulls it down.
@@ -34,6 +35,8 @@ class Going:
 	var gone := 0.0
 	## What it passes through: whoever threw it.
 	var past: Array[RID] = []
+	## The cloud that it was thrown at. It ends in there.
+	var into: Cloud
 
 	## One step on. Returns nothing while it is on its way, and then where it ended.
 	func step(seconds: float) -> Dictionary:
@@ -49,6 +52,8 @@ class Going:
 		if hit:
 			at = hit.position
 			return hit
+		if is_instance_valid(into) and into.holds(at):
+			return into.met_at(at)
 		var top := matter.water_top(at)
 		if at.y < top:
 			at.y = top

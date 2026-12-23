@@ -30,6 +30,8 @@ const LEVEL := 2.5
 ## So many lumps fly off all round, no further than `far`. Where one lands, `then` happens.
 ## With `every` it is a volcano that throws them, again and again.
 static func throw_it(spot: Acts.Spot, with: Dictionary) -> bool:
+	if with.what == "hail":
+		return Hail.fall(spot, with)
 	if with.has("every"):
 		var cone := spot.raised as Volcano
 		if cone:
@@ -117,13 +119,13 @@ static func _comes_down(spot: Acts.Spot, with: Dictionary, hit: Dictionary, way:
 
 # --- Pushed ---------------------------------------------------------------------------------
 
-## The ways that a push can have beside straight on and outwards: "up" out of the ground, time
-## after time, "round" in a whirl, and "aim" for the one thing that is met, which goes where
-## the spell went.
+## The ways that a push can have beside straight on and outwards: "up" in a draught, or out of
+## the ground, time after time, "round" in a whirl, and "aim" for the one thing that is met,
+## which goes where the spell went.
 static func push(spot: Acts.Spot, with: Dictionary) -> bool:
 	match with.way:
 		"up":
-			return with.has("every") and Geyser.open(spot, with)
+			return Geyser.open(spot, with) if with.has("every") else Draught.shoot_up(spot, with)
 		"round":
 			return Whirlwind.let_down(spot, with)
 		"aim":
@@ -195,11 +197,15 @@ static func prints(spot: Acts.Spot, with: Dictionary) -> bool:
 
 # --- Light ----------------------------------------------------------------------------------
 
-## Something that is there shines from now on: every twig of what sleeps, or the ice that has
-## lightning in it.
+## Something that is there shines from now on: every twig of what sleeps, the ice that has
+## lightning in it, or the reeds that have come up.
 static func light(spot: Acts.Spot, with: Dictionary) -> bool:
 	if with.get("at", "") == "every twig":
 		return FairyLights.hang(spot, with.reach)
+	var reeds := Growth.at_spot(spot.at)
+	if reeds and reeds.glows:
+		reeds.shines_on = with.reach
+		return true
 	var ice := Left.at_spot(spot.at, "lit ice") as LitIce
 	if ice:
 		ice.shine(with.reach)

@@ -36,6 +36,10 @@ var _scenes: Array[Array] = [
 	["Mud meets the other elements: a bog, dust, hard ground, a root of glass, a field", _on_mud],
 	["A sheet of ice meets the other elements: a flood, thick ice, a sweep, frost flowers, grit", _on_an_ice_sheet],
 	["Snow meets the other elements: a blizzard, blocks, snowdrops, a snowball", _on_snow],
+	["Live water and steam meet the other elements: arcs, reeds that glow, a hot draught, warm rain, fog, a hothouse", _on_live_water_and_steam],
+	["A rain cloud meets the other elements, and is aimed at in the sky: a cloudburst, on its way, petals, mud", _on_a_rain_cloud],
+	["A storm meets the other elements: fire, live rain, hail on a window, the great strike, a ring, a stone", _on_a_storm_cloud],
+	["A whirl of sand meets the other elements: wide, still, dry lightning, a dune, buried", _on_a_sandstorm],
 ]
 
 
@@ -1464,3 +1468,232 @@ func _on_snow() -> void:
 	await _wait(2.5)
 	check(balls.size() == 1 and is_instance_valid(balls[0]) and (balls[0] as Node3D).global_position.distance_to(at) > 2.0, "it rolls off (%.1f m)" % ((balls[0] as Node3D).global_position.distance_to(at) if balls and is_instance_valid(balls[0]) else 0.0))
 	check(lay.distance_to(jug.global_position) > 0.3 or not jug.is_inside_tree(), "and the jug that was in its way went with it, or was pushed off")
+
+
+## Counts the bolts that there are in so many seconds.
+func _bolts(seconds: float) -> int:
+	var seen := [0]
+	var watch := func(node: Node) -> void: seen[0] += int(node is Flecks and (node as Flecks).recipe.begins_with("bolt"))
+	node_added.connect(watch)
+	await _wait(seconds)
+	node_added.disconnect(watch)
+	return seen[0]
+
+
+func _on_live_water_and_steam() -> void:
+	var at := await _mix(0, "touch water lightning")
+	await _wait(1.0)
+	var lamp := _put("lantern", at + Vector3(1.6, 0.0, -1.2))
+	_put("pail", at + Vector3(-1.9, 0.0, -1.3))
+	await _wait(0.3)
+	check(_lands("lightning", at) == "Arcs", "Live water and lightning: arcs")
+	var first := await _bolts(0.6)
+	var after := await _bolts(3.6)
+	check(first == 2 and after >= 2, "one jumps to each piece of iron, and later more of them (%d, then %d)" % [first, after])
+	check(lamp.lit, "a lamp is lit by it")
+	at = await _mix(1, "touch water lightning")
+	await _wait(1.0)
+	check(_lands("nature", at) == "Glow reeds", "Live water and nature: reeds that glow")
+	await _wait(1.8)
+	var reeds := Growth.at_spot(at)
+	check(reeds != null and reeds.glows and reeds.get_children().any(func(one: Node) -> bool: return one is Glow and (one as Glow).energy > 1.0), "they give light")
+	check(LiveWater.at_spot(at) == null, "the water is safe")
+	at = await _mix(2, "touch fire water")
+	await _wait(1.2)
+	var chair := _put("chair", at + Vector3(0.1, 0.2, 0.0))
+	check(_lands("fire", at) == "Hot draught", "Steam and fire: a hot draught")
+	_player.global_position = at + Vector3(0.0, 0.1, 0.3)
+	_player.velocity = Vector3.ZERO
+	var high := 0.0
+	var chair_high := 0.0
+	for n in 24:
+		await _wait(0.1)
+		high = maxf(high, _player.global_position.y - at.y)
+		chair_high = maxf(chair_high, chair.global_position.y - at.y)
+	check(high > 6.0 and high < 9.5, "who steps into it goes up to the roofs (%.1f m)" % high)
+	check(chair_high > 3.0, "and so does a chair (%.1f m)" % chair_high)
+	var fastest := [0.0]
+	check(await _until(func() -> bool:
+		fastest[0] = minf(fastest[0], _player.velocity.y)
+		return _player.is_on_floor(), 13.0) and fastest[0] > -4.0, "and comes down softly (%.1f m a second at most)" % -fastest[0])
+	at = await _mix(3, "touch fire water")
+	await _wait(1.2)
+	check(_lands("water", at) == "Warm rain", "Steam and water: warm rain")
+	await _wait(3.0)
+	check(_litres_at(at) > 6.0 and Cloud.over(at) == null, "it comes down, and then it is over (%.1f litres)" % _litres_at(at))
+	at = await _mix(4, "touch fire water")
+	await _wait(1.2)
+	check(_lands("air", at) == "Drifting fog", "Steam and air: fog that goes where it is sent")
+	await _wait(3.0)
+	var fog: Cloud = Cloud.all[-1] if Cloud.all else null
+	check(fog != null and fog.what == "steam" and at.z - fog.global_position.z > 3.0, "it is off that way (%.1f m)" % (at.z - fog.global_position.z if fog else 0.0))
+	if fog:
+		_player.global_position = _ground(Vector2(fog.global_position.x, fog.global_position.z)) + Vector3.UP * 0.1
+		await _wait(0.1)
+	check(_player.veiled > 0.0, "who walks in it isn't seen")
+	at = await _mix(5, "touch fire water")
+	await _wait(1.2)
+	chair = _put("chair", at + Vector3(0.7, 0.0, -0.4))
+	await _wait(0.3)
+	check(_lands("nature", at) == "Hothouse", "Steam and nature: a hothouse")
+	await _wait(1.0)
+	var moss := Growth.at_spot(at)
+	check(moss != null and moss.is_mossy and Stuck.is_on(chair, "moss"), "moss and ferns on the ground, and moss on what stands there")
+
+
+func _on_a_rain_cloud() -> void:
+	var at := await _mix(6, "touch water air")
+	await _wait(1.0)
+	var jug := _put("jug", at + Vector3(0.4, 0.0, -0.3))
+	await _wait(0.3)
+	var lay := jug.global_position
+	var before := _litres()
+	check(_lands("water", at) == "Cloudburst", "Rain cloud and water: a cloudburst")
+	await _wait(2.6)
+	check(_litres() - before > 34.0, "forty litres at once (%.0f)" % (_litres() - before))
+	check(jug.global_position.distance_to(lay) > 0.25, "the wave takes a jug along (%.1f m)" % jug.global_position.distance_to(lay))
+	# The crosshair on the cloud itself, with nothing but the sky behind it.
+	at = await _mix(10, "touch water air")
+	await _wait(0.4)
+	await _stand(_field(10) + Vector2(0, 3.0))
+	var cloud: Cloud = Cloud.all[-1]
+	await _look_at(cloud.global_position + Vector3.UP * 3.0)
+	var aim := Aim.from(_player)
+	check(aim.cloud == cloud, "A cloud in the sky can be aimed at")
+	var line := BookPages.made_of(_marks("throw air")).read()
+	var hit: Dictionary = LineCast.look(line, _player, aim).lands[0].hit
+	check(hit.has("up") and (hit.up as Vector3).y - at.y > 2.0 and Vector2(hit.position.x - cloud.global_position.x, hit.position.z - cloud.global_position.z).length() < 0.1, "what is thrown there goes in, and does its work under it")
+	await _cast("throw air", cloud.global_position + Vector3.UP * 3.0)
+	await _wait(1.6)
+	cloud = Cloud.all[-1] if Cloud.all else null
+	check(cloud != null and cloud.what == "rain cloud" and cloud.drift.z < -1.2 and cloud.seconds > 50.0, "Rain cloud and air: it is sent on its way for a minute")
+	await _stop_all()
+	at = await _mix(8, "touch water air")
+	await _wait(6.4)
+	var there := Cloud.all[-1].global_position
+	check(_lands("nature", there) == "Flower rain", "Rain cloud and nature: flowers")
+	await _wait(1.6)
+	var wet := _litres()
+	check(Growth._all.size() >= 2 and Growth.at_spot(there) != null, "they come up under it, and where it has been (%d beds)" % Growth._all.size())
+	await _wait(1.0)
+	check(_litres() <= wet + 0.1 and Cloud.over(there) == null, "it rains petals now, and nothing gets wet of them")
+	at = await _mix(9, "touch water air")
+	await _wait(1.0)
+	check(_lands("earth", at) == "Mud rain", "Rain cloud and earth: mud")
+	_player.global_position = at + Vector3(0.0, 0.1, 0.7)
+	await _wait(3.4)
+	check(_wet_at(at, true) > 12, "mud lies there (in %d of 24 places)" % _wet_at(at, true))
+	check(Stuck.is_on(_player, "mud"), "and sticks to whoever stood in it")
+	await _stand(_field(9) + Vector2(0, 2.5))
+	await _cast("self water")
+	await _wait(0.6)
+	check(not Stuck.is_on(_player, "mud"), "until water washes it off")
+
+
+func _on_a_storm_cloud() -> void:
+	var at := await _mix(10, "touch air lightning")
+	await _wait(0.2)
+	var chair := _put("chair", at + Vector3(0.5, 0.0, -0.4))
+	await _wait(0.2)
+	check(_lands("fire", at) == "Fire strikes", "Storm and fire: it strikes with fire")
+	await _wait(1.6)
+	check(chair.lit or chair.burning >= 0.0, "the tallest thing that burns is alight")
+	check(_cloud_at(at) == "storm cloud", "and it goes on")
+	await _stop_all()
+	at = await _mix(11, "touch air lightning")
+	await _wait(0.2)
+	check(_lands("water", at) == "Thunder rain", "Storm and water: live rain")
+	await _wait(2.6)
+	check(LiveWater.at_spot(at) != null and Cloud.over(at) == null, "its puddles are live")
+	await _stop_all()
+	at = await _mix(12, "touch air lightning")
+	await _wait(0.2)
+	var jug := _put("jug", at + Vector3(0.2, 0.0, -0.2))
+	await _wait(0.2)
+	check(_lands("ice", at) == "Hail", "Storm and ice: hail")
+	await _wait(4.4)
+	var up := (_nodes_of(Hail)[0] as Hail)._lumps.filter(func(lump: Hail.Lump) -> bool: return not lump.is_down)
+	check(up.is_empty(), "every lump is down (%d are not)" % up.size())
+	check(Frost.covers(at, 0.5) or jug.frozen > 0.0 or Matter.current.water.is_frozen(at), "and it is cold there")
+	# At a house: the first window that hangs over open ground.
+	var pane := _a_window()
+	await _stand(Vector2(pane.at.x + pane.out.x * 1.4, pane.at.z + pane.out.z * 1.4), atan2(pane.out.x, pane.out.z), (pane.at as Vector3).y)
+	await _cast("touch air lightning", pane.at)
+	await _wait(0.2)
+	_lands("ice", pane.at)
+	await _wait(2.0)
+	check((pane.leaf as DoorsAndWindows.Leaf).is_broken, "its lumps break a window")
+	await _stop_all()
+	at = await _mix(13, "touch air lightning")
+	await _wait(0.2)
+	check(_lands("lightning", at) == "The great strike", "Storm and lightning: the great strike")
+	await _wait(0.8)
+	check(Left.at_spot(at, "hole") != null and Cloud.over(at) == null, "all of it in one, and a hole in the ground")
+	check(Matter.current.blazes.any(func(blaze: Blaze) -> bool: return blaze.is_burning() and blaze.global_position.distance_to(at) < 1.5), "that burns")
+	at = await _mix(14, "touch air lightning")
+	await _wait(0.2)
+	check(_lands("nature", at) == "Mushroom ring", "Storm and nature: a ring of mushrooms")
+	await _wait(7.6)
+	var middle := Cloud.all[-1].global_position if Cloud.all else at
+	var ring := Mushrooms.all.filter(func(one: Mushrooms) -> bool: return Vector2(one.global_position.x - middle.x, one.global_position.z - middle.z).length() < 4.5)
+	check(ring.size() >= 3 and _cloud_at(middle) == "storm cloud", "one place after the other (%d so far)" % ring.size())
+	await _stop_all()
+	at = await _mix(15, "touch air lightning")
+	await _wait(0.2)
+	check(_lands("earth", at) == "Lightning stone", "Storm and earth: a lightning stone")
+	await _wait(1.8)
+	check(Mound.all.any(func(stone: Mound) -> bool: return stone.global_position.distance_to(at) < 2.5 and MagnetStone.on(stone) != null), "the stone that it struck is a magnet")
+
+
+## A window that has open ground before it: {at, out, leaf}. `at` is on the ground, 1.3 m off.
+func _a_window() -> Dictionary:
+	for those in DoorsAndWindows.all:
+		for leaf in those.leaves:
+			if not Reactions.takes({do = "break", what = "glass"}, leaf.tags):
+				continue
+			var middle := those._middle(leaf)
+			for side: float in [-1.0, 1.0]:
+				var out := (those.global_basis * leaf.across.cross(Vector3.UP)).normalized() * side
+				var under := _hit(middle + out * 1.3, middle + out * 1.3 + Vector3.DOWN * 2.6)
+				if under and absf((under.position as Vector3).y - Matter.current.ground_height(under.position)) < 0.2 and _hit(middle + out * 0.4, middle + out * 6.0).is_empty() and _hit(middle + out * 1.3, middle + out * 1.3 + Vector3.UP * 12.0).is_empty():
+					return {at = under.position, out = out, leaf = leaf}
+	return {}
+
+
+func _on_a_sandstorm() -> void:
+	var at := await _mix(0, "touch air earth")
+	await _wait(1.0)
+	var wide := Cloud.over(at).reach
+	check(_lands("air", at) == "Twice as wide", "Sandstorm and air: twice as wide")
+	await _wait(0.3)
+	check(is_equal_approx(Cloud.over(at).reach, minf(wide * 2.0, MoreActs.WIDEST)), "it reaches twice as far (%.1f m)" % Cloud.over(at).reach)
+	at = await _mix(1, "touch air earth")
+	await _wait(1.0)
+	check(_lands("ice", at) == "Still sand", "Sandstorm and ice: the sand stands still")
+	await _wait(0.5)
+	check(Cloud.over(at) == null and Cover.at_spot(at, "sand") != null, "all of it lies there")
+	at = await _mix(2, "touch air earth")
+	await _wait(1.0)
+	_put("pail", at + Vector3(0.6, 0.0, -0.4))
+	await _wait(0.2)
+	check(_lands("lightning", at) == "Dry lightning", "Sandstorm and lightning: dry lightning")
+	var bolts := await _bolts(3.2)
+	check(bolts >= 4 and Cloud.over(at) != null, "it flashes in the sand, and strikes the iron there (%d bolts)" % bolts)
+	at = await _mix(3, "touch air earth")
+	await _wait(1.0)
+	check(_lands("nature", at) == "Dune", "Sandstorm and nature: a dune")
+	await _wait(2.4)
+	var dune := Mound.at_spot(at) as Dune
+	check(dune != null and not dune.is_heap and dune.top - at.y > 0.3 and Growth._all.any(func(grass: Growth) -> bool: return grass.global_position.distance_to(at) < 1.0), "with grass on it (%.2f m high)" % (dune.top - at.y if dune else 0.0))
+	check(_lands("fire", at) != "" or dune.what == "nature" or dune.what == "earth", "and counts as what it is")
+	at = await _mix(4, "touch air earth")
+	await _wait(1.0)
+	var jug := _put("jug", at + Vector3(0.1, 0.0, -0.1))
+	await _wait(0.3)
+	check(_lands("earth", at) == "Buried", "Sandstorm and earth: a heap that buries what is there")
+	await _wait(1.0)
+	var heap := Mound.at_spot(at) as Dune
+	check(heap != null and heap.is_heap and jug.freeze, "a jug lies still under it")
+	_lands("air", at + Vector3.UP * 0.9)
+	await _wait(1.4)
+	check(not jug.freeze and _cloud_at(at) == "sandstorm" and Cover.at_spot(at, "sand") == null, "until the wind has the sand again")

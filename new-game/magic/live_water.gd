@@ -13,6 +13,8 @@ const LOOKS_EVERY := 0.4
 const DRY := 0.4
 ## What takes lightning out of it.
 const STRIKES := {"do": "strike"}
+## Seconds from one arc that leaps out of it to the next.
+const ARCS_EVERY := 1.6
 
 static var all: Array[LiveWater] = []
 
@@ -21,11 +23,15 @@ var big := 1.0
 var spell: LastingSpell
 ## The water is in a tub or a sink, which never runs dry.
 var in_a_tub := false
+## It leaps out of the water to iron that is this near, in metres, one piece after the other.
+var arcs_to := 0.0
 
 var _pool := PackedVector3Array()
 var _shown: Array[Flecks] = []
 var _age := 0.0
 var _since := 0.0
+var _since_arc := 0.0
+var _arcs := 0
 var _going := false
 var _glow: Glow
 
@@ -126,6 +132,26 @@ func _physics_process(delta: float) -> void:
 	for thing in Matter.current.things:
 		if thing.is_inside_tree() and Reactions.takes(STRIKES, thing.facts.tags) and _is_in(thing.global_position):
 			Charge.put_in(thing, 1.0)
+	_since_arc += LOOKS_EVERY
+	if arcs_to > 0.0 and _since_arc > ARCS_EVERY:
+		_since_arc = 0.0
+		_arc()
+
+
+## From where the water is nearest to it.
+func _arc() -> void:
+	var irons := SkyActs.iron_round(global_position, arcs_to)
+	if irons.is_empty():
+		return
+	_arcs += 1
+	var iron := irons[_arcs % irons.size()]
+	var from := global_position
+	for place in _pool:
+		if place.distance_to(iron.global_position) < from.distance_to(iron.global_position):
+			from = place
+	var spot := Acts.Spot.new()
+	spot.world = get_parent()
+	SkyActs.jump_to(spot, from, iron, 0.75)
 
 
 func _is_in(at: Vector3) -> bool:

@@ -602,6 +602,15 @@ func at_top(thing: Thing) -> Vector3:
 	return thing.middle() + Vector3.UP * thing.half_size() * 0.5
 
 
+## The bodies of all loose things this near to a place, for a ray that has to go past them.
+func loose_near(at: Vector3, near: float) -> Array[RID]:
+	var found: Array[RID] = []
+	for thing in things:
+		if thing.is_inside_tree() and not thing.facts.has("rooted") and thing.global_position.distance_to(at) < near + thing.half_size():
+			found.append(thing.get_rid())
+	return found
+
+
 func ray(from: Vector3, to: Vector3, mask: int, past: Array[RID] = []) -> Dictionary:
 	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, mask, past))
 

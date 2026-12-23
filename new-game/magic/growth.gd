@@ -82,6 +82,11 @@ var each := 0.1
 ## How many times as big all of it is, in good soil.
 var bigger := 1.0
 var has_butterflies := true
+## Moss creeps out over the ground, or the wall, that they stand on.
+var is_mossy := false
+## They shine in this colour, and light up what is this near, in metres.
+var glows := Color.TRANSPARENT
+var shines_on := 2.5
 
 var _skin := ShaderMaterial.new()
 var _moss: ShaderMaterial
@@ -178,13 +183,15 @@ func _sprout() -> void:
 			var part := cards(some.map(func(n: int) -> Transform3D: return places[n]), some.map(func(n: int) -> Color: return customs[n]), _skin, crossed)
 			part.top_level = host == null
 			add_child(part)
-	if host == null and _ground() == "paving" and own.is_empty():
+	if host == null and (is_mossy or _ground() == "paving" and own.is_empty()):
 		_add_moss()
 	if by_night:
 		_skin.set_shader_parameter("glow", 1.0)
 		var glow := Glow.new(NIGHT_LIGHT, 0.8, 2.5 + reach)
 		glow.position = normal * 0.6
 		add_child(glow)
+	if glows.a > 0.0:
+		_shine()
 	Matter.current.heated.connect(_on_heated)
 	Matter.current.doused.connect(_on_doused)
 	Matter.current.blown.connect(_on_blown)
@@ -201,6 +208,31 @@ func _sprout() -> void:
 
 func _exit_tree() -> void:
 	_all.erase(self)
+
+
+## They light up one after the other, as they have come up, and small lights go up between them.
+func _shine() -> void:
+	_skin.set_shader_parameter("glow_tone", Vector3(glows.r, glows.g, glows.b))
+	_skin.set_shader_parameter("glow", 0.0)
+	var glow := Glow.new(glows, 0.0, shines_on)
+	glow.position = normal * 0.9
+	add_child(glow)
+	var lights := Flecks.lasting("living lights", global_position, maxf(reach, 0.75))
+	add_child(lights)
+	var up := create_tween()
+	up.tween_interval(0.35)
+	up.tween_method(func(share: float) -> void:
+		_skin.set_shader_parameter("glow", share)
+		glow.energy = 1.3 * share
+		glow.reach = shines_on, 0.0, 1.0, 0.9)
+
+
+## Hail has come down on it. It lies flat, and its petals are off.
+func beat_down() -> void:
+	if _going or asleep:
+		return
+	_shed(16)
+	create_tween().tween_property(self, "_size", maxf(_size * 0.6, 0.4), 0.4)
 
 
 ## A door opens where it grows. The plants that stood in this box are gone, and so is the
@@ -465,7 +497,7 @@ func _add_moss() -> void:
 	_moss.set_shader_parameter("plants", load("res://magic/plants.png"))
 	_moss.set_shader_parameter("seed", randf() * 40.0)
 	var sheet := MeshInstance3D.new()
-	sheet.mesh = Shapes.drape(global_position, normal, reach * 1.15, 10)
+	sheet.mesh = Shapes.drape(global_position, normal, reach * 1.15, 10, Matter.current.loose_near(global_position, reach * 1.6))
 	sheet.material_override = _moss
 	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sheet)

@@ -141,7 +141,11 @@ func _ready() -> void:
 		_skin.set_shader_parameter(["light", "middle", "dark"][n], Vector3(tone.r, tone.g, tone.b))
 	_show_it()
 	var sheet := MeshInstance3D.new()
-	sheet.mesh = Shapes.drape(global_position, Vector3.UP, reach, BLOCKS)
+	# Sand lies round a dune, and not on it: that is sand itself.
+	var past: Array[RID] = []
+	if what == "sand":
+		past = Dune.near(global_position, reach)
+	sheet.mesh = Shapes.drape(global_position, Vector3.UP, reach, BLOCKS, past)
 	sheet.material_override = _skin
 	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sheet)
