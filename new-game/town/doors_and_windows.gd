@@ -167,10 +167,14 @@ func _physics_process(delta: float) -> void:
 				if other.group == leaf.group:
 					other.is_open = true
 		_block(leaf)
+		if leaf.swung == (1.0 if leaf.is_open else 0.0):
+			# Water runs through here now, or no longer does.
+			var hinge := global_transform * leaf.hinge
+			var room := AABB(hinge, Vector3.ZERO).expand(global_transform * (leaf.hinge + leaf.across))
+			Matter.current.water.recheck.call_deferred(room.expand(global_transform * (leaf.hinge + leaf.edge())))
 	_show_turns()
 	if not moving:
 		set_physics_process(false)
-		Matter.current.water.recheck()
 
 
 # --- Setting up --------------------------------------------------------------------

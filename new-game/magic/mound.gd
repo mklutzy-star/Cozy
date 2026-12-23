@@ -152,5 +152,5 @@ func sink() -> void:
 func _move(to: float, seconds: float) -> Tween:
 	var tween := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	tween.tween_property(self, "position:y", to, seconds).set_trans(Tween.TRANS_SINE)
-	tween.tween_callback(func() -> void: Matter.current.water.recheck())
+	tween.tween_callback(func() -> void: Matter.current.water.recheck(AABB(global_position, Vector3.ZERO).grow(maxf(wide, 1.0))))
 	return tween

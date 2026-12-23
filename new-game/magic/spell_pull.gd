@@ -39,10 +39,9 @@ func _physics_process(delta: float) -> void:
 		_since_look = 0.0
 		_look_round()
 	for thing: Variant in _held.keys():
+		# What is gone is forgotten the next time that it looks round.
 		if is_instance_valid(thing) and thing.is_inside_tree():
 			_draw(thing, delta)
-		else:
-			_held.erase(thing)
 
 
 ## It grows on whatever there is of itself round about.

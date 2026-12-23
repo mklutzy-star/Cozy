@@ -53,9 +53,11 @@ func _ready() -> void:
 		smoke.one_shot = false
 		smoke.explosiveness = 0.0
 		add_child(smoke)
-	var glow := Glow.new(LIGHT, 1.3, clampf(tall * 14.0, 3.5, 7.0))
+	var glow: Glow
 	if kind == "flare":
 		glow = Glow.new(Color("fff0c8"), 2.6, clampf(tall * 20.0, 5.0, 10.0))
+	else:
+		glow = Glow.new(LIGHT, 1.3, clampf(tall * 14.0, 3.5, 7.0))
 	glow.flickers = true
 	glow.position.y = tall
 	add_child(glow)

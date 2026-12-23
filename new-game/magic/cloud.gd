@@ -10,14 +10,25 @@ const HIGH := 3.0
 ## Litres in one of its drops, and in all of them together.
 const DROP := 0.06
 const MOST := 40.0
+const WIDEST := 6.0
+## Two of the same casting that are closer than this, across and up, become one.
+const ACROSS := {steam = 1.2, rain = 1.1, spring = 0.8}
+const UP := {steam = 1.5, rain = 6.0, spring = 0.5}
+
+static var all: Array[Cloud] = []
 
 ## "steam", "rain" or "spring".
 var what := "steam"
 ## Metres across for steam. Litres a second for the other two.
 var much := 1.0
 var lasts := STEAMS
+var cast: PageCast
 
 var _age := 0.0
+var _is_over := false
+## How wide it was made. And what makes it bigger.
+var _was := 1.0
+var _swelling: Tween
 var _due := 0.0
 var _since := 1.0
 ## The ground that it rains on.
@@ -30,12 +41,21 @@ func _init(its_kind := "steam", how_much := 1.0) -> void:
 	much = how_much
 
 
+func _enter_tree() -> void:
+	all.append(self)
+
+
+func _exit_tree() -> void:
+	all.erase(self)
+
+
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var places: Array[Transform3D] = []
 	match what:
 		"steam":
-			much = clampf(much, 0.5, 6.0)
+			much = clampf(much, 0.5, WIDEST)
+			_was = much
 			for n in clampi(roundi(8.0 + much * 5.0), 10, 26):
 				var out := Vector2.from_angle(n * 2.4) * much * 0.72 * sqrt((n + 0.5) / 18.0)
 				places.append(Transform3D(Basis.from_scale(Vector3.ONE * much * randf_range(0.7, 1.05)), Vector3(out.x, much * randf_range(0.05, 0.6), out.y)))
@@ -55,7 +75,37 @@ func _ready() -> void:
 			_ground = global_position
 	if _look:
 		scale = Vector3.ONE * 0.1
-		create_tween().tween_property(self, "scale", Vector3.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_swell(1.0)
+
+
+func _swell(to: float) -> void:
+	if _swelling:
+		_swelling.kill()
+	_swelling = create_tween()
+	_swelling.tween_property(self, "scale", Vector3.ONE * to, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Some more of the same goes into it. False if that is too far off.
+func takes(there: Vector3, more: float) -> bool:
+	var off := there - position
+	if _is_over or Vector2(off.x, off.z).length() > ACROSS[what] or absf(off.y) > UP[what]:
+		return false
+	match what:
+		"steam":
+			much = minf(pow(pow(much, 3.0) + pow(more, 3.0), 1.0 / 3.0), WIDEST)
+			_swell(much / _was)
+		"rain":
+			# It hangs above the highest ball of a wall.
+			much = minf(much + more, MOST / lasts)
+			position.y = maxf(position.y, there.y)
+		"spring":
+			much = minf(much + 2.0 * more, MOST / lasts)
+	return true
+
+
+## The spell that it came from has ended.
+func leave() -> void:
+	lasts = 0.0
 
 
 func _show(places: Array[Transform3D], values: Dictionary) -> void:
@@ -84,7 +134,10 @@ func _physics_process(delta: float) -> void:
 	_age += delta
 	_since += delta
 	if _age > lasts:
+		_is_over = true
 		set_physics_process(false)
+		if _swelling:
+			_swelling.kill()
 		var fade := create_tween()
 		fade.tween_property(self, "scale", Vector3.ONE * 0.05, 1.0 if _look else 0.01).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		fade.tween_callback(queue_free)

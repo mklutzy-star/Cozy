@@ -44,6 +44,8 @@ var _holds := false
 var _was_away := INF
 var _is_still := false
 var _is_leaving := false
+## Where water has been told that it can't run.
+var _parted := AABB()
 var _shaped := Vector3.ZERO
 ## How fast the things near it were going.
 var _coming: Dictionary[Thing, Vector3] = {}
@@ -121,7 +123,7 @@ func _close() -> void:
 	collision_layer = Matter.BARRIER
 	_shape()
 	_part.disabled = not has_body()
-	Matter.current.water.recheck.call_deferred()
+	_part_water()
 
 
 ## A rock in a wall has a body already, what an arrow is stuck in is held another way, and
@@ -300,5 +302,14 @@ func leave() -> void:
 		inside = null
 	if skin:
 		skin.close()
-	Matter.current.water.recheck.call_deferred()
+	_part_water()
 	get_tree().create_timer(0.5).timeout.connect(queue_free)
+
+
+## Water has to run round it, where it is now, and no longer where it was.
+func _part_water() -> void:
+	var was := _parted
+	_parted = global_transform * AABB(-half, half * 2.0)
+	for room: AABB in [was, _parted]:
+		if room.has_volume():
+			Matter.current.water.recheck.call_deferred(room)

@@ -32,6 +32,8 @@ const WAIST := 1.0
 const PAST := 3.0
 ## Seconds before what is outside the ring happens to something that never lands.
 const MOMENT := 1.0
+## In how many places one casting sows seeds at most.
+const SOWN := 3
 const SOLID := Matter.GROUND | Matter.BIG
 
 var plan: PagePlan
@@ -51,6 +53,7 @@ var _kept: Array[SpellBall] = []
 var _after: LastingSpell
 ## Where it has touched the ground so far, for what it does there only once.
 var _been: Array[Vector3] = []
+var _sown: Array[Vector3] = []
 
 
 ## Balls that are made together and do the same.
@@ -605,6 +608,14 @@ func is_new_here(at: Vector3, apart: float) -> bool:
 	if _been.any(func(other: Vector3) -> bool: return other.distance_to(at) < apart):
 		return false
 	_been.append(at)
+	return true
+
+
+## The balls of a wall don't all sow, or there would be more plants than can grow here.
+func may_sow(at: Vector3) -> bool:
+	if _sown.size() >= SOWN or _sown.any(func(other: Vector3) -> bool: return other.distance_to(at) < 2.0):
+		return false
+	_sown.append(at)
 	return true
 
 

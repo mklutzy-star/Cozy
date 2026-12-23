@@ -42,6 +42,8 @@ const NIGHT_LIGHT := Color("a9b8ff")
 
 static var _all: Array[Growth] = []
 static var _cards: Array[ArrayMesh] = []
+## The moment in which the last of them comes up, of all that are waiting.
+static var _last_turn := -1
 
 var stuff := "soil"
 var normal := Vector3.UP
@@ -64,6 +66,8 @@ var by_night := false
 
 var _skin := ShaderMaterial.new()
 var _moss: ShaderMaterial
+var _sprouts_at := 0
+var _is_up := false
 var _now := 0.0
 ## How much frost is on the plants, from 1 down to 0.
 var _frost := 0.0
@@ -76,6 +80,8 @@ var _roots: Array[Vector3] = []
 var _dies_at := INF
 var _has_flowered := false
 var _since_brushed := 0.0
+## The wind can take petals off it again from then on.
+var _full_again := 1.2
 
 
 static func skin() -> ShaderMaterial:
@@ -107,6 +113,15 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_skin = skin()
 	_dies_at = stays
+	# To find a place for every plant is a lot of work, so in one moment only one patch comes up.
+	_sprouts_at = maxi(Engine.get_physics_frames(), _last_turn + 1)
+	_last_turn = _sprouts_at
+	if _sprouts_at == Engine.get_physics_frames():
+		_sprout()
+
+
+func _sprout() -> void:
+	_is_up = true
 	var many := clampf(pow(reach / FULL, 2.0), 0.3, 3.0) if host == null else 1.0
 	var places: Array[Transform3D] = []
 	var customs: Array[Color] = []
@@ -309,8 +324,10 @@ func _add_moss() -> void:
 # --- What happens to it ---------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
-	if Matter.current.paused:
+	if Matter.current.paused or _sprouts_at > Engine.get_physics_frames():
 		return
+	if not _is_up and not _going:
+		_sprout()
 	_now += delta
 	_since_brushed += delta
 	if _now > _dies_at:
@@ -390,7 +407,7 @@ func _on_heated(at: Vector3) -> void:
 	var sparks := Shapes.sparks(from + normal * 0.3, Color("ffb14e"), 30, 1.8, 1.3, 0.04, -0.8)
 	sparks.emission_sphere_radius = reach * 0.6
 	Matter.current.add_child(sparks)
-	for n in 8:
+	for n in mini(_roots.size(), 8):
 		_burn_at(_roots.pick_random(), n * 0.07)
 	await get_tree().create_timer(FIRE_SPREADS).timeout
 	for other in _all.duplicate():
@@ -428,7 +445,8 @@ func _on_doused(at: Vector3, near: float) -> void:
 
 func _on_blown(centre: Vector3, near: float, wind: Vector3) -> void:
 	if is_inside_tree() and centre.distance_to(global_position) < near + reach:
-		if _gust.length() < 0.2 and _now > 1.2:
+		if _gust.length() < 0.2 and _now > _full_again:
+			_full_again = _now + randf_range(1.5, 3.0)
 			_shed(5)
 		# Straight up means that it blows outwards, all round.
 		var way := (global_position - centre).normalized() * wind.length() if absf(wind.y) > absf(wind.x) + absf(wind.z) else wind

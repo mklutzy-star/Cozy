@@ -42,6 +42,8 @@ var _passed: Array[Thing] = []
 var _wicks: Array[Vector3] = []
 var _lit: Array[Vector3] = []
 var _drops := 0.0
+## What it still has to leave on the ground.
+var _patches: Array[Callable] = []
 var _hoop := MeshInstance3D.new()
 var _mesh := ArrayMesh.new()
 
@@ -103,8 +105,10 @@ func _physics_process(delta: float) -> void:
 		_sprinkle(delta)
 	_draw((0.3 + 0.1 * reach) * minf(minf(t * 7.0, (1.0 - t) * 3.0), 1.0))
 	if t >= 1.0:
+		_hoop.hide()
 		_settle()
-		queue_free()
+		set_physics_process(false)
+		_do_the_rest()
 
 
 ## Where the ring is now this way, seen from the middle.
@@ -206,6 +210,14 @@ func _sprinkle(delta: float) -> void:
 			Matter.current.water.add_drop(_there[n] + Vector3.UP * 0.2, _way(n) * randf_range(0.5, 2.0) + Vector3.UP * randf_range(0.4, 1.4), touch.much("soak") * SPRINKLES / DROPS)
 
 
+## One patch in each moment is enough.
+func _do_the_rest() -> void:
+	for patch in _patches:
+		patch.call()
+		await get_tree().physics_frame
+	queue_free()
+
+
 ## What it leaves on the ground once it has run out. The rest comes up round the middle.
 func _settle() -> void:
 	var ball := touch.ball
@@ -230,7 +242,7 @@ func _leave(way: float, out: float, what: Callable) -> void:
 	from.y = lerpf(global_position.y, _there[n].y, out) + 0.6
 	var ground := Matter.current.ray(from, from + Vector3.DOWN * 2.0, Matter.GROUND)
 	if ground and far > 0.2:
-		what.call(touch.at_ground(ground))
+		_patches.append(what.bind(touch.at_ground(ground)))
 
 
 ## A strip that stands on the ground all round. It dies down where a wall has stopped it.

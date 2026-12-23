@@ -63,7 +63,8 @@ var _shown: Ball
 var _view: DoorView
 var _is_round := true
 var _is_leaving := false
-var _rested: Dictionary[Thing, float] = {}
+## Seconds until a thing that has just come through can go in again, by its id.
+var _rested: Dictionary[int, float] = {}
 ## Which side the detective came in from.
 var _from := Vector3.ZERO
 var _was_outside := false
@@ -318,15 +319,15 @@ static func far_side(hit: Dictionary) -> Dictionary:
 # --- Loose things ---------------------------------------------------------------------------
 
 func _take_things(delta: float) -> void:
-	for thing: Variant in _rested.keys():
-		_rested[thing] -= delta
-		if _rested[thing] <= 0.0 or not is_instance_valid(thing):
-			_rested.erase(thing)
+	for id: int in _rested.keys():
+		_rested[id] -= delta
+		if _rested[id] <= 0.0:
+			_rested.erase(id)
 	var reach := half.length() * maxf(ball.power, 1.0)
 	# It stands on the ground, and what rolls along that goes in too.
 	var stands := normal.y > 0.5
 	for thing in Matter.current.things:
-		if not thing.is_inside_tree() or thing.sleeping or thing.freeze or _rested.has(thing):
+		if not thing.is_inside_tree() or thing.sleeping or thing.freeze or _rested.has(thing.get_instance_id()):
 			continue
 		var going := thing.linear_velocity
 		var middle := thing.middle()
@@ -350,7 +351,7 @@ func _take_things(delta: float) -> void:
 
 
 func _rest(thing: Thing) -> void:
-	_rested[thing] = RESTS
+	_rested[thing.get_instance_id()] = RESTS
 
 
 ## How far a strong one gives way when the detective pushes into it.

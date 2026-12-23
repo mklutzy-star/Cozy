@@ -15,8 +15,11 @@ const ZAPS := 0.12
 ## How far a zap swings out, and into how many pieces it breaks.
 const JAG := 0.42
 const JAGS := 8
-## Metres after which it is gone.
+## Metres after which it is gone, and seconds, for one that has nowhere to go.
 const RANGE := 45.0
+const LONGEST := 10.0
+## The most of them that break in one moment.
+const BREAKS := 2
 ## How often it can fly back from a barrier.
 const BOUNCES := 4
 ## It is drawn in no closer than this when it circles in a tight place.
@@ -58,6 +61,8 @@ const FILLS := 1.18
 const REACHES := 1.35
 
 static var all: Array[SpellBall] = []
+static var _broke_at := 0
+static var _broken := 0
 
 var cast: PageCast
 var group: PageCast.Group
@@ -137,7 +142,8 @@ func _init(of: PageCast = null, its_group: PageCast.Group = null, which := 0) ->
 	ball = of.plan.ball
 	power = of.plan.power(group.landed)
 	size = of.plan.size_after() if group.landed else of.plan.first.size
-	_since_touch = -0.06 * (which % 4)
+	# In a wall they take turns, so that they don't all do their work in the same moment.
+	_since_touch = Touch.EVERY * 0.6 - (which % 15) / 60.0
 	look = SpellLook.new(ball, group.radius)
 	radius = group.radius
 	_base = radius
@@ -281,10 +287,11 @@ func goes() -> bool:
 func _live(delta: float) -> void:
 	if group.orders.linger and (wall == null or group.balls.size() < 2) and is_instance_valid(cast.clock) and cast.clock.lasts < INF:
 		radius = _base * (1.0 + LINGERS * (1.0 - cast.clock.left() / cast.clock.lasts))
-	_since_touch += delta
-	if _since_touch > Touch.EVERY and group.how != "hand" and _does != Does.SEEK and not (wall and wall.is_moving()) and not _is_shut_in():
-		_since_touch = 0.0
-		_brush()
+	if group.how != "hand" and _does != Does.SEEK and not (wall and wall.is_moving()) and not _is_shut_in():
+		_since_touch += delta
+		if _since_touch > Touch.EVERY:
+			_since_touch -= Touch.EVERY
+			_brush()
 	_since_catch += delta
 	if _since_catch > Touch.EVERY and is_there() and group.how != "hand" and not _is_shut_in():
 		_catch()
@@ -362,6 +369,7 @@ func has_moved() -> void:
 func _lies_on() -> Dictionary:
 	if _on and (_on.has("open_water") or is_instance_valid(_on.collider)):
 		return _on
+	_on = {}
 	var here := {position = global_position, normal = Vector3.UP, collider = null}
 	if _does != Does.STAND:
 		return here
@@ -409,7 +417,9 @@ func _breathe(delta: float) -> void:
 ## A new size, which it grows or shrinks to.
 func grow_to(wide: float) -> void:
 	_base = wide
-	create_tween().tween_property(self, "radius", wide, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	# It springs up to a bigger size. Down to a smaller one, that would make it less than nothing.
+	var springs := Tween.TRANS_BACK if wide > radius else Tween.TRANS_CUBIC
+	create_tween().tween_property(self, "radius", wide, 0.45).set_trans(springs).set_ease(Tween.EASE_OUT)
 
 
 # --- One thing after another -------------------------------------------------------------
@@ -693,7 +703,7 @@ func _tire() -> void:
 		cast.land(self, {position = global_position, normal = Vector3.ZERO, collider = null})
 	elif _flown >= group.stops_at:
 		stay()
-	elif _flown > RANGE or global_position.y < -12.0:
+	elif _flown > RANGE or _since > LONGEST or global_position.y < -12.0:
 		end(0.3)
 
 
@@ -730,7 +740,7 @@ func _seek(delta: float) -> void:
 			to = _at_heel()
 	elif not is_thrown and is_instance_valid(cast.clock):
 		# It lives for as long as it takes to get there.
-		cast.clock.at_least(cast.clock.lasts - cast.clock.left() + 3.0)
+		cast.clock.at_least(3.0)
 	var wanted := global_position.direction_to(to)
 	var heading := velocity.normalized() if velocity.length() > 0.05 else wanted
 	var off := heading.angle_to(wanted)
@@ -905,6 +915,16 @@ func _shed_stone(from: Dictionary) -> void:
 	cast.world.add_child(Shapes.smoke(from.position + from.normal * 0.15, tones[0], 7, 0.35 + radius, 0.5, 0.9))
 
 
+## A ball that breaks is a lot of work, so when many arrive in one moment the last of them
+## wait for the next.
+static func _may_break() -> bool:
+	if _broke_at != Engine.get_physics_frames():
+		_broke_at = Engine.get_physics_frames()
+		_broken = 0
+	_broken += 1
+	return _broken <= BREAKS
+
+
 func _meet(hit: Dictionary) -> void:
 	if ball.can("passage") and _far_side.is_empty():
 		_far_side = SpellDoor.far_side(hit)
@@ -924,6 +944,8 @@ func _meet(hit: Dictionary) -> void:
 		if other and other.cast != cast:
 			other.take_in(self)
 			return
+	if not _may_break():
+		return
 	if hit.collider is Thing:
 		var thing: Thing = hit.collider
 		thing.sleeping = false
@@ -1086,6 +1108,7 @@ func _leave_wall() -> void:
 ## From now on it is a group by itself.
 func _go_alone() -> void:
 	wall = null
+	leave_beams()
 	if get_parent() != cast.world:
 		reparent(cast.world)
 	var alone := PageCast.Group.new()

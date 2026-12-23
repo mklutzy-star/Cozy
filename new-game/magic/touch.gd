@@ -373,20 +373,15 @@ func _steam() -> void:
 		if first or is_trail or randf() < 0.25:
 			Matter.current.puff(at + Vector3.UP * radius, Color("eef3f6"), radius)
 		return
-	var cloud := Cloud.new("steam", maxf(much("steam"), wide))
-	cloud.position = at + normal * 0.25
-	cast.world.add_child(cloud)
+	_leave_cloud("steam", at + normal * 0.25, maxf(much("steam"), wide))
 
 
 func _rain() -> void:
 	if gentle and not first or is_trail:
 		return
-	var cloud := Cloud.new("rain", much("rain") / Ball.LITRES)
 	var low := at + normal * 0.2
 	var roof := Matter.current.ray(low, low + Vector3.UP * (Cloud.HIGH + 0.5), Matter.GROUND)
-	cloud.position = low + Vector3.UP * (maxf(roof.position.y - low.y - 0.5, 0.3) if roof else Cloud.HIGH)
-	cloud.lasts = _goes_on()
-	cast.world.add_child(cloud)
+	_leave_cloud("rain", low + Vector3.UP * (maxf(roof.position.y - low.y - 0.5, 0.3) if roof else Cloud.HIGH), much("rain") / Ball.LITRES)
 
 
 ## It rises here, and comes down where something is hidden.
@@ -400,12 +395,24 @@ func _spring() -> void:
 	if gentle and not first or is_trail:
 		return
 	var ground := _below(4.0)
-	if ground.is_empty():
-		return
-	var spring := Cloud.new("spring", much("spring") / Ball.LITRES)
-	spring.position = ground.position
-	spring.lasts = _goes_on()
-	cast.world.add_child(spring)
+	if ground:
+		_leave_cloud("spring", ground.position, much("spring") / Ball.LITRES)
+
+
+## Balls beside each other and above each other make one cloud bigger between them. A spell
+## that ends takes along what it left.
+func _leave_cloud(kind: String, there: Vector3, how_much: float) -> void:
+	for cloud in Cloud.all:
+		if cloud.cast == cast and cloud.what == kind and cloud.takes(there, how_much):
+			return
+	var made := Cloud.new(kind, how_much)
+	made.cast = cast
+	made.position = there
+	if kind != "steam":
+		made.lasts = _goes_on()
+		if gentle and is_instance_valid(cast.clock):
+			cast.clock.ended.connect(made.leave)
+	cast.world.add_child(made)
 
 
 ## Seconds that something goes on which has no end of its own.
@@ -527,7 +534,7 @@ func plant(reach: float, on: Thing = null, ash := false) -> void:
 
 ## Seeds go on the wind, and come up further on.
 func _sow() -> void:
-	if gentle and not first or only or is_trail:
+	if gentle and not first or only or is_trail or not cast.may_sow(at):
 		return
 	var ahead := Vector3(way.x, 0, way.z)
 	ahead = ahead.normalized() if ahead.length() > 0.5 else Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)

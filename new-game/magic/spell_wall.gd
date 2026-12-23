@@ -13,6 +13,8 @@ const ROUND := 0.6
 const DRIFTS := 2.6
 const CLIMBS := 1.6
 const SETTLES := 2.4
+## Seconds that it waits when something is in the way there.
+const HANGS := 0.7
 ## How high it keeps above the ground or the water, and how high it can climb.
 const HOVERS := 0.2
 const HIGHEST := 14.0
@@ -36,6 +38,10 @@ var _floats := false
 var _going := Vector3.ZERO
 ## It isn't where it formed any more.
 var _has_left := false
+## For how many seconds it has been kept from coming down in the end.
+var _hung_for := 0.0
+## Where water has been told that it can't run.
+var _parted := AABB()
 
 
 func _init(of: PageCast = null, its_group: PageCast.Group = null) -> void:
@@ -61,6 +67,7 @@ static func around(ball: SpellBall) -> SpellWall:
 	ball.reparent(body)
 	body._take(ball)
 	body._mind_the_detective()
+	body._part_water()
 	return body
 
 
@@ -165,14 +172,18 @@ func _drift(delta: float) -> void:
 			wanted.y = minf(wanted.y, 0.0)
 	_going = _going.move_toward(wanted, delta * 4.0)
 	var step := _clear_way(_going * delta, has_rider)
-	if _is_leaving and (gap < 0.03 or gap < 0.5 and step.y > -0.0005):
-		_break_up()
-		return
+	if _is_leaving:
+		_hung_for = _hung_for + delta if step.y > -0.0005 else 0.0
+		if gap < 0.03 or _hung_for > (0.0 if gap < 0.5 else HANGS):
+			_break_up()
+			return
 	if step.length() < 0.0001:
 		return
 	global_position += step
 	for ball in balls:
 		ball.has_moved()
+	if global_position.distance_to(_parted.get_center()) > 1.0:
+		_part_water()
 
 
 func _has_rider() -> bool:
@@ -281,8 +292,10 @@ func lose(ball: SpellBall) -> void:
 		part.queue_free()
 	_shapes.erase(ball)
 	balls.erase(ball)
+	# Once it is really gone.
+	Matter.current.water.recheck.call_deferred(_room_of(ball))
 	if balls.is_empty():
-		queue_free()
+		_end()
 
 
 ## The spell is over. It goes back into the ground, or breaks up where it hangs. A rock with
@@ -291,16 +304,40 @@ func leave() -> void:
 	if _is_leaving:
 		return
 	_is_leaving = true
-	if _floats and _has_rider() and (_has_left or not group.rises):
+	if _floats and _inside == null and _has_rider() and (_has_left or not group.rises):
 		return
 	if group.rises and not _has_left:
-		_move(position.y - _high - 0.2, clampf(_high / RISES * 1.4, 0.7, 3.0)).tween_callback(queue_free)
+		_move(position.y - _high - 0.2, clampf(_high / RISES * 1.4, 0.7, 3.0)).tween_callback(_end)
 	else:
 		_break_up()
+
+
+## The field round it, or round one of its balls, gives back whatever is in it.
+func _end() -> void:
+	_part_water()
+	for part: SpellField in find_children("*", "SpellField", true, false):
+		part.reparent(cast.world)
+		part.leave()
+	queue_free()
 
 
 func _move(to: float, seconds: float) -> Tween:
 	var tween := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	tween.tween_property(self, "position:y", to, seconds).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tween.tween_callback(func() -> void: Matter.current.water.recheck())
+	tween.tween_callback(_part_water)
 	return tween
+
+
+## Water can't run through where it is now, and can again where it was.
+func _part_water() -> void:
+	var was := _parted
+	_parted = AABB()
+	for ball in balls:
+		_parted = _parted.merge(_room_of(ball)) if _parted.has_volume() else _room_of(ball)
+	for room: AABB in [was, _parted]:
+		if room.has_volume():
+			Matter.current.water.recheck.call_deferred(room)
+
+
+func _room_of(ball: SpellBall) -> AABB:
+	return AABB(ball.global_position, Vector3.ZERO).grow(maxf(ball.radius, group.cell.x / 2.0))

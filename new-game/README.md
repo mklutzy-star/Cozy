@@ -1,6 +1,6 @@
 # New Game (placeholder name)
 
-An open-world detective game for Android tablets, made in Godot 4.8. So far there is one island, a walled harbour town made mostly of plain blocks, a furnished church with its four houses, a guildhall, an inn and a watch house, the capital's castle, the detective's own house, a detective to explore them with, and two spells to draw for each of seven elements.
+An open-world detective game for Android tablets, made in Godot 4.8. So far there is one island, a walled harbour town made mostly of plain blocks, a furnished church with its four houses, a guildhall, an inn and a watch house, the capital's castle, the detective's own house, a detective to explore them with, and magic that the player makes from eight elements and fifteen symbols.
 
 To play, import `project.godot` from this folder in the Godot 4.8 Android editor, then press Play.
 
@@ -11,14 +11,14 @@ To play, import `project.godot` from this folder in the Godot 4.8 Android editor
 | Zoom | Pinch on the right side | Mouse wheel |
 | Hold an item | Tap its slot at the bottom | Click |
 | Pick up, draw, pour, put down | Round buttons on the right | Click |
-| Climb a beanstalk | Walk into it. Let go and Down are round buttons | W, then the buttons |
+| Climb a stalk | Walk into it. Let go and Down are round buttons | W, then the buttons |
 | Put any item down | Drag it out of its slot | Drag |
 
-To cast a spell, take the book, quill, ink and paper from the market table, hold the quill or the book, and press Draw. The book opens, and you draw on the right page. Tap a mark on its left edge to see that element's spells, and tap a spell to trace it. The red ribbon on the top corner turns to the symbols, which change what a mark does. Tap one, or drag it anywhere on the page. The round grip beside it moves it. Draw the mark in the middle and the symbols where you put them, and close the ring last. The page flies to your hotbar as a spell. Hold it, point the crosshair, press and hold Cast to aim, and let go to cast. Slide to Cancel to keep it.
+To make a spell, take the book, quill and ink from the market table, hold the quill or the book, and press Draw. Drag elements from the left page to the middle of the right one, and symbols anywhere round them, or tap them. The side they are on is the direction, with ahead at the top. Inside the ring they work as the spell leaves the hand, and outside it once it has landed. The words at the top say what the page would do. Done puts it on your hotbar. Hold it, point the crosshair, press and hold Cast to see where it will go, and let go to cast. Slide to Cancel to stop. The page stays in the book, so it can be cast again and again.
 
 To open or close a door or window, stand close, point the crosshair at it and tap Open or Close. Furniture works the same way: the button says Sit, Lie down, Light, Read, Take or whatever the thing is for. Walk off, or tap Get up, to stand again.
 
-To get any item or a ready-drawn spell for testing, tap Debug at the top left.
+To put a page together with taps, or to get a ready page or any item for testing, tap Debug at the top left.
 
 ## Changing things
 

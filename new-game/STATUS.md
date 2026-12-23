@@ -17,49 +17,67 @@ _Last updated 23 December 2026._
 - **Doors and windows:** in the detective's house, the church grounds, the guildhall, the inn, the watch house and the castle's walls and gate, 350 parts open and close with the Take button, which then says Open or Close. Most swing. Some slide, lift, drop as a counter or turn on a pin. Their glass is see-through. Doors start shut, except the church's big doors and the castle gate. The castle's five buildings and the plain blocks have no rooms, so theirs stay shut. New models list their openings in a glTF note (see `town/doors_and_windows.gd`).
 - **Fire:** burns wood, paper, thread and grass and spreads to what is beside it. Water puts it out. Light wind feeds it, hard wind blows small flames out and drives big ones along. Burnt market goods come back once the detective is 40 m away. Anything lost at sea washes up where it came from.
 - **Detective:** from a drawing by Jullien's friend. They wear a tilted top hat with a teal bow and lace ribbon over one eye, ash-green hair in a low knot, a navy coat with teal cord and a patterned hem, a lace jabot with a blue brooch, and tall boots. The coat's length, the boots and the back were guessed, because the drawing stops at the waist. They can walk, run, look around and zoom. The earlier look, with a bowler hat and cape, is kept in the shared folder under `new-game/old-detective/`.
-- **Magic:** two basic spells for each of the seven elements, drawn in a book with a quill. The first is the element's mark alone, and the second is the mark with one symbol. The table below says what they do. Five more spells with a symbol go with them: Fire bolt, Water bolt, Pillar, Gust and Updraft. They work on anything, and what happens depends on what it is made of. A drawn spell is kept as an item until it is cast. Each burns its paper differently, and some keep their paper while they last.
-- **Crosshair:** in the middle of the screen. It names and outlines what Take would pick up (within 2.5 m) or what a held spell would act on (within 8 m). Holding Cast aims, letting go casts.
-- **Drawing book:** drawing takes the book of marks, a quill, ink and paper, all on the market table. The screen is the book lying open. The right page is the sheet to draw on. The left page lists an element's spells, picked with the seven tabs on its edge, and tapping one puts it on the sheet to trace. A red ribbon on the top left corner turns the left page to the six symbols, which show what each would make of the chosen element. A symbol can be tapped, or dragged anywhere on the page, inside the ring or in the corners outside it, where it stays in red to trace. A round grip beside it moves it, and off the page it goes back in the book. Symbols can also be drawn freely, without a red one. They stand upright wherever they are. Fourteen fit on a page, in any mix. The six symbols choose the spell. After them come three pages of modifiers, which change how any spell is cast. The book reads the ring back as a sentence, such as "A bolt of fire that lasts twice as long." Where a symbol sits doesn't change the spell yet. Lines can come in any order and with pauses: the ink stays while a mark or a symbol is half drawn, and the page turns to an element only when it is sure. Tapping a tab says which element is meant. Undo takes back one line at a time, and ink that does nothing turns pale. The ring can be any size.
-- **Words:** players see "mark" for an element's drawing and "symbol" for everything drawn round it. The code calls the six that choose a spell signs, and the rest modifiers.
-- **Fire baskets:** 15 iron baskets on posts round the market square and down Harbour Hill, less than ten metres apart. They can be lit, put out, blown out, woken or floated away, and come back once nobody is looking.
-- **Roofs** are solid now. The detective can walk on them, and get up there with a beanstalk or a whirlwind.
-- **Debug menu:** a Debug button at the top left gives any item or ready-drawn spell, sorted by kind. The fourteen basic spells are on its first tab. It is for testing and is left out of release builds. New items need adding to the list in `debug/debug_menu.gd`.
-- **Items:** a writing table in the market with the book, quill, ink, paper, one helper item for each spell, a broken jug and a candle. 8 hotbar slots and 24 in the bag.
+- **Magic:** the player makes every spell. Eight elements and fifteen symbols are dragged onto a page of the book. The elements say what is in the spell, the symbols say what to do with it, and no spell has a name. "How magic works" below has the rules. Everything from before is gone: the fourteen ready spells, their modifiers, and drawing by hand.
+- **Crosshair:** in the middle of the screen. It names and outlines what Take would pick up (within 2.5 m), or says what a held page would do there. Holding Cast shows pale outlines of where every ball will go, and letting go casts.
+- **The book:** it lies on the market table with a quill and ink, and Draw opens it. The left page has every element and symbol, and the right page is where a spell is made. Drag them across, or tap them. Drag them again to move them, and off the page they go back in the book. The quill inks each by itself, and the words at the top say what the page would do. Done closes the ring, saves the page and puts it on the hotbar. Casting never uses a page up: its ink burns away and seeps back. After the last page there is always an empty one, and all of them are still there the next time the game starts.
+- **Words:** players see "element", "symbol" and "page". The code calls a page with a spell on it a page too, and what is in the world a ball.
+- **Hidden signs:** eight signs in ink that only shows in the light of a spell, one for each element, on walls round the town and in the detective's house. A rainbow comes down at the nearest that nobody has found. `magic/hidden_mark.gd` says where they are. What they are for is up to the lore.
+- **Fire baskets:** 15 iron baskets on posts round the market square and down Harbour Hill, less than ten metres apart. They can be lit, put out and blown out, and come back once nobody is looking.
+- **Roofs** are solid. The detective can walk on them, and get up there on a stalk, on a ball of earth that rises, or on a floating rock.
+- **Debug menu:** a Debug button at the top left. Its first tab puts a page together with taps, the second has 24 pages that are ready to cast, and the others give any item, sorted by kind. It is for testing and is left out of release builds. New items need adding to the list in `debug/debug_menu.gd`.
+- **Items:** a writing table in the market with the book, quill, ink, paper, a pot of slip, a plant, a candle, a lantern, a locket, thread and a broken jug, with a pail, a besom and a chair beside it. 8 hotbar slots and 24 in the bag.
 - **Physics:** Jolt moves things. Our own rules add fire, wind, floating and wetting, and our own water engine makes water flow, splash, pool and soak away.
 - **Start:** in the market, at (290, -12), facing north to the table.
 
-## The fourteen basic spells
+## How magic works
 
-| Element | Mark alone | Mark and one symbol |
+**A spell is a ball of what is in it.** It bursts where it lands, or stays and does the same thing gently. Many balls that touch are a wall with one body. Spells don't hurt living bodies.
+
+| Element | By itself | Some of its mixes |
 |---|---|---|
-| Fire | **Kindle** lights or heats whatever it is aimed at | **Wisp** hatches a small living flame that follows, lights what you look at, and can be sent |
-| Water | **Fill** fills a vessel, or drenches a spot | **Freeze** makes ice to walk on that grows ahead of you, and frost on anything else |
-| Earth | **Mend** joins broken pieces, holds a thing fast, or raises the ground | **Open wall** parts any wall for half a minute |
-| Wind | **Sweep** gathers up everything light | **Whirlwind** goes where you look, picks things up, takes up fire, water or frost, and can be ridden, even over water |
-| Spirit | **Keep company** shows who was here, or who passed and where they walked | **Wake** brings a loose thing to life. It follows and does what it is for: a pail fetches water to fires, a besom sweeps, a quill draws |
-| Barrier | **Threshold** stands a wall that nothing passes, and bolts bounce off | **Bubble** lets the detective walk under water and fall softly, or makes a thing float |
-| Nature | **Quicken** grows what suits the place: meadows, fireweed on burnt ground, toadflax on walls, lilies on water, snowdrops through frost, blossom on old wood | **Beanstalk** can be climbed, or carries up whoever stands on it. Water makes it taller, and fire runs up it |
+| Fire | Sets fire to what can burn | With water it is steam, with earth melted rock, with dark a fire that gives no light |
+| Water | Soaks, fills vessels and puts out fire | With wind it is ice, with earth mud, with dark ink |
+| Earth | Lands hard and leaves a heap. It can be stood on | With wind it is dust that shows prints, with nature it takes root and stays |
+| Wind | Blows light things about | With nature it sows seeds, with fire and water it rains |
+| Nature | Grows what suits the place | With fire it burns and grows back thicker, with light everything opens |
+| Light | Lights the place, and shows old footprints and hidden signs | With water it is a lens, with water and wind a rainbow, with earth a stone that goes on glowing |
+| Dark | Hides what is in it, and puts lamps out | With light it shows who was here |
+| Space | A force field that only the caster can walk through. Balls that go different ways are a door instead | What else is in it is inside: water to swim in, air for the sea bed, a rock that floats and carries, a pocket that swallows things |
 
-The spells act on each other: water puts out fire, wind drives it, frost holds water, and flowers grow when watered and burn when lit. Frost and ice melt by themselves within half a minute, from the edge inwards, and drip. Any flame melts them in a few seconds, on things, on the ground, in puddles and on the sea.
+Nothing cancels out, and what is missing matters too: fire and water are steam, but with earth they are a hot spring. All 255 mixes do something of their own. Each effect is one line in `Ball.DOES`, and what the later symbols make of it is in `Ball.WITH`. To add an effect, add a line there, never a mix by name.
 
-## Modifiers
-
-They work on all nineteen spells, and any number can be piled up. The same one twice counts twice. The plan for all 28 is in the shared folder, `magic-system/MODIFIERS.md`. In the game so far:
+**The side of the page is the direction,** with ahead at the top. **Inside the ring** a symbol works as the spell leaves the hand, and **outside the ring** once it has landed. The same one twice counts twice.
 
 | Symbol | What it does |
 |---|---|
-| **Linger** | Lasts twice as long for each one. The ring stays on the ground and burns down like a fuse |
-| **Flash** | Over in a blink, at twice the strength |
-| **Keep** | Lasts for as long as its paper hangs there. Nothing else can change what it holds. Twelve at once |
-| **Knot** | One paper, three casts, each stronger than the last |
-| **Parcel** | Wraps the spell up to carry and throw. It opens where it lands, or when it burns |
-| **Leap** | Goes on to the nearest thing of the same name within 10 m, and so on, up to 24 times. On open ground it hops ahead |
+| **Push** | Throws it that way |
+| **Zap** | Jumps there along a jagged line |
+| **Bolt** | Flies like an arrow, goes into what it hits and works on that alone |
+| **Laser** | Sends out a beam. What is solid grows into a bridge |
+| **Homing** | Goes for what is aimed at. Otherwise it smells out what its element wants, through doors and up stairs |
+| **Stasis** | Stays where it is put |
+| **Orbit** | Circles the detective, or what it hit |
+| **Spread** | One becomes many, side by side |
+| **Raise** | Rises, and lifts whatever is on it. With Spread it makes a wall |
+| **Pull** | Draws loose things in. With earth it mends what is broken |
+| **Enlarge** | Big enough to walk into |
+| **Small** | Fits through a keyhole, and is as strong as before |
+| **Area** | A ring runs out over the ground, and everything it passes feels the spell |
+| **Strength** | Twice as strong, and no bigger |
+| **Linger** | Lasts two and a half times as long, and keeps growing |
 
-The others can be read off the page but say that the ink doesn't know them yet. `Symbols.READY` lists the ones that work.
+- A ball lives for 8 seconds, and for 45 once it is put in its place or somebody leans on it: a bridge, a floating rock, air for the sea bed. Each further kind of element adds a quarter. A ball of all eight never goes out by itself.
+- A page takes 12 elements and 14 symbols. One page makes at most 40 balls, and there are at most 40 in the world.
+- To keep it light, at most two balls break in one tick, one patch of plants comes up in one tick, and the seeds of one casting come up in at most three places. There is room for 36 square metres of water on the ground at once. More than that soaks away.
+- Two balls that meet become one. What flies through a ball feels it, and a throw can be aimed at a ball that hangs in the air.
+- A spell that goes on has a dial at the top of the screen. Tapping the dial ends it.
+- Frost and ice melt by themselves within half a minute, from the edge inwards, and drip. Any flame melts them in a few seconds.
 
 ## Not in the game yet
 
-From the free-magic design: three spell sizes, mixing marks, rings inside rings, symbols on elements they don't change yet, dangers, and people who chase. Also furniture in the guildhall, the inn, the watch house and the detective's house, rooms in the castle and the ordinary houses, other characters, dialogue, clues, sound, saving, day and night, the mainland. It has not been tested on a real tablet.
+Furniture in the guildhall, the inn, the watch house and the detective's house, rooms in the castle and the ordinary houses, other characters, dialogue, clues, sound, saving where the detective is and what they carry, day and night, the mainland. What magic does with sounds, letters and other people waits for those. It has not been tested on a real tablet.
+
+Not decided yet by Jullien: what space should be called, and whether magic should ever work on living bodies.
 
 ## Still stand-ins
 
@@ -88,18 +106,27 @@ The game's name, every place name, the name "waking ink", and the late Victorian
 | Every item's weight, shape and use | `items/items.gd` |
 | What is on the market table | `market/market.gd` |
 | What the crosshair is on | `character/aim.gd`, `ui/crosshair.gd` |
-| Spells: names, what each can be aimed at, which are basic | `magic/spell_book.gd` |
-| What each element's spells do | `magic/spells/` |
-| Every symbol's shape, name and words | `magic/modifiers.json`, `magic/symbols.gd` |
-| What the modifiers on a ring add up to | `magic/manner.gd` |
-| One casting of a spell, and the clock it runs on | `magic/casting.gd`, `magic/lasting_spell.gd` |
-| Where most modifiers do their part | `landed` in `magic/spell_effects.gd`, `magic/leap.gd`, `parcel.gd`, `wind_knots.gd`, `blink.gd`, `anchor.gd` |
-| Casting: drawing, aiming, the seal, letting go | `magic/spell_caster.gd`, `magic/seal.gd` |
-| The drawing book: its cover, tabs, ribbon and what it says | `magic/spell_page.gd`, `magic/mark_card.gd`, `magic/bookmark.gd` |
-| Its left page: spells, symbols, and how it turns | `magic/spells_leaf.gd`, `magic/symbols_leaf.gd`, `magic/page_turn.gd` |
+| What is in a spell, and what each mix does | `magic/ball.gd` |
+| What the symbols on a page add up to | `magic/page.gd` |
+| Elements and symbols: names, colours, shapes | `magic/page_marks.json`, `magic/page_marks.gd` |
+| The book: cover, leaves, dragging, inking | `magic/spell_page.gd`, `marks_leaf.gd`, `book_leaf.gd`, `page_sheet.gd`, `ink_mark.gd`, `page_turn.gd` |
 | Its letters, paper and other pictures | `magic/book_print.gd`, `magic/book/` |
-| The sheet, the red symbols to trace, and reading what is drawn | `magic/spell_paper.gd`, `magic/symbol_guides.gd`, `magic/mark_reader.gd`, `magic/symbol_reader.gd`, `magic/point_cloud.gd` |
-| Things a spell leaves in the world | `magic/wisp.gd`, `ice.gd`, `opening.gd`, `mound.gd`, `whirlwind.gd`, `awake.gd`, `threshold.gd`, `bubble.gd`, `growth.gd`, `butterfly.gd`, `beanstalk.gd`, `bolt.gd`, `updraft.gd` |
+| The pages in it, kept in `user://book_of_marks.json` | `magic/book_pages.gd` |
+| Holding the book, aiming, the seal, letting go | `magic/page_caster.gd`, `magic/page_aim.gd`, `magic/seal.gd` |
+| One casting: where each ball goes and what comes next | `magic/page_cast.gd` |
+| One ball in the world | `magic/spell_ball.gd` |
+| Walls, beams, Pull and Area | `magic/spell_wall.gd`, `spell_laser.gd`, `spell_pull.gd`, `spell_wave.gd` |
+| Homing: what it smells, and the way there | `magic/spell_nose.gd`, `scent.gd`, `way_there.gd` |
+| What a ball does where it lands | `magic/touch.gd` |
+| Space together: force fields and what is in them | `magic/spell_field.gd`, `in_field.gd`, `field_skin.gd`, `bubble.gd` |
+| Space apart: doors | `magic/spell_door.gd`, `door_view.gd`, `door_skin.gd` |
+| Light: prints, hidden signs, glowing stones, rainbows | `magic/shine.gd`, `traces.gd`, `hidden_mark.gd`, `light_mark.gd`, `glow_stone.gd`, `rainbow.gd` |
+| Dark, and who was here | `magic/darkness.gd`, `memory.gd`, `echo.gd`, `past_steps.gd` |
+| What spells leave behind | `magic/growth.gd`, `mound.gd`, `ice.gd`, `frost.gd`, `cloud.gd`, `dust.gd`, `beanstalk.gd`, `updraft.gd`, `matter/mud_prints.gd` |
+| How a ball looks | `magic/spell_look.gd`, `magic/spell_beam.gd`, `magic/look/` |
+| Spells that go on, and their dials | `magic/lasting_spell.gd`, `ui/spell_dial.gd` |
+| Making pages for testing | `debug/spell_maker.gd`, `debug/debug_menu.gd` |
+| Tests | `tests/` |
 | Shared effect shapes: smoke, sparks, dust, trails | `matter/shapes.gd`, `magic/fx.gdshaderinc` |
 | Getting every effect ready at the start | `magic/warm_up.gd` |
 | Fire on a surface | `matter/blaze.gd` |
@@ -115,6 +142,16 @@ The game's name, every place name, the name "waking ink", and the late Victorian
 | Castle model, which shares the church's textures | `town/castle/` |
 | Rules | `CLAUDE.md` |
 | Research and sources | `docs/research/` |
+
+## Tests
+
+Run them from the `new-game` folder with Godot 4.8. Each says how many checks failed.
+
+- `godot --headless --path . -s tests/test_mixes.gd`: every mix of elements with every symbol, in a few seconds.
+- `godot --headless --path . -s tests/test_looks.gd`: makes and frees the ball of every mix.
+- `godot --headless --fixed-fps 60 --path . -s tests/test_scenes.gd`: sixteen scenes in the real town, cast with the real button. `-- 4 13` runs only those two.
+
+Take a thing out of the world with `Matter.current.remove(thing)`, never with `queue_free()`. Godot can crash when something that Jolt still touches is freed.
 
 ## Handing something over
 
