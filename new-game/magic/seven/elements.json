@@ -92,7 +92,6 @@
    "for": "cozy",
    "does": "A small cloud 3 m up rains and drifts with the wind. It waters crops and puts out fires.",
    "leaves": "rain cloud",
-   "now": "yes",
    "plays": [
     {
      "effect": "hit air",
@@ -119,7 +118,6 @@
    "for": "cozy",
    "does": "Crops ripen at once. On bare soil a stalk of 7 m grows, or one to the top of the wall beside it. On open water: leaves that carry a person.",
    "leaves": "beanstalk",
-   "now": "yes, but for the leaves on water",
    "plays": [
     {
      "effect": "grows",
@@ -163,7 +161,6 @@
    "for": "cozy",
    "does": "Five or six shoot up, the tallest 1.4 m. Good for supper, and whoever jumps on one is thrown up.",
    "leaves": "mushrooms",
-   "now": "new",
    "plays": [
     {
      "effect": "hit lightning",
@@ -194,7 +191,6 @@
    "for": "cozy",
    "does": "Roots hold a wall for good, and what is knocked out of it grows back in a minute.",
    "leaves": "living wall",
-   "now": "yes, but for the growing back",
    "plays": [
     {
      "effect": "leaves",
@@ -223,7 +219,6 @@
    "for": "cozy",
    "does": "Plants stop as they are, white all over. Flowers, fruit and fish keep for three days.",
    "leaves": "winter sleep",
-   "now": "half: plants turn white and live",
    "plays": [
     {
      "effect": "frost",
@@ -247,7 +242,6 @@
    "for": "cozy",
    "does": "All the ice goes to warm water at once and runs downhill.",
    "leaves": "water",
-   "now": "yes",
    "plays": [
     {
      "effect": "meltwater",
@@ -267,7 +261,6 @@
    "for": "cozy",
    "does": "Glowing rock that creeps downhill, lights what it meets, and sets as black stone in 10 s.",
    "leaves": "lava",
-   "now": "yes",
    "plays": [
     {
      "effect": "lava erupts",
@@ -292,7 +285,6 @@
    "for": "action",
    "does": "A bang that throws things 9 m/s outwards, opens doors and breaks a wall that has a crack.",
    "leaves": "fire",
-   "now": "half: steam bursts a door",
    "plays": [
     {
      "effect": "blast",
@@ -328,7 +320,6 @@
    "for": "action",
    "does": "A wave of flame that rolls on for 8 m and lights what it meets.",
    "leaves": "fire",
-   "now": "yes",
    "plays": [
     {
      "effect": "fire wave",
@@ -351,7 +342,6 @@
    "for": "action",
    "does": "Runs from plant to plant at 2.6 m/s, and leaves ash that things grow well in.",
    "leaves": "fire",
-   "now": "yes",
    "plays": [
     {
      "effect": "hit fire",
@@ -383,7 +373,6 @@
    "for": "action",
    "does": "Every puddle that touches this one shocks. It starts a machine that stands in it.",
    "leaves": "live water",
-   "now": "new",
    "plays": [
     {
      "effect": "hit lightning",
@@ -406,7 +395,6 @@
    "for": "action",
    "does": "Whoever runs on it slips, and it carries you over water.",
    "leaves": "ice sheet",
-   "now": "yes",
    "plays": [
     {
      "effect": "ice sheet",
@@ -426,7 +414,6 @@
    "for": "action",
    "does": "A dark cloud that strikes the tallest iron under it every 2 s.",
    "leaves": "storm cloud",
-   "now": "new",
    "plays": [
     {
      "effect": "storm cloud",
@@ -459,7 +446,6 @@
    "for": "action",
    "does": "A whirl of sand 2.5 m tall. Nobody sees into it, and it settles as dust on every print.",
    "leaves": "sandstorm",
-   "now": "half: the dust",
    "plays": [
     {
      "effect": "hit earth",
@@ -485,7 +471,6 @@
    "for": "case",
    "does": "A white cloud to hide in. It opens glued letters, and finger marks show on cold glass.",
    "leaves": "steam",
-   "now": "yes, but for the glass",
    "plays": [
     {
      "effect": "hiss",
@@ -511,7 +496,6 @@
    "for": "case",
    "does": "Slow to cross, and keeps every footprint.",
    "leaves": "mud",
-   "now": "yes",
    "plays": [
     {
      "effect": "mud",
@@ -531,7 +515,6 @@
    "for": "case",
    "does": "It snows over 3 m, and the snow keeps every footprint from then on.",
    "leaves": "snow",
-   "now": "new",
    "plays": [
     {
      "effect": "frost",
@@ -565,7 +548,6 @@
    "for": "case",
    "does": "Gold dust that drifts 8 m and sticks to what nobody can see: a hidden person, a thread, a draught.",
    "leaves": "pollen",
-   "now": "new",
    "plays": [
     {
      "effect": "hit air, air as gold",
@@ -595,7 +577,6 @@
    "for": "case",
    "does": "The stone pulls iron from 4 m, also a key through a grate or a knife out of the leaves.",
    "leaves": "magnet stone",
-   "now": "new",
    "plays": [
     {
      "effect": "hit lightning",
@@ -619,7 +600,6 @@
    "for": "case",
    "does": "Iron weighs nothing for 20 s: a safe, a gate, an anvil to stand on.",
    "leaves": "floating iron",
-   "now": "new",
    "plays": [
     {
      "effect": "frost",
@@ -644,7 +624,6 @@
    "for": "case",
    "does": "Stone opens without a sound: a wall that has a crack, a boulder, a jug.",
    "leaves": "earth",
-   "now": "half: a jug",
    "plays": [
     {
      "effect": "splits",
@@ -4304,5 +4283,375 @@
    "when",
    "reach"
   ]
+ },
+ "tags": {
+  "fire": [
+   "burning"
+  ],
+  "water": [
+   "water"
+  ],
+  "ice": [
+   "ice"
+  ],
+  "lightning": [
+   "charged"
+  ],
+  "nature": [
+   "plant"
+  ],
+  "earth": [
+   "stone"
+  ],
+  "lava": [
+   "stone",
+   "hot"
+  ],
+  "mud": [
+   "soil",
+   "wet"
+  ],
+  "ice sheet": [
+   "ice"
+  ],
+  "snow": [
+   "ice"
+  ],
+  "live water": [
+   "water",
+   "charged"
+  ],
+  "steam": [
+   "water",
+   "hot"
+  ],
+  "rain cloud": [
+   "water"
+  ],
+  "storm cloud": [
+   "water",
+   "charged"
+  ],
+  "sandstorm": [
+   "soil"
+  ],
+  "pollen": [
+   "plant"
+  ],
+  "beanstalk": [
+   "plant"
+  ],
+  "living wall": [
+   "stone",
+   "plant"
+  ],
+  "mushrooms": [
+   "plant",
+   "food"
+  ],
+  "winter sleep": [
+   "plant",
+   "frozen"
+  ],
+  "magnet stone": [
+   "stone",
+   "iron"
+  ],
+  "floating iron": [
+   "iron"
+  ],
+  "glass": [
+   "glass"
+  ],
+  "geyser": [
+   "water",
+   "hot"
+  ],
+  "gold shell": [
+   "ice"
+  ],
+  "supper": [
+   "plant",
+   "food",
+   "hot"
+  ],
+  "crops": [
+   "plant",
+   "food"
+  ],
+  "great leaves": [
+   "plant"
+  ],
+  "frost flowers": [
+   "plant",
+   "frozen"
+  ],
+  "snowdrops": [
+   "plant"
+  ],
+  "glow reeds": [
+   "plant"
+  ],
+  "moss and ferns": [
+   "plant"
+  ],
+  "flowers": [
+   "plant"
+  ],
+  "beach grass": [
+   "plant"
+  ],
+  "mushroom steps": [
+   "plant",
+   "food"
+  ],
+  "holly": [
+   "plant"
+  ],
+  "roots": [
+   "plant"
+  ],
+  "black stone": [
+   "stone"
+  ],
+  "black glass": [
+   "glass"
+  ],
+  "black soil": [
+   "soil"
+  ],
+  "brick": [
+   "clay"
+  ],
+  "bog": [
+   "soil",
+   "wet"
+  ],
+  "ice slide": [
+   "plant",
+   "frozen"
+  ],
+  "ladder": [
+   "plant"
+  ],
+  "stone stalk": [
+   "stone"
+  ],
+  "bare stones": [
+   "stone",
+   "hot"
+  ],
+  "stone stools": [
+   "stone"
+  ],
+  "glass wood": [
+   "plant",
+   "frozen",
+   "cracked"
+  ],
+  "print in brick": [
+   "clay"
+  ],
+  "glass root": [
+   "glass"
+  ],
+  "snow block": [
+   "ice"
+  ],
+  "snowball": [
+   "ice"
+  ],
+  "glass wall": [
+   "glass"
+  ],
+  "honey": [
+   "plant",
+   "food"
+  ],
+  "beans": [
+   "plant",
+   "food"
+  ],
+  "roast mushrooms": [
+   "plant",
+   "food",
+   "hot"
+  ],
+  "dried mushrooms": [
+   "plant",
+   "food"
+  ],
+  "icicles": [
+   "ice"
+  ],
+  "bulbs": [
+   "plant"
+  ],
+  "ash": [
+   "soil"
+  ],
+  "sand": [
+   "soil"
+  ],
+  "dust": [
+   "soil"
+  ],
+  "fine powder": [
+   "plant"
+  ],
+  "sparks": [
+   "stone",
+   "hot"
+  ],
+  "hail": [
+   "ice"
+  ],
+  "snow cloud": [
+   "ice"
+  ],
+  "blizzard": [
+   "ice"
+  ],
+  "spores": [
+   "plant"
+  ]
+ },
+ "looks_for": {
+  "burn": {
+   "": [
+    "wood",
+    "cloth",
+    "leather",
+    "paper",
+    "straw",
+    "plant",
+    "feather",
+    "tallow"
+   ],
+   "plants": [
+    "plant"
+   ]
+  },
+  "strike": {
+   "": [
+    "iron",
+    "brass",
+    "machine"
+   ],
+   "all iron": [
+    "iron",
+    "brass"
+   ],
+   "tallest stone": [
+    "stone"
+   ]
+  },
+  "melt": {
+   "": [
+    "ice",
+    "frozen"
+   ],
+   "all": [
+    "ice",
+    "frozen"
+   ]
+  },
+  "heat": {
+   "": [
+    "stone",
+    "soil"
+   ]
+  },
+  "charge": {
+   "": [
+    "water",
+    "ice",
+    "iron",
+    "brass",
+    "machine"
+   ]
+  },
+  "keep": {
+   "": [
+    "food",
+    "plant"
+   ]
+  },
+  "push": {
+   "iron": [
+    "iron"
+   ]
+  },
+  "lift": {
+   "iron": [
+    "iron"
+   ]
+  },
+  "tie": {
+   "iron": [
+    "iron"
+   ]
+  },
+  "open": {
+   "doors": [
+    "opens"
+   ],
+   "letters": [
+    "paper opens"
+   ]
+  },
+  "break": {
+   "cracked": [
+    "cracked"
+   ],
+   "stone": [
+    "stone",
+    "clay"
+   ],
+   "glass": [
+    "glass"
+   ],
+   "slates": [
+    "stone cracked"
+   ],
+   "ice": [
+    "ice"
+   ],
+   "rotten floor": [
+    "wood cracked"
+   ]
+  },
+  "show": {
+   "nearest hidden thing": [
+    "hidden"
+   ],
+   "draughts": [
+    "hidden opens"
+   ],
+   "glass": [
+    "glass"
+   ]
+  },
+  "point": {
+   "nearest hidden iron": [
+    "iron hidden"
+   ]
+  },
+  "grow": {
+   "crops": [
+    "plant food"
+   ],
+   "soil": [
+    "soil"
+   ],
+   "water": [
+    "water"
+   ]
+  },
+  "raise": {
+   "plants": [
+    "plant"
+   ]
+  }
  }
 }

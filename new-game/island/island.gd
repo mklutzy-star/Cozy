@@ -6,21 +6,30 @@ extends Node3D
 @onready var _east: CollisionShape3D = $GroundBody/East
 
 
-var _paving: Image
+## The pictures that the ground is painted by: where it is paved, and in green where it is
+## rock.
+var _painted: Dictionary[String, Image] = {}
 
 
-## What the ground is made of here: "stone" where it is paved, "water" under the
-## sea, "soil" anywhere else.
-func stuff_at(at: Vector3) -> String:
+## The trees and boulders are shapes on one body. A tree has a trunk to stand it on.
+func _ready() -> void:
+	for obstacle: CollisionShape3D in $ObstacleBody.get_children():
+		obstacle.set_meta("tags", ["wood", "plant"] if obstacle.shape is CylinderShape3D else ["stone"])
+
+
+## What the ground is made of here: stone where it is paved or bare rock, water under the
+## sea, and soil anywhere else.
+func tags_at(at: Vector3) -> Array:
 	if at.y < 0.02 and height_at(at.x, at.z) < 0.0:
-		return "water"
-	if _paving == null:
-		var chunk: MeshInstance3D = $Ground.get_child(0)
-		_paving = (chunk.mesh.surface_get_material(0) as ShaderMaterial).get_shader_parameter("paving").get_image()
-	var size := _paving.get_size()
-	var x := clampi(int((at.x + 256.0) * 2.0), 0, size.x - 1)
-	var y := clampi(int((at.z + 256.0) * 2.0), 0, size.y - 1)
-	return "stone" if _paving.get_pixel(x, y).r > 0.5 else "soil"
+		return ["water"]
+	return ["stone"] if _paint_at("paving", at).r > 0.5 or _paint_at("mask", at).g > 0.5 else ["soil"]
+
+
+func _paint_at(which: String, at: Vector3) -> Color:
+	if not _painted.has(which):
+		_painted[which] = (($Ground.get_child(0) as MeshInstance3D).mesh.surface_get_material(0) as ShaderMaterial).get_shader_parameter(which).get_image()
+	var size := _painted[which].get_size()
+	return _painted[which].get_pixel(clampi(int((at.x + 256.0) / 1024.0 * size.x), 0, size.x - 1), clampi(int((at.z + 256.0) / 512.0 * size.y), 0, size.y - 1))
 
 
 ## Sunlight plays on the ground while it is seen from under water.

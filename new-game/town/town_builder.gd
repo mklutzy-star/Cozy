@@ -2,7 +2,8 @@
 class_name TownBuilder
 extends RefCounted
 ## Builds the town from town-plan.json as plain blocks, and saves it as town.scn.
-## After changing the plan, run tools/rebuild_town.gd.
+## After changing the plan, run tools/rebuild_town.gd. Every solid block has its tags: what
+## the real thing will be made of.
 
 const SQUARE := 64.0
 const FLOOR := 2.9
@@ -17,6 +18,10 @@ const ARCH := Color(0.60, 0.47, 0.32)
 const STONE := Color(0.45, 0.44, 0.42)
 const TIMBER := Color(0.33, 0.27, 0.21)
 const OPENING := Color(0.16, 0.13, 0.13)
+## A wall is stone or plaster, and a roof has tiles.
+const WALLS: Array[String] = ["stone"]
+const ROOFS: Array[String] = ["clay"]
+const PLANKS: Array[String] = ["wood"]
 
 var plan := TownPlan.new()
 var ground := TownPlan.heights()
@@ -166,7 +171,7 @@ func _town_wall() -> void:
 		var shape := CylinderShape3D.new()
 		shape.radius = 3.4
 		shape.height = 16.0
-		_collide(shape, Transform3D(Basis.IDENTITY, at + Vector3.UP * (y + 2.0)))
+		_collide(shape, Transform3D(Basis.IDENTITY, at + Vector3.UP * (y + 2.0)), WALLS)
 
 
 func _in_gate(p: Vector2) -> bool:
@@ -215,7 +220,7 @@ func _harbour() -> void:
 	for jetty: Array in plan.data.jetties:
 		var from := Vector2(jetty[0][0], jetty[0][1])
 		var to := Vector2(jetty[1][0], jetty[1][1])
-		_level_run(from, to, 3.2, 2.32, 2.32, TIMBER)
+		_level_run(from, to, 3.2, 2.32, 2.32, TIMBER, PLANKS)
 
 
 func _market_cross(at: Vector2) -> void:
@@ -239,21 +244,21 @@ func _run(a: Vector2, b: Vector2, thickness: float, tall: float, extra: float, c
 
 
 ## A length of quay or jetty with a smooth top, reaching down into the sea.
-func _level_run(a: Vector2, b: Vector2, wide: float, top_a: float, top_b: float, color: Color) -> void:
+func _level_run(a: Vector2, b: Vector2, wide: float, top_a: float, top_b: float, color: Color, tags := WALLS) -> void:
 	var middle := (a + b) / 2.0
 	var turn := Basis(Vector3.UP, -(b - a).angle())
 	var centre := Vector3(middle.x, 0, middle.y)
-	_solid(_kit(centre), centre, turn, Vector3(a.distance_to(b) + 0.4, 0, wide), -9.0, (top_a + top_b) / 2.0, color)
+	_solid(_kit(centre), centre, turn, Vector3(a.distance_to(b) + 0.4, 0, wide), -9.0, (top_a + top_b) / 2.0, color, tags)
 
 
 ## Draws a box between two heights and makes it solid.
-func _solid(kit: BlockKit, at: Vector3, turn: Basis, size: Vector3, bottom: float, top: float, color: Color) -> void:
+func _solid(kit: BlockKit, at: Vector3, turn: Basis, size: Vector3, bottom: float, top: float, color: Color, tags := WALLS) -> void:
 	size.y = top - bottom
 	var centre := Vector3(at.x, (top + bottom) / 2.0, at.z)
 	kit.box(centre, turn, size, color)
 	var shape := BoxShape3D.new()
 	shape.size = size
-	_collide(shape, Transform3D(turn, centre))
+	_collide(shape, Transform3D(turn, centre), tags)
 
 
 ## Draws a pitched roof that can be walked on.
@@ -274,13 +279,14 @@ func _roof(base: Vector3, turn: Basis, size: Vector3, top: Array[Vector3]) -> vo
 		for z: float in [-0.5, 0.5]:
 			points.append(Vector3(x * size.x, 0, z * size.z))
 	shape.points = points
-	_collide(shape, Transform3D(turn, base))
+	_collide(shape, Transform3D(turn, base), ROOFS)
 
 
-func _collide(shape: Shape3D, at: Transform3D) -> void:
+func _collide(shape: Shape3D, at: Transform3D, tags: Array[String]) -> void:
 	var collision := CollisionShape3D.new()
 	collision.shape = shape
 	collision.transform = at
+	collision.set_meta("tags", Array(tags))
 	_add(body, collision)
 
 

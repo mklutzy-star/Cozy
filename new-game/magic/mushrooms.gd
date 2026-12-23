@@ -87,7 +87,8 @@ func _come_up(at: Vector3, high: float, wait: float, dice: RandomNumberGenerator
 	body.top_level = true
 	body.position = at
 	body.rotation = one.rotation
-	body.set_meta("stuff", "vine")
+	body.set_meta("tags", Reactions.tags("mushrooms"))
+	body.set_meta("burns_by_itself", true)
 	var springy := PhysicsMaterial.new()
 	springy.bounce = 0.75
 	body.physics_material_override = springy
@@ -127,7 +128,7 @@ func _physics_process(_delta: float) -> void:
 		for cap in _caps:
 			var off: Vector3 = player.global_position - (cap.top as Vector3)
 			if Vector2(off.x, off.z).length() < (cap.wide as float) and absf(off.y) < 0.35:
-				player.velocity.y = THROWS * Reactions.STEPS[hard]
+				player.velocity.y = THROWS * Cards.step_of(hard)
 				add_child(Flecks.burst("spores", cap.top as Vector3, 0.6))
 				break
 	_falling = maxf(-player.velocity.y, 0.0)

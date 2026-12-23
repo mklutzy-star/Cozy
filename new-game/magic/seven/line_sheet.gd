@@ -184,8 +184,8 @@ func add(id: String) -> void:
 		return
 	var next := page.line.duplicate()
 	var comes_from := _home(id)
-	if SpellLine.HOWS.has(id):
-		if not next.is_empty() and SpellLine.HOWS.has(next[0]):
+	if SpellLine.is_how(id):
+		if not next.is_empty() and SpellLine.is_how(next[0]):
 			next[0] = id
 		else:
 			next.insert(0, id)
@@ -248,7 +248,7 @@ func _set_line(next: Array[String], placed := -1, there := Vector2.ZERO, remembe
 			if why == "" or place == placed:
 				why = SpellLine.why_idle(next, place)
 			continue
-		if place == placed and SpellLine.MORES.has(tile.id):
+		if place == placed and SpellLine.is_more(tile.id):
 			inks = kept.size()
 		kept.append(tile.id)
 		tiles.append(tile)
@@ -399,7 +399,7 @@ func _would_be() -> Array[String]:
 ## A how that is carried takes the place of the one that is there.
 func _swaps() -> bool:
 	var base := _base()
-	return _goes == 0 and SpellLine.HOWS.has(_carried) and not base.is_empty() and SpellLine.HOWS.has(base[0])
+	return _goes == 0 and SpellLine.is_how(_carried) and not base.is_empty() and SpellLine.is_how(base[0])
 
 
 ## The place that the carried mark would take with the finger here, or -1.
@@ -407,9 +407,9 @@ func _place_for(hand: Vector2) -> int:
 	if not whole.has_point(hand):
 		return -1
 	var base := _base()
-	if SpellLine.HOWS.has(_carried):
+	if SpellLine.is_how(_carried):
 		return 0
-	if base.is_empty() or not SpellLine.HOWS.has(base[0]) or base.size() >= places():
+	if base.is_empty() or not SpellLine.is_how(base[0]) or base.size() >= places():
 		return -1
 	var place := base.size()
 	var least := INF

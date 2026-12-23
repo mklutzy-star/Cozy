@@ -11,12 +11,16 @@ const MOST_SHOWN := 6
 ## Seconds between two looks at whether there is still water, and at what stands in it.
 const LOOKS_EVERY := 0.4
 const DRY := 0.4
+## What takes lightning out of it.
+const STRIKES := {"do": "strike"}
 
 static var all: Array[LiveWater] = []
 
 var reach := 0.6
 var big := 1.0
 var spell: LastingSpell
+## The water is in a tub or a sink, which never runs dry.
+var in_a_tub := false
 
 var _pool := PackedVector3Array()
 var _shown: Array[Flecks] = []
@@ -36,6 +40,7 @@ static func make(spot: Acts.Spot, its_reach: float, seconds: float, its_big: flo
 	var live := LiveWater.new()
 	live.reach = its_reach
 	live.big = its_big
+	live.in_a_tub = spot.is_on_ground() and spot.tags.has("water")
 	live.spell = spot.after(seconds, "lightning")
 	live.position = spot.at + Vector3.UP * 0.03
 	spot.world.add_child(live)
@@ -112,13 +117,14 @@ func _physics_process(delta: float) -> void:
 	_since = 0.0
 	var water := Matter.current.water
 	var is_open := Matter.current.water_top(global_position) > global_position.y - 0.4
-	if not is_open:
+	if not is_open and not in_a_tub:
 		_pool = water.pool(global_position)
 		if _pool.is_empty() and _age > DRY:
 			finish()
 			return
+	Furnishings.start_machines(global_position, reach)
 	for thing in Matter.current.things:
-		if thing.is_inside_tree() and thing.facts.stuff in Matter.METALS and _is_in(thing.global_position):
+		if thing.is_inside_tree() and Reactions.takes(STRIKES, thing.facts.tags) and _is_in(thing.global_position):
 			Charge.put_in(thing, 1.0)
 
 

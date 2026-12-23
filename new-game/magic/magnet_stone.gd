@@ -9,6 +9,8 @@ const ONE_BY_ONE := 0.07
 const PULLS := 30.0
 const FASTEST := 10.0
 const LOOKS_EVERY := 0.25
+## What it pulls: iron, and no brass.
+const PULLS_IRON := {"do": "push", "what": "iron"}
 
 static var all: Array[MagnetStone] = []
 
@@ -92,7 +94,7 @@ func _physics_process(delta: float) -> void:
 
 func _look() -> void:
 	var waits := 0.0
-	var near := Matter.current.things.filter(func(thing: Thing) -> bool: return thing.is_inside_tree() and thing.facts.stuff in Matter.METALS and not thing.facts.has("rooted") and thing.mass <= kilos and not _pulled.has(thing) and not _held.has(thing) and thing.middle().distance_to(global_position) < reach)
+	var near := Matter.current.things.filter(func(thing: Thing) -> bool: return thing.is_inside_tree() and Reactions.takes(PULLS_IRON, thing.facts.tags) and not thing.facts.has("rooted") and thing.mass <= kilos and not _pulled.has(thing) and not _held.has(thing) and thing.middle().distance_to(global_position) < reach)
 	near.sort_custom(func(one: Thing, other: Thing) -> bool: return one.middle().distance_squared_to(global_position) < other.middle().distance_squared_to(global_position))
 	for thing: Thing in near:
 		var wall := Matter.current.ray(thing.middle(), global_position, Matter.GROUND)

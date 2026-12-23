@@ -10,103 +10,48 @@ extends RefCounted
 ##   mix, and each one after that meets what was left (Seven.meet). `steps` is what that
 ##   comes to where the line lands. The same element again is that element, stronger.
 ## - Stronger, Wider and Longer change every element before them in the line. Right after
-##   the how they change the how.
+##   the how they change the how. What each of them changes is on its line in cards.json.
 ## - A mark that would change nothing has no place on the line. It is `idle`, and the page
 ##   lets it slide back into the book.
 
-const HOWS: Array[String] = ["touch", "throw", "self"]
-const MORES: Array[String] = ["stronger", "wider", "longer"]
 ## Seconds from one element of a line gathering in the hand to the next.
 const BEAT := 0.3
 ## Places on a line to begin with, and the most that there will ever be.
 const PLACES := 4
 const MOST_PLACES := 10
-## How often each more counts for one element.
-const MOST := {"stronger": 2, "wider": 3, "longer": 2}
-## The mores that change each how. One of each is all that counts.
-const HOW_TAKES := {"touch": ["stronger", "longer"], "throw": ["stronger", "wider", "longer"], "self": ["wider"]}
-## Metres across of what an element does, for none to three Widers.
-const ACROSS: Array[float] = [1.0, 3.0, 6.0, 10.0]
-## Times as long, for none to two Longers.
-const LASTS: Array[float] = [1.0, 3.0, 9.0]
-## How far Touch reaches and Throw flies, without Stronger and with it, in metres.
-const TOUCH_REACH: Array[float] = [2.5, 5.0]
-const THROW_REACH: Array[float] = [25.0, 40.0]
-## Wider after Throw: this many at once, in a fan.
-const FAN := 3
-## Longer after Throw: it goes off this often where it landed, this many seconds apart.
-const AGAIN := 5
+## Longer after Throw: it goes off again this many seconds after the last time.
 const AGAIN_EVERY := 2.0
-## How far round the detective Self works, without Wider and with it.
-const ROUND: Array[float] = [1.0, 3.0]
-## What stays for a time when an element works alone, over there and on yourself. Longer
-## changes these and no others: air stays nowhere, and what nature and earth make over
-## there stays for good.
-const TIMED: Array[String] = ["fire", "water", "ice", "lightning"]
-const TIMED_ON_SELF: Array[String] = ["fire", "water", "ice", "nature"]
-## For each element as it is, stronger, and stronger twice: litres of water, metres a
-## second of wind, and how high earth comes up, in metres.
-const LITRES: Array[float] = [5.0, 15.0, 40.0]
-const WINDS: Array[float] = [5.0, 10.0, 18.0]
-const RISES: Array[float] = [0.6, 1.6, 3.0]
-## Seconds that what stays over there stays, before Longer.
-const STAYS := {"fire": 20.0, "ice": 20.0, "lightning": 5.0}
-## And on yourself: how high air throws you and how far lightning takes you, in metres,
-## and from how far off water puts fires out.
-const LEAPS: Array[float] = [2.5, 4.5, 8.0]
-const DASHES: Array[float] = [6.0, 12.0, 18.0]
-const DOUSES: Array[float] = [0.0, 2.0, 5.0]
-## What each element does alone over there, as it is, stronger, and stronger twice.
-const ALONE := {
-	"fire": ["Fire lights what burns, warms, and dries 3 litres.", "Fire that lights wet things too. Iron goes soft in it.", "Fire that melts stone."],
-	"water": ["5 litres of water: it wets, washes and puts out a small fire.", "15 litres of water.", "40 litres of water."],
-	"air": ["A wind of 5 metres a second, for leaves, dust and candles.", "A wind of 10 metres a second, for chairs and doors.", "A wind of 18 metres a second, for carts."],
-	"ice": ["Frost. It freezes water 10 cm deep, and keeps food.", "Crystals of ice to stand on, 1.2 metres tall. Iron goes brittle.", "Ice that freezes the sea thick enough to walk on."],
-	"lightning": ["Lightning strikes the tallest iron within 3 metres, or the spot. It starts machines.", "Lightning that jumps on three times.", "Lightning that splits stone and wood."],
-	"nature": ["What belongs there grows: grass, flowers, crops.", "Bushes grow.", "A tree grows."],
-	"earth": ["The ground comes up 0.6 metres: a step.", "The ground comes up 1.6 metres: a wall.", "The ground comes up 3 metres, up to a window."],
-}
-## What each does on yourself, as it is, stronger, and stronger twice. %s is seconds.
-const ON_SELF := {
-	"fire": ["A ring of flame round you for %s seconds: light, warmth and dry clothes.", "A ring of flame round you for %s seconds, 1.6 metres tall. Nobody gets through it.", "A ring of flame round you for %s seconds, that rolls outwards to 4 metres."],
-	"water": ["You are soaked. Fire can't burn you for %s seconds.", "You are soaked for %s seconds, and every fire within 2 metres goes out.", "You are soaked for %s seconds, and every fire within 5 metres goes out."],
-	"air": ["You leap 2.5 metres. Keep holding Cast to glide.", "You leap 4.5 metres, onto a shed. Keep holding Cast to glide.", "You leap 8 metres, onto a house. Keep holding Cast to glide."],
-	"ice": ["Water freezes round your feet as you walk, for %s seconds.", "Water freezes round your feet for %s seconds, thick enough for a cart.", "Water freezes 2 metres round you for %s seconds, thick enough for a cart."],
-	"lightning": ["A dash of 6 metres in a flash, but not through walls.", "A dash of 12 metres in a flash, but not through walls.", "A dash of 18 metres in a flash, but not through walls."],
-	"nature": ["Leaves cover you for %s seconds. Nobody sees you while you stand still.", "Leaves cover you for %s seconds. Nobody sees you unless you run.", "Leaves cover you for %s seconds. Nobody sees you, even when you run."],
-	"earth": ["The ground lifts you 0.6 metres.", "The ground lifts you 1.6 metres.", "The ground lifts you 3 metres."],
-}
-## Seconds that each of those lasts, before Longer: as it is, stronger, and stronger twice.
-const SELF_LASTS := {"fire": [10.0, 10.0, 10.0], "water": [20.0, 20.0, 20.0], "ice": [20.0, 60.0, 60.0], "nature": [20.0, 20.0, 20.0]}
+const STRENGTHS: Array[String] = ["", ", stronger", ", stronger twice"]
+const NUMBERS: Array[String] = ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
 
 ## One element of the line, with everything that the marks after it add.
 class Beat:
 	extends RefCounted
 	var element := ""
-	## How many times stronger, wider and longer: 0 to 2, 0 to 3, 0 to 2.
-	var strong := 0
-	var wide := 0
-	var long := 0
+	## How often each modifier counts for it.
+	var mores: Dictionary[String, int] = {}
+	## How often the same element is there again. Each time makes it one step stronger.
+	var again := 0
 	## The places of the line that it is made of: the element, and the same again.
 	var places: Array[int] = []
 	## What it makes with what the beat before it left, from Seven.meet.
 	var makes: Dictionary = {}
 
+	## 0, 1 for stronger, or 2 for stronger twice.
+	func strength() -> int:
+		return clampi(again + roundi(Cards.comes_to(mores, "strength")), 0, Cards.STRONGEST)
+
+	## Metres across.
 	func across() -> float:
-		return SpellLine.ACROSS[wide]
+		return Cards.comes_to(mores, "width")
 
+	## How many times as long it stays.
 	func lasts() -> float:
-		return SpellLine.LASTS[long]
+		return Cards.comes_to(mores, "time")
 
-	## Seconds that it lasts on yourself. 0 for what is over in a moment.
-	func lasts_on_self() -> float:
-		return (SpellLine.SELF_LASTS[element][strong] as float) * lasts() if SpellLine.SELF_LASTS.has(element) else 0.0
-
-	## Seconds that it stays over there. INF for what stays for good, 0 for what doesn't.
-	func stays() -> float:
-		if SpellLine.STAYS.has(element):
-			return (SpellLine.STAYS[element] as float) * lasts()
-		return 0.0 if element == "air" else INF
+	## How many of it there are, side by side.
+	func count() -> int:
+		return roundi(Cards.comes_to(mores, "count"))
 
 	## Whether it makes something with what was there before it: one of the 21 mixes, or
 	## what a leftover does when this element meets it.
@@ -125,18 +70,27 @@ class Step:
 	## Every element that went into it, in the order of the line.
 	var of: Array[String] = []
 	var beats: Array[Beat] = []
-	## The most that any of those elements has: for a mix, the strongest, the widest and
-	## the longest of what it is made of count.
-	var strong := 0
-	var wide := 0
-	var long := 0
 
 	func is_alone() -> bool:
 		return rule.is_empty()
 
+	# For a mix the strongest, the widest, the longest and the most of what it is made of
+	# count.
+	func strength() -> int:
+		return beats.map(func(beat: Beat) -> int: return beat.strength()).max()
+
+	func across() -> float:
+		return beats.map(func(beat: Beat) -> float: return beat.across()).max()
+
+	func lasts() -> float:
+		return beats.map(func(beat: Beat) -> float: return beat.lasts()).max()
+
+	func count() -> int:
+		return beats.map(func(beat: Beat) -> int: return beat.count()).max()
+
 	## How many metres Wider adds to how far each part of it reaches.
 	func wider() -> float:
-		return (across() - SpellLine.ACROSS[0]) * 0.5
+		return maxf(across() * 0.5 - Cards.REACH, 0.0)
 
 	## How far from its middle it works, in metres.
 	func reach() -> float:
@@ -150,39 +104,25 @@ class Step:
 	func title() -> String:
 		return Seven.name_of(element) if is_alone() else rule.name as String
 
-	func across() -> float:
-		return SpellLine.ACROSS[wide]
-
-	func lasts() -> float:
-		return SpellLine.LASTS[long]
-
 	## Whether what it leaves stays for a time, so that Longer makes a difference to it.
 	func is_timed() -> bool:
-		if is_alone():
-			return false
-		return Seven.is_timed(rule.leaves) or (rule.acts as Array).any(func(act: Dictionary) -> bool: return act.has("stays") and not act.stays is String)
+		return not is_alone() and (Seven.is_timed(rule.leaves) or Cards.is_timed(rule.acts))
 
 	func take(beat: Beat) -> void:
 		of.append(beat.element)
 		beats.append(beat)
-		strong = maxi(strong, beat.strong)
-		wide = maxi(wide, beat.wide)
-		long = maxi(long, beat.long)
 
 	## It goes on from what the step before it left: that is in it too.
 	func follow(before: Step) -> void:
 		of.assign(before.of)
 		beats.assign(before.beats)
-		strong = before.strong
-		wide = before.wide
-		long = before.long
 
 
 ## The marks as they lie on the page, idle ones too.
 var marks: Array[String] = []
 var how := ""
-## Which of the mores change the how.
-var how_more: Dictionary[String, bool] = {}
+## The modifiers that change the how.
+var how_more: Array[String] = []
 var beats: Array[Beat] = []
 ## What happens where it lands, in order. See `fold`.
 var steps: Array[Step] = []
@@ -205,9 +145,9 @@ static func read(its_marks: Array[String]) -> SpellLine:
 		if place >= MOST_PLACES:
 			pass
 		elif place == 0:
-			counts = HOWS.has(mark)
+			counts = is_how(mark)
 			line.how = mark if counts else ""
-		elif line.how != "" and MORES.has(mark):
+		elif line.how != "" and is_more(mark):
 			counts = line._add_more(mark, place)
 		elif line.how != "" and Seven.is_element(mark):
 			counts = line._add_element(mark, place)
@@ -215,6 +155,14 @@ static func read(its_marks: Array[String]) -> SpellLine:
 			line.idle.append(place)
 	line.steps = fold(line.beats)
 	return line
+
+
+static func is_how(mark: String) -> bool:
+	return Cards.hows().has(mark)
+
+
+static func is_more(mark: String) -> bool:
+	return Cards.modifiers().has(mark)
 
 
 ## What a line of elements comes to where it lands. The first two make their mix, which
@@ -260,7 +208,7 @@ static func why_idle(its_marks: Array[String], place: int) -> String:
 	var name := Seven.name_of(mark)
 	if place >= MOST_PLACES:
 		return "A line never has more than %d places." % MOST_PLACES
-	if HOWS.has(mark):
+	if is_how(mark):
 		return "How it goes comes first, and only once."
 	var line := read(its_marks.slice(0, place))
 	if line.how == "":
@@ -270,10 +218,10 @@ static func why_idle(its_marks: Array[String], place: int) -> String:
 		return "%s can't get any stronger than that." % name
 	if line.beats.is_empty():
 		return "%s counts only once for %s." % [name, how_name] if line.how_more.has(mark) else "%s changes nothing for %s." % [name, how_name]
-	if line.is_self() and mark == "wider":
-		return "On yourself, Wider goes right after Self."
-	if mark == "longer" and not line.beats.any(func(beat: Beat) -> bool: return line._takes(beat, mark)):
-		return "Nothing in the line stays for a time, so Longer changes nothing."
+	if line.is_self() and Cards.modifier(mark).has("width"):
+		return "On yourself, %s goes right after Self." % name
+	if Cards.modifier(mark).has("time") and not line.beats.any(line._is_timed):
+		return "Nothing in the line stays for a time, so %s changes nothing." % name
 	return "Nothing in the line can get any %s." % mark
 
 
@@ -286,13 +234,18 @@ func is_self() -> bool:
 	return how == "self"
 
 
-## The element whose way a thrown line takes: the first that flies. Lightning has no way
-## of its own. With another element it rides on that one's, and comes down where it lands.
+## The element whose way a thrown line takes: the first that flies. Lightning is there at
+## once and has no way of its own. With another element it rides on that one's, and comes
+## down where it lands.
 func flies() -> String:
 	for beat in beats:
-		if beat.element != "lightning":
+		if not is_at_once(beat.element):
 			return beat.element
-	return "lightning"
+	return beats[0].element
+
+
+static func is_at_once(element: String) -> bool:
+	return Cards.of(element).flies.has("at_once")
 
 
 ## The other elements of the line, which show on what flies.
@@ -304,20 +257,26 @@ func rides() -> Array[String]:
 	return others
 
 
+## What the how does, with everything that the modifiers right after it change.
+func goes() -> Dictionary:
+	var its := Cards.how(how).duplicate()
+	for more in how_more:
+		for what: String in Cards.modifier(more):
+			its.merge(Cards.how(how).get(what, {}) as Dictionary, true)
+	return its
+
+
 ## How far it reaches: Touch and Throw in metres from the detective, Self round them.
 func reach() -> float:
-	match how:
-		"touch": return TOUCH_REACH[int(how_more.has("stronger"))]
-		"throw": return THROW_REACH[int(how_more.has("stronger"))]
-	return ROUND[int(how_more.has("wider"))]
+	return goes().reach
 
 
 func _add_element(element: String, place: int) -> bool:
 	if not beats.is_empty() and beats[-1].element == element:
 		# The same again is that element, stronger.
-		if beats[-1].strong >= MOST.stronger or not _takes(beats[-1], "stronger"):
+		if beats[-1].strength() >= Cards.STRONGEST:
 			return false
-		beats[-1].strong += 1
+		beats[-1].again += 1
 		beats[-1].places.append(place)
 		return true
 	var beat := Beat.new()
@@ -326,7 +285,7 @@ func _add_element(element: String, place: int) -> bool:
 	beat.makes = Seven.meet(_there, element)
 	# What a mix left can be this element too. Then it is that element, stronger.
 	if beat.makes.kind == "again":
-		beat.strong = 1
+		beat.again = 1
 	beats.append(beat)
 	_there = beat.makes.leaves if beat.is_mixed() or beat.makes.kind == "again" else element
 	return true
@@ -334,15 +293,16 @@ func _add_element(element: String, place: int) -> bool:
 
 func _add_more(more: String, place: int) -> bool:
 	if beats.is_empty():
-		if not (HOW_TAKES[how] as Array).has(more) or how_more.has(more):
+		var changes: Array = Cards.modifier(more).keys()
+		if how_more.has(more) or not changes.any(func(what: String) -> bool: return Cards.how(how).has(what)):
 			return false
-		how_more[more] = true
+		how_more.append(more)
 		brackets.append({at = place, from = 0, to = place - 1})
 		return true
 	var first := -1
 	for beat in beats:
-		if _level(beat, more) < (MOST[more] as int) and _takes(beat, more):
-			_raise(beat, more)
+		if _takes(beat, more):
+			beat.mores[more] = beat.mores.get(more, 0) + 1
 			if first < 0:
 				first = beat.places[0]
 	if first < 0:
@@ -351,15 +311,23 @@ func _add_more(more: String, place: int) -> bool:
 	return true
 
 
-## Whether a more makes any difference to this element.
+## Whether one more of a modifier makes any difference to this element.
 func _takes(beat: Beat, more: String) -> bool:
-	match more:
-		"longer":
-			return _is_timed(beat)
-		"wider":
-			# Wider on yourself belongs to the how: it goes right after Self.
-			return not is_self()
-	return true
+	if beat.mores.get(more, 0) >= Cards.most(more):
+		return false
+	for what: String in Cards.modifier(more):
+		match what:
+			"strength":
+				if beat.strength() < Cards.STRONGEST:
+					return true
+			"time":
+				if _is_timed(beat):
+					return true
+			_:
+				# How wide it is on yourself belongs to the how: that goes right after Self.
+				if not is_self():
+					return true
+	return false
 
 
 ## Whether what this element is part of stays for a time.
@@ -367,30 +335,7 @@ func _is_timed(beat: Beat) -> bool:
 	for step in fold(beats):
 		if step.beats.has(beat) and not step.is_alone():
 			return step.is_timed()
-	return (TIMED_ON_SELF if is_self() else TIMED).has(beat.element)
-
-
-## An element by itself with these numbers.
-static func beat_of(element: String, strong: int, long: int) -> Beat:
-	var beat := Beat.new()
-	beat.element = element
-	beat.strong = strong
-	beat.long = long
-	return beat
-
-
-static func _level(beat: Beat, more: String) -> int:
-	match more:
-		"stronger": return beat.strong
-		"wider": return beat.wide
-	return beat.long
-
-
-static func _raise(beat: Beat, more: String) -> void:
-	match more:
-		"stronger": beat.strong += 1
-		"wider": beat.wide += 1
-		"longer": beat.long += 1
+	return Cards.is_timed(Cards.acts(beat.element, is_self()))
 
 
 # --- In words ---------------------------------------------------------------------------
@@ -405,7 +350,7 @@ func title() -> String:
 	if not last.is_alone():
 		return last.rule.name
 	if steps.size() == 1:
-		return Seven.name_of(last.element) + ["", ", stronger", ", stronger twice"][last.strong]
+		return Seven.name_of(last.element) + STRENGTHS[last.strength()]
 	return Seven.name_of(_in_turn())
 
 
@@ -424,51 +369,58 @@ func says() -> String:
 
 
 func _how_says() -> String:
+	var its := goes()
 	var words := ""
 	match how:
 		"touch":
 			words = "By touch, up to %s metres in front of you." % _number(reach())
-			if how_more.has("longer"):
+			if its.has("held"):
 				words += " It goes on while you hold Cast."
 		"throw":
-			words = ("Thrown straight and fast, up to %s metres." if how_more.has("stronger") else "Thrown where you aim, up to %s metres.") % _number(reach())
-			if how_more.has("wider"):
-				words += " %s at once, in a fan." % ["", "One", "Two", "Three", "Four", "Five"][FAN]
-			if how_more.has("longer"):
-				words += " It stays where it lands and goes off %d times, %s seconds apart." % [AGAIN, _number(AGAIN_EVERY)]
+			words = ("Thrown straight and fast, up to %s metres." if its.has("straight") else "Thrown where you aim, up to %s metres.") % _number(reach())
+			if its.has("fan"):
+				words += " %s at once, in a fan." % _in_words(its.fan).capitalize()
+			if its.has("again"):
+				words += " It stays where it lands and goes off %d times, %s seconds apart." % [its.again, _number(AGAIN_EVERY)]
 		"self":
-			words = "Up to 3 metres round yourself." if how_more.has("wider") else "On yourself."
+			words = "On yourself." if how_more.is_empty() else "Up to %s metres round yourself." % _number(reach())
 	return words
 
 
 ## What one element does when it meets nothing.
 func _alone_says(beat: Beat) -> String:
+	var words := Cards.says(beat.element, beat.strength(), is_self())
 	if is_self():
-		var on_self := ON_SELF[beat.element][beat.strong] as String
-		return on_self % _number(beat.lasts_on_self()) if on_self.contains("%s") else on_self
-	var words: String = ALONE[beat.element][beat.strong]
-	return words + _how_much(beat.wide, beat.long)
+		return words % _number(_seconds_on_self(beat)) if words.contains("%s") else words
+	if beat.across() != 1.0:
+		words += " %s metres across." % _number(beat.across())
+	return words + _how_long(beat.lasts()) + _how_many(beat.count())
 
 
-## Wider and Longer in words.
-func _how_much(wide: int, long: int) -> String:
-	var words := ""
-	if wide > 0:
-		words += " %s metres across." % _number(ACROSS[wide])
-	if long > 0:
-		words += " It stays %s times as long." % ["", "three", "nine"][long]
-	return words
+func _seconds_on_self(beat: Beat) -> float:
+	for act: Dictionary in Cards.acts(beat.element, true):
+		if act.has("stays"):
+			return Cards.sized(act, beat.strength(), 0.0, beat.lasts()).stays
+	return 0.0
 
 
-## Stronger, Wider and Longer in words, for what two elements make. Wider adds to how far
+## How strong, wide and long what two elements make is, in words. Wider adds to how far
 ## each part of it reaches, so it is said as what it adds.
 func _mixed_how_much(step: Step) -> String:
-	var words := ["", " Half as strong again.", " Twice as strong."][step.strong] as String
-	if step.wide > 0:
-		words += " %s metres wider." % _number(ACROSS[step.wide] - ACROSS[0])
-	if step.long > 0 and step.is_timed():
-		words += " It stays %s times as long." % ["", "three", "nine"][step.long]
-	return words
+	var words := ["", " Half as strong again.", " Twice as strong."][step.strength()] as String
+	if step.wider() > 0.0:
+		words += " %s metres wider." % _number(step.wider() * 2.0)
+	if step.is_timed():
+		words += _how_long(step.lasts())
+	return words + _how_many(step.count())
+
+
+static func _how_long(times: float) -> String:
+	return "" if times == 1.0 else " It stays %s times as long." % _in_words(times)
+
+
+static func _how_many(count: int) -> String:
+	return "" if count == 1 else " %s of it, side by side." % _in_words(count).capitalize()
 
 
 ## Several elements: that they leave as one, and what that does where it lands.
@@ -494,12 +446,17 @@ func _joined_says() -> Array[String]:
 func _in_turn() -> String:
 	var names: Array[String] = []
 	for step in steps:
-		names.append(step.title().left(1).to_lower() + step.title().substr(1) + (["", ", stronger", ", stronger twice"][step.strong] if step.is_alone() else ""))
+		names.append(step.title().left(1).to_lower() + step.title().substr(1) + (STRENGTHS[step.strength()] if step.is_alone() else ""))
 	return "first " + ", then ".join(names)
 
 
 static func _listed(names: Array[String]) -> String:
 	return names[0] if names.size() == 1 else ", ".join(names.slice(0, -1)) + " and " + names[-1]
+
+
+## "three" for 3, and 2.5 for 2.5.
+static func _in_words(value: float) -> String:
+	return NUMBERS[int(value)] if is_equal_approx(value, roundf(value)) and value < NUMBERS.size() else _number(value)
 
 
 ## 2.5 for 2.5, and 5 for 5.0.

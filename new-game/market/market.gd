@@ -42,7 +42,7 @@ func _ready() -> void:
 	table.name = "Table"
 	table.collision_layer = Matter.BIG
 	table.position = _on_ground(TABLE)
-	table.set_meta("stuff", "wood")
+	table.set_meta("tags", ["wood"])
 	table.add_child(_model("table"))
 	_block(table, Vector3(1.4, 0.04, 0.75), Vector3(0, 0.74, 0))
 	for x: float in [-0.62, 0.62]:
@@ -68,17 +68,22 @@ func _physics_process(delta: float) -> void:
 		_since_check = 0.0
 		var away := player.global_position.distance_to(_on_ground(TABLE)) > AWAY
 		for item: Array in LAID_OUT:
-			if item[0].begins_with("shard") and Matter.current.total("jug") > 0:
+			if item[0].begins_with("shard") and _total("jug") > 0:
 				continue
-			if (item[0] in RESTOCKED or away) and Matter.current.total(item[0]) == 0:
+			if (item[0] in RESTOCKED or away) and _total(item[0]) == 0:
 				_lay_out(item)
 		for item: Array in STOOD_OUT:
-			if away and Matter.current.total(item[0]) == 0:
+			if away and _total(item[0]) == 0:
 				_stand_out(item)
 		for n in FIRE_BASKETS.size():
 			var there := _on_ground(FIRE_BASKETS[n])
 			if not is_instance_valid(_baskets[n]) and player.global_position.distance_to(there) > AWAY:
 				_baskets[n] = _stand_basket(FIRE_BASKETS[n])
+
+
+## How many of these there are, anywhere in the game.
+func _total(id: String) -> int:
+	return Matter.current.things.filter(func(thing: Thing) -> bool: return thing.id == id).size()
 
 
 func _stand_basket(spot: Vector2) -> Thing:

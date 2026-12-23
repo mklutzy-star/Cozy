@@ -35,7 +35,8 @@ func _ready() -> void:
 		body.collision_mask = 0
 		body.position = at - Vector3.UP * 0.04
 		body.top_level = true
-		body.set_meta("stuff", "vine")
+		body.set_meta("tags", Reactions.tags("great leaves"))
+		body.set_meta("burns_by_itself", true)
 		# They rot away, so nobody is put back on them after they have fallen in.
 		body.set_meta("passing", true)
 		var shape := CollisionShape3D.new()

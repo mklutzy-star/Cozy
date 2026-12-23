@@ -23,6 +23,8 @@ const FILM := 0.001
 ## Water this deep can be seen, and is there for whatever comes to it.
 const SEEN := FILM * 0.5
 const SOAK := 1.2e-5
+## A spot where water lies longer is given up once it was dry this many times in a row.
+const DRY_LOOKS := 6
 ## How much of its speed is left to it from one time that it flows to the next.
 const FLOW_KEPT := 0.9526
 const DROP_LITRES := 0.02
@@ -107,9 +109,10 @@ var _spill: Dictionary[int, float] = {}
 var _frozen: Dictionary[int, float] = {}
 var _ice_from := Vector3.ZERO
 var _ice_to := Vector3.ZERO
-## Spots round which nothing soaks away: [middle, reach]. And the squares there.
-var _held: Array[Array] = []
-var _staying: Dictionary[int, bool] = {}
+## Spots where water lies longer than it would by itself: [middle, reach, how many times as
+## long, how often it was dry]. And how many times as long that is for each square there.
+var _kept: Array[Array] = []
+var _longer: Dictionary[int, float] = {}
 
 var _drop_at := PackedVector3Array()
 var _drop_speed := PackedVector3Array()
@@ -342,16 +345,11 @@ func _thaw(seconds: float) -> void:
 					_stir(other)
 
 
-## Nothing soaks away round this spot until it is let go again.
-func hold(at: Vector3, reach: float) -> Array:
-	var spot := [at, reach]
-	_held.append(spot)
-	return spot
-
-
-func let_go(spot: Array) -> void:
-	_held.erase(spot)
-	_staying.clear()
+## What comes to lie here now lies so many times as long as it would by itself.
+func keep(at: Vector3, reach: float, times: float) -> void:
+	# A spell that goes off again and again in one place counts once.
+	_kept = _kept.filter(func(spot: Array) -> bool: return at.distance_to(spot[0]) > 1.0 or reach < spot[1] or times < spot[2])
+	_kept.append([at, reach, times, 0])
 
 
 ## Which way the water runs here, in metres a second.
@@ -717,8 +715,8 @@ func _run(pipes: PackedInt32Array, links: PackedInt32Array, flows: PackedFloat32
 
 ## One square has its turn to soak away.
 func _soak(n: int, seconds: float) -> void:
-	if _depth[n] > 0.0 and not _frozen.has(n) and not _staying.has(n):
-		var gone := minf(_depth[n], SOAK * seconds)
+	if _depth[n] > 0.0 and not _frozen.has(n):
+		var gone := minf(_depth[n], SOAK * seconds / (_longer.get(n, 1.0) as float))
 		soaked += gone * AREA * 1000.0
 		_depth[n] -= gone
 		if _is_mixed:
@@ -861,7 +859,7 @@ func _make_room(at: Vector3) -> void:
 	for where: Vector3i in _index:
 		var n := _index[where]
 		var off := _middle(n).distance_to(at)
-		if _depth[n] <= FILM and off > KEEPS_NEAR and not _frozen.has(n) and not _staying.has(n):
+		if _depth[n] <= FILM and off > KEEPS_NEAR and not _frozen.has(n):
 			thin[n] = off
 			farthest = maxf(farthest, off)
 	var gone := 0
@@ -877,11 +875,8 @@ func _make_room(at: Vector3) -> void:
 
 
 func _tidy() -> void:
-	_staying.clear()
-	for spot in _held:
-		for where: Vector3i in _index:
-			if _middle(_index[where]).distance_to(spot[0]) < float(spot[1]):
-				_staying[_index[where]] = true
+	if _kept:
+		_look_at_kept(_kept.pop_front() as Array)
 	for where: Vector3i in _index.keys():
 		var n := _index[where]
 		if _depth[n] > 0.0:
@@ -904,6 +899,7 @@ func _tidy() -> void:
 		_soil[n] = 0.0
 		_fold_up(n)
 		_index.erase(where)
+		_longer.erase(n)
 		_free.append(n)
 	if _index.is_empty():
 		_forget_all()
@@ -913,10 +909,24 @@ func _tidy() -> void:
 			_tints.fill(Vector2.ZERO)
 
 
+## Water has come to one of the spots where it lies longer, or it has gone from there. They
+## are looked at one by one, because there can be many squares.
+func _look_at_kept(spot: Array) -> void:
+	spot[3] += 1
+	for where: Vector3i in _index:
+		var n := _index[where]
+		if _depth[n] > 0.0 and _middle(n).distance_to(spot[0]) < float(spot[1]):
+			_longer[n] = maxf(_longer.get(n, 1.0), spot[2])
+			spot[3] = 0
+	if spot[3] < DRY_LOOKS:
+		_kept.append(spot)
+
+
 ## It is dry everywhere.
 func _forget_all() -> void:
 	_surface_mesh.clear_surfaces()
 	_is_mixed = false
+	_longer.clear()
 	for those: Variant in [_where, _free, _depth, _ink, _soil, _ground, _flow_e, _flow_s, _round, _ran_e, _ran_s, _spill, _points, _depths, _tints, _order, _redo, _calm]:
 		those.clear()
 	for way in 4:

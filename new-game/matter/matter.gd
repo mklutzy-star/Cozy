@@ -5,7 +5,8 @@ extends Node3D
 ## water does to things. Water itself flows in water.gd.
 ##
 ## Fire, water and wind change things, and change each other. Things don't
-## change each other. Distances are metres, weights kilograms, water litres.
+## change each other. What happens to something goes by its tags, never by its name.
+## Distances are metres, weights kilograms, water litres.
 
 const GROUND := 1
 const SMALL := 2
@@ -30,22 +31,12 @@ const BLAZE_REACH := 0.45
 ## Seconds that fire goes on warming the spot it struck, and how far round.
 const STRIKE_WARMS := 1.2
 const STRIKE_REACH := 1.5
-## Seconds each stuff burns for. Anything not listed doesn't burn.
-const BURNS_FOR := {"paper": 3.0, "leaf": 3.0, "thread": 3.0, "feather": 3.0, "straw": 5.0, "wool": 9.0, "leather": 12.0, "wood": 25.0}
-## Seconds beside a flame before each catches. Wood needs a big flame.
-const CATCH_AFTER := {"paper": 1.0, "leaf": 1.0, "thread": 1.0, "feather": 1.0, "straw": 1.0, "wool": 3.0, "leather": 4.0, "wood": 6.0}
-const METALS := ["iron", "brass"]
 const STAYS_DAMP := 90.0
 const STAYS_HOT := 20.0
 const STAYS_STUCK := 60.0
 const STAYS_FROZEN := 30.0
 ## How many times as fast ice goes in the heart of a fire.
 const FIRE_THAWS := 14.0
-## Kilograms per cubic metre, for floating.
-const DENSITY := {
-	"feather": 300.0, "paper": 800.0, "leaf": 500.0, "thread": 900.0, "wood": 600.0, "leather": 850.0, "tallow": 900.0,
-	"straw": 250.0, "wool": 400.0, "glass": 2500.0, "clay": 1900.0, "iron": 3000.0, "brass": 8500.0,
-}
 ## Everything that has walls and floors, beside this in the game.
 const BUILDINGS: Array[String] = ["Town", "ChurchGrounds", "Castle", "DetectivesHouse", "Guildhall", "Inn", "WatchHouse"]
 
@@ -160,13 +151,13 @@ func _fire_rules(delta: float) -> void:
 		if not thing.is_seen():
 			continue
 		if thing.burning >= 0.0:
-			(big if thing.facts.stuff == "wood" else small).append(thing.flame_point())
+			(big if thing.burns_big() else small).append(thing.flame_point())
 		elif thing.hot > 4.0 or (thing.lit and not thing.facts.has("sheltered")):
 			small.append(thing.flame_point())
 	for thing in things.duplicate():
 		if thing.burning >= 0.0:
 			thing.burning += delta
-			if thing.burning >= BURNS_FOR[thing.facts.stuff]:
+			if thing.burning >= thing.burns_for:
 				_burn_away(thing)
 		elif thing.is_seen():
 			_warm(thing, small, big, delta)
@@ -213,16 +204,15 @@ func warmth_at(at: Vector3) -> float:
 	return _nearest_fire(at, 0.0).length()
 
 
-## Beside a flame for long enough, a dry thing catches and a candle lights.
+## Beside a flame for long enough, a dry thing catches and a candle lights. What burns with
+## a big flame needs a big one to light it.
 func _warm(thing: Thing, small: Array[Vector3], big: Array[Vector3], delta: float) -> void:
-	var stuff: String = thing.facts.stuff
 	var wick: bool = thing.facts.has("wick") and not thing.lit and not thing.facts.has("sheltered")
-	if not wick and not BURNS_FOR.has(stuff):
+	if not wick and thing.burns_for <= 0.0:
 		return
-	var at := thing.flame_point() if stuff != "wood" else thing.middle()
+	var at := thing.middle() if thing.burns_big() else thing.flame_point()
 	var by_big := big.any(func(flame: Vector3) -> bool: return at.distance_to(flame) < BLAZE_REACH + thing.half_size() * 0.6)
-	var reach := FLAME_REACH + (0.1 if thing.id == "paper" else 0.0)
-	var by_small := stuff != "wood" and small.any(func(flame: Vector3) -> bool: return at.distance_to(flame) < reach)
+	var by_small := not thing.burns_big() and small.any(func(flame: Vector3) -> bool: return (at.distance_to(flame) if wick else thing.gap_to(flame)) < FLAME_REACH)
 	if not by_big and not by_small:
 		thing.heat = 0.0
 	elif thing.cold > 0.0:
@@ -232,7 +222,7 @@ func _warm(thing: Thing, small: Array[Vector3], big: Array[Vector3], delta: floa
 		thing.damp = maxf(thing.damp - delta * 9.0, 0.01)
 	elif thing.litres <= 0.05:
 		thing.heat += delta
-		if thing.heat >= CATCH_AFTER.get(stuff, 1.0):
+		if thing.heat >= thing.catches_after:
 			if wick:
 				thing.light_up()
 			else:
@@ -267,41 +257,43 @@ func heat(thing: Thing) -> void:
 	elif thing.damp > 0.02:
 		puff(top, Color("e8eef2"))
 		thing.damp = 0.01
-	elif BURNS_FOR.has(thing.facts.stuff):
+	elif thing.burns_for > 0.0:
 		if thing.burning < 0.0:
 			thing.catch_fire()
-	elif thing.facts.stuff in METALS:
+	elif Tags.is_metal(thing.facts.tags):
 		thing.heat_up()
 	else:
 		puff(top, Color("c9ccd0"))
-		if thing.id == "slip":
-			thing.note = "The clay has baked hard. It's no use for mending now."
-			thing.facts.baked = true
+		if thing.facts.has("bakes"):
+			thing.bake()
 
 
-## Puts heat on a spot. Loose things there feel it too. `kind` is how its flames look, as
-## Flame has it. `burns_for` is in seconds, for a fire that doesn't go by what is under it.
-func heat_spot(at: Vector3, normal: Vector3, stuff: String, size := 1.0, kind := "", burns_for := 0.0) -> Blaze:
+## Puts heat on a place that a ray has hit. Loose things there feel it too. `kind` is how
+## its flames look, as Flame has it. `burns_for` is in seconds, for a fire that doesn't go
+## by what is under it.
+func heat_spot(hit: Dictionary, size := 1.0, kind := "", burns_for := 0.0) -> Blaze:
+	var at: Vector3 = hit.position
 	for thing in things.duplicate():
 		if thing.is_inside_tree() and thing.middle().distance_to(at) < 0.35:
 			heat(thing)
 	heated.emit(at)
-	if stuff == "ice":
+	var tags := tags_on(hit)
+	if tags.has("ice") or tags.has("frozen"):
 		puff(at, Color("eef3f6"), 0.3)
 		water.melt(at, 0.8)
 		return null
-	if stuff in ["vine", "lamp"]:
-		# It has felt it, and burns by itself.
+	if tags.has("burning") or hit.get("collider") is Object and (hit.collider as Object).has_meta("burns_by_itself"):
+		# It has felt it already: a lamp, or something that a spell has grown.
 		return null
-	if stuff == "water":
+	if tags.has("water") or tags.has("wet"):
 		puff(at, Color("e8eef2"))
 		puff(at + Vector3.UP * 0.2, Color("ffffff"))
 		return null
 	if blazes.size() >= Blaze.MOST:
 		blazes[0].queue_free()
 	var blaze := Blaze.new()
-	blaze.stuff = stuff
-	blaze.normal = normal
+	blaze.tags = tags
+	blaze.normal = hit.normal
 	blaze.size = size
 	blaze.kind = kind
 	blaze.burns_for = burns_for
@@ -512,7 +504,7 @@ func _keep_in_world(thing: Thing, delta: float) -> void:
 ## of the water pushed aside.
 func float_in(thing: Thing, top: float) -> void:
 	var tall := 0.15
-	var volume: float = thing.mass / float(DENSITY.get(thing.facts.stuff, 1000.0))
+	var volume := thing.mass / Tags.number(thing.facts.tags, "weighs", WATER_DENSITY)
 	var push := minf(volume * WATER_DENSITY * clampf((top - thing.global_position.y) / tall, 0.0, 1.0), thing.mass * 3.0) * 9.8
 	thing.sleeping = false
 	thing.apply_central_force(Vector3.UP * push - thing.linear_velocity * thing.mass * 3.0)
@@ -520,19 +512,44 @@ func float_in(thing: Thing, top: float) -> void:
 
 # --- Shared -----------------------------------------------------------------
 
-## What something solid is made of. `body` is a ray's collider.
-func stuff_of(body: Object, at: Vector3) -> String:
+## The tags of what a ray has hit: what it is made of, what state it is in, and what is
+## special about it. Open water has no collider, only `water`, and in the air there is
+## nothing. `tags` in the hit itself are for a place that no ray was sent to.
+func tags_on(hit: Dictionary) -> Array:
+	if hit.has("tags"):
+		return hit.tags
+	var body := hit.get("collider") as CollisionObject3D
+	if body == null:
+		return ["water"] if hit.get("water", false) else []
+	var its := _tags_of(body, hit)
+	if body.collision_layer & GROUND:
+		# Water that lies on the ground or a floor, hard or not.
+		var at: Vector3 = hit.position
+		if water.is_frozen(at):
+			return its + ["frozen"]
+		if not its.has("water") and water.depth_at(at) > 0.004:
+			return its + ["wet"]
+	return its
+
+
+## Things and what spells have raised know what they are. Whatever is made of many shapes
+## has its tags on each of them, and a finished building has them by the face that was hit.
+func _tags_of(body: CollisionObject3D, hit: Dictionary) -> Array:
 	if body is Thing:
-		return body.facts.stuff
-	if body is Furnishings:
-		return body.stuff_at(at)
-	if body and body.has_meta("stuff"):
-		return body.get_meta("stuff")
-	if water.is_frozen(at):
-		return "ice"
-	if body and body.name == "GroundBody":
-		return "water" if water.depth_at(at) > 0.004 else _island.stuff_at(at)
-	return "stone"
+		return (body as Thing).tags()
+	if body is Mound:
+		return (body as Mound).tags()
+	if body.has_meta("tags"):
+		return body.get_meta("tags")
+	if _island and body == ground_body():
+		return _island.tags_at(hit.position)
+	if hit.has("shape"):
+		var shape := body.shape_owner_get_owner(body.shape_find_owner(hit.shape)) as Node
+		if shape.has_meta("piece"):
+			return (shape.get_meta("piece") as Furnishings.Piece).tags()
+		if shape.has_meta("tags"):
+			return shape.get_meta("tags")
+	return BuildingTags.of_face(body.name, hit.get("face_index", 0))
 
 
 ## The height of the sea or tarn over a spot, or -1000 where it is dry.
@@ -584,7 +601,3 @@ func stir(at: Vector3, reach: float) -> void:
 ## A few puffs of smoke or steam.
 func puff(at: Vector3, color: Color, wide := 0.16) -> void:
 	add_child(Shapes.smoke(at, color, 6, wide, wide * 3.6, 1.1))
-
-
-func total(id: String) -> int:
-	return things.reduce(func(sum: int, thing: Thing) -> int: return sum + (1 if thing.id == id else 0), 0)

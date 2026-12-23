@@ -1,29 +1,28 @@
 class_name Acts
 extends RefCounted
 ## The few things that magic does to the world, each with its numbers. An element alone is
-## a short list of them, and so is each of the 21 mixes in elements.json, so that a new
-## one is a line of data and not new code. `run` goes through such a list at one place,
-## `react` does a whole line with what is seen of it, and `land` is an element that comes
-## to a place and meets what is there.
+## a short list of them, on its card in cards.json, and so is each of the 21 mixes in
+## elements.json, so that a new one is a line of data and not new code. `run` goes through
+## such a list at one place, `react` does a whole line with what is seen of it, and `land`
+## is an element that comes to a place and meets what is there.
 ##
 ## The seven blocks that the elements need alone are in here. The nine more that the
 ## mixes need are in MoreActs. building-blocks.md, in the magic thread's folder, says how
-## an act is read: what it leaves out comes from the spell, Stronger makes speed, litres,
-## tall, deep, thick, far and kilos 1.5 and then 2 times as much, Wider adds to reach, and
-## Longer makes stays 3 and then 9 times as long.
+## an act is read. Cards.sized works out its numbers: what it leaves out is as on the card
+## of the element that does the same alone, and the modifiers change the rest.
 
 ## The blocks that there are.
 const BLOCKS: Array[String] = ["burn", "wet", "push", "freeze", "strike", "grow", "raise", "cloud", "turn", "cover", "lift", "charge", "melt", "heat", "open", "break"]
 ## The words that each block knows. Where a word takes a name, these are the names that
 ## it knows. A line with any other word in it is not done yet: see `knows`.
 const WORDS := {
-	"burn": {"what": ["plants"], "reach": [], "hard": [], "stays": [], "dries": [], "runs": [], "far": [], "way": ["aim", "out"]},
-	"wet": {"litres": [], "soil": [], "reach": []},
-	"push": {"way": ["out"], "speed": [], "reach": []},
-	"freeze": {"hard": [], "reach": [], "stays": []},
-	"strike": {"hard": [], "reach": [], "stays": []},
-	"grow": {"what": ["crops", "beanstalk", "great leaves", "mushrooms"], "many": [], "tall": [], "reach": [], "where": ["crops", "soil", "wall", "water"], "to": ["top of the wall"], "each": [], "hard": []},
-	"raise": {"tall": [], "reach": [], "where": ["plants"]},
+	"burn": {"what": ["plants"], "reach": [], "hard": [], "stays": [], "heats": [], "dries": [], "softens": [], "melts": [], "runs": [], "far": [], "way": ["aim", "out"]},
+	"wet": {"litres": [], "soil": [], "reach": [], "lies": [], "stays": ["until it dries"]},
+	"push": {"way": ["out"], "speed": [], "reach": [], "stays": ["not at all"]},
+	"freeze": {"hard": [], "tall": [], "reach": [], "stays": []},
+	"strike": {"hard": [], "finds": [], "jumps": [], "reach": [], "stays": [], "stays_in_water": []},
+	"grow": {"what": ["crops", "beanstalk", "great leaves", "mushrooms"], "many": [], "bushes": [], "trees": [], "tall": [], "reach": [], "where": ["crops", "soil", "wall", "water"], "to": ["top of the wall"], "each": [], "hard": [], "stays": ["for good"]},
+	"raise": {"tall": [], "reach": [], "where": ["plants"], "stays": ["for good"]},
 	"cloud": {"what": ["rain cloud", "storm cloud", "steam", "snow cloud", "sandstorm", "pollen"], "high": [], "tall": [], "reach": [], "way": ["wind"], "far": [], "stays": []},
 	"turn": {"into": ["living wall", "winter sleep", "magnet stone"], "reach": [], "stays": []},
 	"cover": {"what": ["snow", "ash", "dust"], "thick": [], "reach": [], "over": []},
@@ -34,41 +33,23 @@ const WORDS := {
 	"open": {"what": ["doors"], "reach": []},
 	"break": {"what": ["cracked", "stone"], "reach": [], "quiet": ["yes"]},
 }
-## What each element does alone, over there. An act can carry numbers of its own. What it
-## doesn't say comes from how strong, wide and long the place is.
-const ALONE := {
-	"fire": [{"do": "burn"}],
-	"water": [{"do": "wet"}],
-	"air": [{"do": "push"}],
-	"ice": [{"do": "freeze"}],
-	"lightning": [{"do": "strike"}],
-	"nature": [{"do": "grow"}],
-	"earth": [{"do": "raise"}],
-}
-## Litres that fire dries as it is. Hotter, it dries three and five times as much.
-const DRIES := 3.0
-## How many times as long iron stays hot in a hotter fire: it goes soft.
-const SOFT := 3.0
 ## The most fires from one fire, and the most drops from one splash.
 const MOST_FIRES := 6
 ## Fire that lands this near a fire feeds it, and is no fire of its own.
 const SAME_FIRE := 0.3
 const MOST_DROPS := 60
-## Lightning looks for iron this far round, and jumps on this often when it is stronger.
-const FINDS_IRON := 3.0
-const JUMPS := 3
+## Five litres put fires out half a metre further than they reach.
+const DOUSES := 5.0
+## This many litres are a wave, which carries things off.
+const WAVE := 40.0
+## Seconds from one jump of lightning to the next.
 const JUMPS_AFTER := 0.09
 ## Iron whose top is no more than this much lower than the tallest counts as as tall.
 const AS_TALL := 0.15
-## Seconds that it stays in iron, and in water.
-const IN_WATER := 10.0
 ## How fast what lightning splits flies apart, in metres a second.
 const SPLITS := 3.0
-## How tall crystals of ice are, and how many times wider frost lies than they stand.
+## How many times wider frost lies than crystals of ice stand.
 const FROST_LIES := 1.6
-## Bushes and trees over a place that reaches this far, and no fewer than one.
-const BUSHES := 2.0
-const TREES := 0.9
 ## Headroom for whoever stands on ground that comes up, in metres.
 const HEADROOM := 1.95
 ## Seconds from the dust to the ground that comes up through it.
@@ -85,19 +66,27 @@ const FLAT: Array[String] = ["leaves", "splits"]
 const FIRE_NEAR := 0.6
 ## Litres of water, mud or ice near a place that count as being there.
 const ENOUGH := 0.1
-## Everything but clouds that can be at a place already, the first of them first.
-const CAN_BE_THERE: Array[String] = ["lava", "magnet stone", "living wall", "beanstalk", "mushrooms", "earth", "live water", "mud", "ice sheet", "snow", "winter sleep", "nature", "fire", "ice", "water"]
+## Everything but clouds that can be at a place already, the first of them first. What
+## counts as an element is on its card.
+const CAN_BE_THERE: Array[String] = ["lava", "magnet stone", "living wall", "beanstalk", "mushrooms", "earth", "live water", "mud", "ice sheet", "snow", "winter sleep", "fire", "lightning", "nature", "ice", "water"]
+## What strong lightning splits.
+const CAN_SPLIT: Array[String] = ["stone", "clay", "soil", "wood"]
+## What the ground is made of.
+const EARTHY: Array[String] = ["stone", "soil", "clay"]
 
 
 ## One place where something lands, with everything an act can ask about it.
 class Spot:
 	extends RefCounted
+	## What a ray has found: {position, normal, collider}, {position, water} on open water,
+	## and only {position} in the air.
+	var hit: Dictionary = {}
 	var at := Vector3.ZERO
 	var normal := Vector3.UP
 	## The thing, wall or ground that it is on. Null in the air and on open water.
 	var body: Object
-	## What that is made of. "" in the air, and "water" on open water.
-	var stuff := ""
+	## What that is made of, and its state. Empty in the air, and only water on open water.
+	var tags: Array = []
 	## How it was going, in metres a second, if it flew.
 	var way := Vector3.ZERO
 	## How far from the middle it works, in metres: half of how wide it is.
@@ -118,17 +107,19 @@ class Spot:
 	## The elements that the line is made of. An act that works on one of them, and finds
 	## nothing here that counts as it, brings it: the spell had it in it.
 	var of: Array[String] = []
+	## The ground that an act before this one has brought up here. It isn't up yet.
+	var raised: Mound
 
-	## What a ray found: {position, normal, collider}. Empty for a place in the air.
-	func put(hit: Dictionary, in_the_air := Vector3.ZERO) -> Spot:
-		at = hit.position if hit else in_the_air
-		normal = hit.normal if hit else Vector3.UP
-		body = hit.collider if hit else null
-		stuff = Matter.current.stuff_of(body, at) if hit else ""
+	func put(its_hit: Dictionary, in_the_air := Vector3.ZERO) -> Spot:
+		hit = its_hit if its_hit else {position = in_the_air}
+		at = hit.position
+		normal = hit.get("normal", Vector3.UP)
+		body = hit.get("collider")
+		tags = Matter.current.tags_on(hit)
 		return self
 
 	## The same numbers at another place.
-	func moved(hit: Dictionary) -> Spot:
+	func moved(its_hit: Dictionary) -> Spot:
 		var other := Spot.new()
 		other.way = way
 		other.reach = reach
@@ -140,16 +131,14 @@ class Spot:
 		other.clocks = clocks
 		other.rule = rule
 		other.of.assign(of)
-		return other.put(hit)
+		return other.put(its_hit)
 
 	## The same place once more, as it is now: what stood there may be gone.
 	func again() -> Spot:
-		var hit := Matter.current.ray(at + normal * 1.2, at - normal * 0.4, Matter.GROUND | Matter.SMALL | Matter.BIG)
-		var other := moved(hit)
-		if hit.is_empty():
-			other.put({}, at)
-			other.stuff = stuff if body == null else ""
-		return other
+		var now := Matter.current.ray(at + normal * 1.2, at - normal * 0.4, Matter.GROUND | Matter.SMALL | Matter.BIG)
+		if now.is_empty():
+			now = {position = at} if hit.has("collider") else hit
+		return moved(now)
 
 	func thing() -> Thing:
 		return body as Thing
@@ -159,7 +148,7 @@ class Spot:
 		return body != null and not body is Thing
 
 	func is_open_water() -> bool:
-		return stuff == "water" and body == null
+		return body == null and tags.has("water")
 
 	## Every loose thing this near, but not through a wall.
 	func things(near: float) -> Array[Thing]:
@@ -176,7 +165,7 @@ class Spot:
 	## The ground below, up to this far down: {position, normal, collider}, or empty.
 	func below(deep: float) -> Dictionary:
 		if normal.y > 0.7 and is_on_ground() and (body as CollisionObject3D).collision_layer & Matter.GROUND:
-			return {position = at, normal = normal, collider = body}
+			return hit
 		return Matter.current.ray(at + normal * 0.1, at + normal * 0.1 + Vector3.DOWN * deep, Matter.GROUND)
 
 	## A clock for what stays this long. It shows as a dial, and tapping that ends it.
@@ -207,13 +196,9 @@ class Spot:
 	func brings(element: String) -> bool:
 		return of.has(element)
 
-	## Seconds that what an act leaves stays: what the act says, in which Longer is
-	## counted already, or else the usual for it, times Longer. INF if it says "for good",
-	## or a time in days.
-	func lasts(with: Dictionary, usual: float) -> float:
-		if with.get("stays") is String:
-			return INF
-		return (with.stays as float) if with.has("stays") else usual * long
+	## Seconds that what an act leaves stays. INF if it says "for good", or a time in days.
+	func lasts(with: Dictionary) -> float:
+		return INF if with.stays is String else with.stays as float
 
 	## How big the line shows one of its effects, for whoever makes that effect last.
 	func big_of(effect: String) -> float:
@@ -226,7 +211,7 @@ class Spot:
 ## Whether every word of an act is one that its block knows.
 static func knows(act: Dictionary) -> bool:
 	# The ground comes up. It doesn't go down yet, so a crater is not done.
-	if not BLOCKS.has(act.do) or act.do == "raise" and (act.get("tall", 1.0) as float) < 0.0:
+	if not BLOCKS.has(act.do) or act.do == "raise" and act.get("tall") is float and act.tall < 0.0:
 		return false
 	var words: Dictionary = WORDS[act.do]
 	for word: String in act:
@@ -244,7 +229,7 @@ static func knows(act: Dictionary) -> bool:
 static func run(list: Array, spot: Spot) -> bool:
 	var did := false
 	for written: Dictionary in list:
-		var act := Reactions.sized(written, spot.hard, maxf(spot.reach - SpellLine.ACROSS[0] * 0.5, 0.0), roundi(spot.long))
+		var act := _with_numbers(written, spot)
 		var done := false
 		match act.do:
 			"burn": done = burn(spot, act)
@@ -266,6 +251,15 @@ static func run(list: Array, spot: Spot) -> bool:
 			_: push_error("Acts has no \"%s\"." % act.do)
 		did = did or done
 	return did
+
+
+static func _with_numbers(act: Dictionary, spot: Spot) -> Dictionary:
+	return Cards.sized(act, spot.hard, maxf(spot.reach - Cards.REACH, 0.0), spot.long)
+
+
+## An act just as the element does it that has it on its card, with its numbers for here.
+static func usual(act: String, spot: Spot) -> Dictionary:
+	return _with_numbers({do = act}, spot)
 
 
 ## One line of elements.json at a place: what it does, and what is seen of it. False if
@@ -298,7 +292,7 @@ static func play(plays: Array, spot: Spot) -> void:
 ## that was done, or nothing for alone.
 static func land(element: String, spot: Spot, with_clouds := true) -> Dictionary:
 	var here := there(spot, with_clouds)
-	if here != "":
+	if here != "" and Cards.joins(element, here, tags_there(spot)):
 		var met := Seven.meet(here, element)
 		if met.kind in ["mix", "reaction"]:
 			spot.of.assign([element])
@@ -309,29 +303,52 @@ static func land(element: String, spot: Spot, with_clouds := true) -> Dictionary
 					cloud.finish()
 				return met
 			spot.of.clear()
-	run(ALONE[element], spot)
+	run(Cards.acts(element), spot)
 	return {}
 
 
 ## What is at a place already, for what comes there to meet: one of the 16 leftovers, an
 ## element, or "" for nothing. A cloud comes first, then what stands there, then what
 ## lies on the ground. Bare ground, paving and the walls of houses are nothing, and loose
-## things keep the rules that each element has for them.
+## things keep the rules that each element has for them. What is rooted isn't loose.
 static func there(spot: Spot, with_clouds := true) -> String:
 	if with_clouds:
 		var cloud := Cloud.over(spot.at)
 		if cloud:
 			return Cloud.IS[cloud.what]
-	if spot.thing():
+	if is_loose(spot):
 		return "floating iron" if is_there("floating iron", spot) else ""
-	for what in CAN_BE_THERE:
+	for what: String in CAN_BE_THERE + Seven.elements().filter(func(one: String) -> bool: return not CAN_BE_THERE.has(one)):
 		if is_there(what, spot):
 			return what
 	return ""
 
 
-## Whether this is at a place. It is asked by place and not by what the place is on, which
-## may have gone in the meantime.
+static func is_loose(spot: Spot) -> bool:
+	return spot.thing() != null and not spot.thing().facts.has("rooted")
+
+
+## The tags of a place: those of what it is on, and of what burns, lies and grows there. A
+## loose thing has its own, and they are not the place's.
+static func tags_there(spot: Spot) -> Array:
+	var all: Array = [] if is_loose(spot) else spot.tags.duplicate()
+	if burning_at(spot.at, maxf(spot.reach, FIRE_NEAR)):
+		all.append_array(["burning", "hot"])
+	if _lies(spot).x > ENOUGH:
+		all.append("wet")
+	if Frost.covers(spot.at, 0.3) or Ice.holds(spot.at):
+		all.append("frozen")
+	if Growth.at_spot(spot.at) != null or not Shrub.around(spot.at, spot.reach).is_empty():
+		all.append("plant")
+	var mound := Mound.at_spot(spot.at)
+	if mound:
+		all.append_array(mound.tags())
+	return all
+
+
+## Whether this is at a place: one of the leftovers, or anything that counts as an element.
+## It is asked by place as well as by what the place is on, which may have gone in the
+## meantime.
 static func is_there(what: String, spot: Spot) -> bool:
 	match what:
 		"rain cloud", "storm cloud", "steam", "sandstorm", "pollen":
@@ -341,7 +358,7 @@ static func is_there(what: String, spot: Spot) -> bool:
 			return is_instance_valid(spot.body) and spot.body is Thing and Lifted.is_on(spot.body as Thing)
 		"lava":
 			return Mound.molten_at(spot.at) != null
-		"earth", "magnet stone", "living wall":
+		"magnet stone", "living wall":
 			var mound := Mound.at_spot(spot.at)
 			var on_wall := Growth.at_spot(spot.at) if what == "living wall" else null
 			return mound != null and mound.what == what or on_wall != null and on_wall.holds_wall
@@ -361,16 +378,7 @@ static func is_there(what: String, spot: Spot) -> bool:
 			return Cover.at_spot(spot.at, "snow") != null
 		"winter sleep":
 			return Growth.at_spot(spot.at) != null and Growth.at_spot(spot.at).asleep or not Shrub.around(spot.at, spot.reach, true).is_empty()
-		"nature":
-			return Growth.at_spot(spot.at) != null or not Shrub.around(spot.at, spot.reach).is_empty()
-		"fire":
-			return burning_at(spot.at, maxf(spot.reach, FIRE_NEAR)) != null
-		"water":
-			return spot.is_open_water() or _lies(spot).x > ENOUGH
-		"ice":
-			var stone := Mound.at_spot(spot.at)
-			return Frost.covers(spot.at, 0.3) or Ice.holds(spot.at) or stone != null and stone.what == "ice"
-	return false
+	return Seven.is_element(what) and Cards.counts(what, tags_there(spot))
 
 
 ## Litres of water, of mud and of ice that lie at a place. The wider the spell, the further
@@ -382,14 +390,10 @@ static func _lies(spot: Spot) -> Vector3:
 ## Where an element goes when it is sent to a place. Lightning takes the tallest iron
 ## that it finds near there, and everything else goes where it is sent.
 static func drawn_to(element: String, spot: Spot) -> void:
-	if element != "lightning":
-		return
-	var iron := tallest_iron(spot.at, FINDS_IRON, [])
-	if iron:
-		spot.at = Matter.current.at_top(iron)
-		spot.normal = Vector3.UP
-		spot.body = iron
-		spot.stuff = iron.facts.stuff
+	for act: Dictionary in Cards.acts(element):
+		var iron := tallest_iron(spot.at, act.finds, []) if act.has("finds") else null
+		if iron:
+			spot.put({position = Matter.current.at_top(iron), normal = Vector3.UP, collider = iron})
 
 
 # --- Fire ---------------------------------------------------------------------------------
@@ -406,24 +410,24 @@ static func burn(spot: Spot, with: Dictionary) -> bool:
 		return MoreActs.fire_wave(spot, with)
 	var matter := Matter.current
 	var hard: int = with.get("hard", spot.hard)
-	var stays := spot.lasts(with, SpellLine.STAYS.fire)
+	var stays := spot.lasts(with)
 	var on_ground := spot.is_on_ground()
 	matter.warm(spot.at, spot.reach + 1.0, Matter.STRIKE_WARMS)
 	for thing in spot.things(spot.reach + 0.3):
 		# The first heat dries a thing, and the next lights it. So the hotter the fire, the
 		# less it minds frost and damp. The fire on the ground heats what is in it once too.
-		var times := 1 + hard - int(on_ground and thing.middle().distance_to(spot.at) < 0.35)
+		var times := roundi(with.heats as float) - int(on_ground and thing.middle().distance_to(spot.at) < 0.35)
 		for n in times:
 			if thing.lit or thing.burning >= 0.0 or thing.is_queued_for_deletion():
 				break
 			matter.heat(thing)
-		if hard >= 1 and thing.facts.stuff in Matter.METALS:
-			thing.hot = maxf(thing.hot, Matter.STAYS_HOT * SOFT)
+		if Tags.is_metal(thing.facts.tags):
+			thing.hot = maxf(thing.hot, Matter.STAYS_HOT * (with.softens as float))
 	for wick in Furnishings.wicks(spot.at, spot.reach + 0.35):
 		matter.heated.emit(wick)
-	var dried := matter.water.drink(spot.at, spot.reach + 0.3, (with.get("dries", DRIES) as float) * (1.0 + 2.0 * hard))
+	var dried := matter.water.drink(spot.at, spot.reach + 0.3, with.dries as float)
 	if dried > 0.05:
-		spot.show(Flecks.burst("hiss", spot.at + spot.normal * 0.1, clampf(dried / DRIES, 0.5, 1.5)))
+		spot.show(Flecks.burst("hiss", spot.at + spot.normal * 0.1, clampf(dried / 3.0, 0.5, 1.5)))
 	if Ice.current:
 		Ice.current.melt_near(spot.at, spot.reach + 0.5)
 	matter.water.melt(spot.at, spot.reach + 0.5)
@@ -431,31 +435,36 @@ static func burn(spot: Spot, with: Dictionary) -> bool:
 		return true
 	# Round melted rock the fires stand at its rim.
 	var rim := 0.0
-	if hard >= 2 and spot.stuff in ["stone", "soil"] and spot.normal.y > 0.6:
+	if with.melts > 0.0 and Reactions.takes({"do": "heat"}, spot.tags) and spot.normal.y > 0.6:
 		rim = melt_stone(spot) * 0.8 + 0.15
 	# As many fires as it is wide and hard, side by side.
 	var lie := Shapes.upright_on(spot.normal)
 	var fires := clampi(roundi(spot.reach * 2.0) + hard, 1, MOST_FIRES)
 	for n in fires:
 		var off := Vector2.from_angle(n * 2.4) * (rim if rim > 0.0 else sqrt(float(n) / fires) * spot.reach)
-		var under := {position = spot.at, normal = spot.normal, collider = spot.body}
+		var under := spot.hit
 		if off != Vector2.ZERO:
 			var from := spot.at + lie * Vector3(off.x, 0, off.y)
 			under = matter.ray(from + spot.normal * 0.5, from - spot.normal * 0.8, Matter.GROUND | Matter.BIG)
 		if under.is_empty() or under.collider is Mound:
 			continue
-		var stuff := matter.stuff_of(under.collider, under.position)
 		var size := clampf(0.8 + 0.35 * hard, 0.7, 1.7)
-		# What burns goes on for as long as it does. On anything else it is out in time.
-		var burns := stays if with.has("stays") and stuff != "wood" else maxf(Blaze.BURNS_FOR.get(stuff, 1.6), stays)
+		var burns := burns_on(matter.tags_on(under), stays)
 		# Fire on a fire is one fire, which burns on as the new one would have.
 		var burning := burning_at(under.position, SAME_FIRE)
 		if burning:
 			burning.feed(size, burns)
 			matter.heated.emit(under.position)
 		else:
-			matter.heat_spot(under.position, under.normal, stuff, size, "", burns)
+			matter.heat_spot(under, size, "", burns)
 	return true
+
+
+## Seconds that the fire of a spell burns on something with these tags. What burns well goes
+## on for as long as it does. But grass is out when the spell is, so that a short fire can't
+## creep on from there.
+static func burns_on(tags: Array, stays: float) -> float:
+	return stays if Tags.most(tags, "creeps") > 0.0 else maxf(Blaze.fed_by(tags), stays)
 
 
 static func burning_at(at: Vector3, near: float) -> Blaze:
@@ -474,7 +483,6 @@ static func melt_stone(spot: Spot, wide := 0.0, tall := 0.0) -> float:
 	lump.is_molten = true
 	lump.rider = spot.caster
 	lump.position = spot.at
-	lump.set_meta("stuff", "stone")
 	spot.world.add_child(lump)
 	return lump.wide
 
@@ -488,7 +496,7 @@ static func melt_stone(spot: Spot, wide := 0.0, tall := 0.0) -> float:
 ## already turns to mud as well, and ground that a spell has raised there goes into it.
 static func wet(spot: Spot, with: Dictionary) -> bool:
 	var matter := Matter.current
-	var litres: float = with.get("litres", SpellLine.LITRES[spot.hard])
+	var litres: float = with.litres
 	var soil: float = with.get("soil", 0.0)
 	if soil > 0.0 and spot.is_open_water():
 		return false
@@ -496,7 +504,7 @@ static func wet(spot: Spot, with: Dictionary) -> bool:
 		return _dry(spot, -litres)
 	var tint := Vector2(0.0, soil)
 	var reach: float = with.get("reach", spot.reach)
-	matter.douse_near(spot.at, reach + 0.5 * sqrt(litres / SpellLine.LITRES[0]))
+	matter.douse_near(spot.at, reach + 0.5 * sqrt(litres / DOUSES))
 	var lava := Mound.molten_at(spot.at)
 	if lava:
 		lava.quench()
@@ -504,7 +512,7 @@ static func wet(spot: Spot, with: Dictionary) -> bool:
 		matter.water.stir_soil(spot.at, reach + 0.5, soil)
 		for mound in MoreActs.raised_near(spot, reach * 0.5):
 			mound.sink()
-	elif spot.stuff == "vine" and Beanstalk.at_spot(spot.at):
+	elif spot.tags.has("plant") and Beanstalk.at_spot(spot.at):
 		Beanstalk.at_spot(spot.at).drink(minf(litres, 12.0))
 		return true
 	var left := matter.catch_water(spot.thing(), litres, tint) if spot.thing() else litres
@@ -518,8 +526,12 @@ static func wet(spot: Spot, with: Dictionary) -> bool:
 		# Mud is thick: it comes down in a heap, where water splashes off all round.
 		var fast := randf_range(0.0, 0.7) if soil > 0.0 else randf_range(0.2, 1.7)
 		matter.water.add_drop(spot.at + lie * Vector3(out.x * from, 0.08 + randf() * 0.12, out.y * from), lie * Vector3(out.x * fast, randf_range(0.6, 2.4), out.y * fast), left / drops, tint)
-	if litres >= SpellLine.LITRES[2]:
-		# A wave carries things off.
+	if with.lies > 1.0:
+		matter.water.keep(spot.at, reach + 2.0 * sqrt(litres / DOUSES), with.lies)
+		for thing in spot.things(reach):
+			if thing.damp > 0.0:
+				thing.damp = maxf(thing.damp, Matter.STAYS_DAMP * (with.lies as float))
+	if litres >= WAVE:
 		for thing in spot.things(reach + 1.5):
 			var off := (thing.middle() - spot.at).normalized() + Vector3.UP * 0.2
 			thing.sleeping = false
@@ -543,10 +555,10 @@ static func _dry(spot: Spot, litres: float) -> bool:
 ## With the way "out" it is a bang: everything loose within reach is thrown off at once.
 static func push(spot: Spot, with: Dictionary) -> bool:
 	if with.get("way", "") == "out":
-		_throw_out(spot, with.get("speed", SpellLine.WINDS[spot.hard]), with.get("reach", spot.reach + 2.0))
+		_throw_out(spot, with.speed, with.get("reach", spot.reach + 2.0))
 		return true
 	var gust := Gust.new()
-	gust.speed = with.get("speed", SpellLine.WINDS[spot.hard])
+	gust.speed = with.speed
 	var on := spot.way.slide(spot.normal)
 	if spot.way.length() > 3.0 and on.length() > spot.way.length() * 0.6:
 		gust.way = on.normalized()
@@ -592,20 +604,20 @@ static func _throw_out(spot: Spot, speed: float, reach: float) -> void:
 ## crystals. If the spell has water in it and none lies there, it brings some.
 static func freeze(spot: Spot, with: Dictionary) -> bool:
 	if with.has("hard") and spot.brings("water") and not is_wet(spot):
-		wet(spot, {})
+		wet(spot, usual("wet", spot))
 		_freeze_after(spot, with, WATER_LANDS)
 		return true
 	var matter := Matter.current
 	var hard: int = with.get("hard", spot.hard)
-	var stays := spot.lasts(with, SpellLine.STAYS.ice)
+	var stays := spot.lasts(with)
 	var reach := maxf(spot.reach, 0.6) * (FROST_LIES if hard >= 1 else 1.0)
 	if spot.thing() and spot.reach < 0.6:
 		spot.thing().chill()
 	matter.freeze_near(spot.at, reach + 0.3, stays)
 	if hard >= 1:
 		for thing in spot.things(reach + 0.3):
-			if thing.facts.stuff in Matter.METALS:
-				thing.set_meta("brittle", true)
+			if Tags.is_metal(thing.facts.tags):
+				thing.brittle = true
 				spot.show(Flecks.burst("glints", thing.middle(), 0.5))
 	if spot.is_open_water():
 		# An act that says how hard it is needs the water to be in the spell, or it is only as
@@ -623,7 +635,7 @@ static func freeze(spot: Spot, with: Dictionary) -> bool:
 		return true
 	if not spot.is_on_ground():
 		return true
-	if spot.stuff != "ice" and not Frost.covers(spot.at, reach):
+	if not spot.tags.has("ice") and not spot.tags.has("frozen") and not Frost.covers(spot.at, reach):
 		var frost := Frost.new()
 		frost.normal = spot.normal
 		frost.reach = reach
@@ -631,11 +643,11 @@ static func freeze(spot: Spot, with: Dictionary) -> bool:
 		frost.position = spot.at
 		spot.world.add_child(frost)
 	# With "hard 2" the act is a sheet of ice, and nothing stands up out of it.
-	if (hard == 1 or hard >= 1 and not with.has("hard")) and spot.normal.y > 0.6:
+	if with.tall > 0.0 and with.get("hard", 0) < 2 and spot.normal.y > 0.6:
 		var ground := spot.below(1.0)
 		if ground:
 			var crystal := Crystal.new()
-			crystal.tall = room_over(ground.position, Crystal.TALL, spot.caster, spot.reach)
+			crystal.tall = room_over(ground.position, with.tall, spot.caster, spot.reach)
 			crystal.wide = spot.reach
 			crystal.spell = spot.after(stays, "ice")
 			crystal.rider = spot.caster
@@ -650,7 +662,7 @@ static func freeze(spot: Spot, with: Dictionary) -> bool:
 ## Whether water lies at a place, hard or not, or it is open water.
 static func is_wet(spot: Spot) -> bool:
 	var lies := _lies(spot)
-	return spot.stuff in ["water", "ice"] or lies.x + lies.y + lies.z > ENOUGH
+	return ["water", "wet", "ice", "frozen"].any(func(word: String) -> bool: return spot.tags.has(word)) or lies.x + lies.y + lies.z > ENOUGH
 
 
 ## The water that the spell brought has come down by then, and sets hard.
@@ -667,31 +679,28 @@ static func _freeze_after(spot: Spot, with: Dictionary, seconds: float) -> void:
 ## It strikes, and stays a while in iron and in water. Stronger, it jumps on to the next
 ## iron, three times. Stronger still, it splits stone and wood.
 static func strike(spot: Spot, with: Dictionary) -> bool:
-	var hard: int = with.get("hard", spot.hard)
-	var stays := spot.lasts(with, SpellLine.STAYS.lightning)
 	var struck: Array[Thing] = []
-	_strike_at(spot, hard, stays, struck)
-	if hard >= 1:
-		_jump_on(spot, hard, stays, struck)
+	_strike_at(spot, with, struck)
+	_jump_on(spot, with, struck)
 	return true
 
 
 ## It jumps on, to whatever iron is nearest each time.
-static func _jump_on(spot: Spot, hard: int, stays: float, struck: Array[Thing]) -> void:
+static func _jump_on(spot: Spot, with: Dictionary, struck: Array[Thing]) -> void:
 	var from := spot.at
-	for n in JUMPS:
+	for n in roundi(with.jumps as float):
 		await spot.world.get_tree().create_timer(JUMPS_AFTER).timeout
-		var next := tallest_iron(from, FINDS_IRON, struck)
+		var next := tallest_iron(from, with.finds, struck)
 		if next == null or not is_instance_valid(spot.world):
 			return
 		var onto := spot.moved({position = Matter.current.at_top(next), normal = Vector3.UP, collider = next})
 		spot.show(Flecks.between("bolt", from, onto.at))
 		spot.show(Flecks.burst("hit lightning", onto.at, 0.75))
-		_strike_at(onto, hard, stays, struck)
+		_strike_at(onto, with, struck)
 		from = onto.at
 
 
-static func _strike_at(spot: Spot, hard: int, stays: float, struck: Array[Thing]) -> void:
+static func _strike_at(spot: Spot, with: Dictionary, struck: Array[Thing]) -> void:
 	var matter := Matter.current
 	var hit := spot.thing()
 	if hit:
@@ -700,23 +709,24 @@ static func _strike_at(spot: Spot, hard: int, stays: float, struck: Array[Thing]
 		hit.apply_central_impulse(Vector3.UP * hit.mass * 1.4)
 		if hit.facts.has("wick"):
 			hit.light_up()
-		if hit.facts.stuff in Matter.METALS:
-			Charge.put_in(hit, stays)
+		if Reactions.takes({"do": "strike"}, hit.facts.tags):
+			Charge.put_in(hit, spot.lasts(with))
+	Furnishings.start_machines(spot.at)
 	for wick in Furnishings.wicks(spot.at, 0.3):
 		matter.heated.emit(wick)
 	# Where it is wet, it stays in the water.
 	if is_there("water", spot):
-		LiveWater.make(spot, maxf(spot.reach, 0.6), IN_WATER * spot.long, clampf(spot.reach * 2.0, 1.0, 2.0))
-	if hard < 2:
+		LiveWater.make(spot, maxf(spot.reach, 0.6), with.stays_in_water, clampf(spot.reach * 2.0, 1.0, 2.0))
+	if with.get("hard", spot.hard) < 2:
 		return
 	# Stone and wood split, and what lies there flies apart.
-	if spot.is_on_ground() and spot.stuff in ["stone", "wood", "soil"]:
+	if spot.is_on_ground() and CAN_SPLIT.any(func(word: String) -> bool: return spot.tags.has(word)):
 		spot.show(Flecks.burst("splits", spot.at, 1.0, spot.normal))
 	for thing in spot.things(spot.reach + 0.6):
 		var off := thing.middle() - spot.at
 		thing.sleeping = false
 		thing.apply_central_impulse((Vector3(off.x, 0, off.z).normalized() + Vector3.UP * 0.6) * thing.mass * SPLITS)
-		if thing.facts.stuff == "wood" and thing.burning < 0.0:
+		if thing.burns_big() and thing.burning < 0.0:
 			matter.heat(thing)
 
 
@@ -726,7 +736,7 @@ static func tallest_iron(at: Vector3, reach: float, but: Array[Thing]) -> Thing:
 	var irons: Array[Thing] = []
 	var highest := -INF
 	for thing in Matter.current.things:
-		if thing.is_inside_tree() and not but.has(thing) and thing.facts.stuff in Matter.METALS and thing.middle().distance_to(at) <= reach:
+		if thing.is_inside_tree() and not but.has(thing) and Reactions.takes({"do": "strike"}, thing.facts.tags) and thing.middle().distance_to(at) <= reach:
 			irons.append(thing)
 			highest = maxf(highest, Matter.current.at_top(thing).y)
 	var best: Thing = null
@@ -745,7 +755,7 @@ static func tallest_iron(at: Vector3, reach: float, but: Array[Thing]) -> Thing:
 static func grow(spot: Spot, with: Dictionary) -> bool:
 	if with.has("what"):
 		return MoreActs.grow_what(spot, with)
-	var hard: int = with.get("hard", spot.hard)
+	var lush: bool = with.bushes > 0.0
 	var pots := spot.things(spot.reach + 0.5).filter(func(pot: Thing) -> bool: return pot.facts.has("soil") and not pot.bloomed)
 	for pot: Thing in pots:
 		wake(pot, spot)
@@ -757,25 +767,25 @@ static func grow(spot: Spot, with: Dictionary) -> bool:
 		return not pots.is_empty()
 	# One patch reaches only so far, so a wide place gets a ring of them as well.
 	var reach := clampf(spot.reach, 0.6, Growth.WIDEST)
-	plant(spot, reach, null, hard >= 1)
+	plant(spot, reach, null, lush)
 	if spot.reach > Growth.WIDEST + 0.5:
 		for n in 5:
 			var out := Vector2.from_angle(TAU * n / 5.0) * (spot.reach - reach * 0.5)
 			var under := Matter.current.ray(spot.at + Vector3(out.x, 1.5, out.y), spot.at + Vector3(out.x, -3.0, out.y), Matter.GROUND)
 			if under:
-				plant(spot.moved(under), reach * 0.7, null, hard >= 1)
-	if hard < 1 or spot.is_open_water():
+				plant(spot.moved(under), reach * 0.7, null, lush)
+	if not lush or spot.is_open_water():
 		return true
-	if spot.stuff != "soil" or spot.normal.y < 0.6:
+	if not spot.tags.has("soil") or spot.normal.y < 0.6:
 		spot.say("Only flowers grow here", "Bushes and trees need soil to stand in.")
 		return true
-	var trees := clampi(roundi(spot.reach * TREES), 1, 5) if hard >= 2 else 0
-	var bushes := clampi(roundi(spot.reach * BUSHES), 1, 10) - (1 if trees > 0 and spot.reach < 1.0 else 0)
+	var trees := clampi(roundi(spot.reach * (with.trees as float)), 1, 5) if with.trees > 0.0 else 0
+	var bushes := clampi(roundi(spot.reach * (with.bushes as float)), 1, 10) - (1 if trees > 0 and spot.reach < 1.0 else 0)
 	for n in trees + bushes:
 		var is_tree := n < trees
 		var out := Vector2.from_angle(n * 2.4 + spot.at.x) * sqrt(float(n) / (trees + bushes)) * spot.reach
 		var under := Matter.current.ray(spot.at + Vector3(out.x, 1.5, out.y), spot.at + Vector3(out.x, -3.0, out.y), Matter.GROUND)
-		if under.is_empty() or Matter.current.stuff_of(under.collider, under.position) != "soil":
+		if under.is_empty() or not Matter.current.tags_on(under).has("soil"):
 			continue
 		if is_tree and room_over(under.position, 5.0, null, 0.0) < 5.0:
 			spot.say("There's no room for a tree", "It needs open sky over it.")
@@ -801,13 +811,13 @@ static func plant(spot: Spot, reach: float, on: Thing, lush := false) -> void:
 	growth.normal = spot.normal
 	growth.lush = lush
 	if on:
-		growth.stuff = on.facts.stuff
+		growth.tags = on.facts.tags
 		growth.reach = maxf(on.half_size(), 0.16) * clampf(reach, 0.8, 1.6)
 		growth.lush = lush or on.damp > 0.0
 		growth.position = on.mesh.mesh.get_aabb().get_center()
 		on.look.add_child(growth)
 		return
-	growth.stuff = spot.stuff
+	growth.tags = spot.tags
 	growth.open_water = spot.is_open_water()
 	growth.reach = clampf(reach, 0.45, Growth.WIDEST)
 	growth.lush = lush or Matter.current.water.depth_at(spot.at) > 0.001
@@ -818,7 +828,7 @@ static func plant(spot: Spot, reach: float, on: Thing, lush := false) -> void:
 		ash.go()
 	for blaze: Blaze in Matter.current.blazes.duplicate():
 		if blaze.global_position.distance_to(spot.at) < 1.0 and not blaze.is_burning():
-			growth.ash = growth.ash or blaze.stuff == "soil"
+			growth.ash = growth.ash or blaze.tags.has("soil")
 			blaze.heal()
 	growth.position = spot.at
 	spot.world.add_child(growth)
@@ -853,7 +863,8 @@ static func raise(spot: Spot, with: Dictionary) -> bool:
 		if not there(spot, false) in ["nature", "winter sleep"]:
 			return false
 		Growth.clear(spot.at, maxf(spot.reach, 0.5) + 0.3)
-	return new_mound(spot, with) != null
+	spot.raised = new_mound(spot, with)
+	return spot.raised != null
 
 
 ## The ground that comes up at a place, a moment before it is there, or null if it has no
@@ -864,7 +875,7 @@ static func new_mound(spot: Spot, with: Dictionary) -> Mound:
 		return null
 	var matter := Matter.current
 	var wide := maxf(spot.reach, 0.5)
-	var tall := room_over(ground.position, with.get("tall", SpellLine.RISES[spot.hard]), spot.caster, wide)
+	var tall := room_over(ground.position, with.tall, spot.caster, wide)
 	if tall < 0.25:
 		spot.say("There's no room here", "The ground can't come up under a roof this low.")
 		return null
@@ -875,7 +886,10 @@ static func new_mound(spot: Spot, with: Dictionary) -> Mound:
 	heap.skin = matter.floor_skin(ground.position)
 	heap.rider = spot.caster
 	heap.position = ground.position
-	heap.set_meta("stuff", matter.stuff_of(ground.collider, ground.position))
+	heap.made_of = Tags.solid(matter.tags_on(ground))
+	if not EARTHY.any(func(word: String) -> bool: return heap.made_of.has(word)):
+		# Under a floor of boards, and under the sea, it is soil that comes up.
+		heap.made_of.append("soil")
 	_come_up(heap, spot)
 	return heap
 

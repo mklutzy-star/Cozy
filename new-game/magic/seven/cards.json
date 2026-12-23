@@ -1,0 +1,199 @@
+{
+	"about": [
+		"One card for each element, and one line for each modifier. The look of an element (its tones, its sign and how it moves) is the other half of its card, in elements.json.",
+		"counts: the tags that count as this element at a place. Each entry is one or more words, and all of them have to be there. joins: what it wants of something before it makes a mix with it.",
+		"flies: metres a second on its way, and how hard it is pulled down. light: how bright the flash is where it lands, how far that shines, and how bright it is on its way.",
+		"alone and on_self: what it does over there and on the detective, as acts, and the sentences that the book reads out. An act has the same words as in elements.json. A number with three values is for the element as it is, Stronger, and Stronger twice. %s in a sentence is how many seconds it lasts.",
+		"modifiers: what each does to strength, width, time and count, without it, once, twice and so on. Strength is added up: 0, 1 or 2. Width is metres across, time is times as long, and count is how many at once, side by side. They work on every element.",
+		"hows: how far each way to cast a spell reaches, and what changes when a modifier right after it changes its strength, width or time.",
+		"steps: what a number with one value is times, as it is, Stronger, and Stronger twice. numbers: what each number of the acts here is, and which of strength, width and time it goes by. The other numbers in elements.json change with nothing."
+	],
+	"elements": {
+		"fire": {
+			"counts": ["burning"],
+			"flies": {"speed": 14, "falls": 5},
+			"light": {"flash": 2.4, "shines": 6, "flying": 1.3},
+			"alone": {
+				"acts": [{"do": "burn", "heats": [1, 2, 3], "dries": [3, 9, 15], "softens": [0, 3, 3], "melts": [0, 0, 1], "stays": 20}],
+				"says": [
+					"Fire lights what burns, warms, and dries 3 litres.",
+					"Fire that lights wet things too. Iron goes soft in it.",
+					"Fire that melts stone."
+				]
+			},
+			"on_self": {
+				"acts": [{"do": "ring", "rolls": [0, 0, 4], "stays": 10}],
+				"says": [
+					"A ring of flame round you for %s seconds: light, warmth and dry clothes.",
+					"A ring of flame round you for %s seconds, 1.6 metres tall. Nobody gets through it.",
+					"A ring of flame round you for %s seconds, that rolls outwards to 4 metres."
+				]
+			}
+		},
+		"water": {
+			"counts": ["water", "wet"],
+			"flies": {"speed": 11, "falls": 9.8},
+			"light": {"flash": 0.7, "shines": 3},
+			"alone": {
+				"acts": [{"do": "wet", "litres": [5, 15, 40], "lies": 1, "stays": "until it dries"}],
+				"says": [
+					"5 litres of water: it wets, washes and puts out a small fire.",
+					"15 litres of water.",
+					"40 litres of water."
+				]
+			},
+			"on_self": {
+				"acts": [{"do": "soak", "douses": [0, 2, 5], "stays": 20}],
+				"says": [
+					"You are soaked. Fire can't burn you for %s seconds.",
+					"You are soaked for %s seconds, and every fire within 2 metres goes out.",
+					"You are soaked for %s seconds, and every fire within 5 metres goes out."
+				]
+			}
+		},
+		"air": {
+			"counts": [],
+			"joins": {"fire": "hot"},
+			"flies": {"speed": 16, "falls": 0},
+			"light": {"flash": 0.5, "shines": 3},
+			"alone": {
+				"acts": [{"do": "push", "speed": [5, 10, 18], "stays": "not at all"}],
+				"says": [
+					"A wind of 5 metres a second, for leaves, dust and candles.",
+					"A wind of 10 metres a second, for chairs and doors.",
+					"A wind of 18 metres a second, for carts."
+				]
+			},
+			"on_self": {
+				"acts": [{"do": "leap", "high": [2.5, 4.5, 8]}],
+				"says": [
+					"You leap 2.5 metres. Keep holding Cast to glide.",
+					"You leap 4.5 metres, onto a shed. Keep holding Cast to glide.",
+					"You leap 8 metres, onto a house. Keep holding Cast to glide."
+				]
+			}
+		},
+		"ice": {
+			"counts": ["ice", "frozen"],
+			"flies": {"speed": 14, "falls": 0},
+			"light": {"flash": 1.2, "shines": 4, "flying": 0.5},
+			"once_a_place": true,
+			"alone": {
+				"acts": [{"do": "freeze", "tall": [0, 1.2, 1.2], "stays": 20}],
+				"says": [
+					"Frost. It freezes water 10 cm deep, and keeps food.",
+					"Crystals of ice to stand on, 1.2 metres tall. Iron goes brittle.",
+					"Ice that freezes the sea thick enough to walk on."
+				]
+			},
+			"on_self": {
+				"acts": [{"do": "skate", "reach": [0.8, 0.8, 2], "stays": [20, 60, 60]}],
+				"says": [
+					"Water freezes round your feet as you walk, for %s seconds.",
+					"Water freezes round your feet for %s seconds, thick enough for a cart.",
+					"Water freezes 2 metres round you for %s seconds, thick enough for a cart."
+				]
+			}
+		},
+		"lightning": {
+			"counts": ["charged"],
+			"flies": {"at_once": true, "rides_as": "fly ice, ice as lightning"},
+			"light": {"flash": 3.6, "shines": 9, "flying": 1.0},
+			"alone": {
+				"acts": [{"do": "strike", "finds": 3, "jumps": [0, 3, 3], "stays": 5, "stays_in_water": 10}],
+				"says": [
+					"Lightning strikes the tallest iron within 3 metres, or the spot. It starts machines.",
+					"Lightning that jumps on three times.",
+					"Lightning that splits stone and wood."
+				]
+			},
+			"on_self": {
+				"acts": [{"do": "dash", "far": [6, 12, 18]}],
+				"says": [
+					"A dash of 6 metres in a flash, but not through walls.",
+					"A dash of 12 metres in a flash, but not through walls.",
+					"A dash of 18 metres in a flash, but not through walls."
+				]
+			}
+		},
+		"nature": {
+			"counts": ["plant"],
+			"flies": {"speed": 9, "falls": 7},
+			"light": {"flash": 0.7, "shines": 3, "flying": 0.3},
+			"once_a_place": true,
+			"alone": {
+				"acts": [{"do": "grow", "bushes": [0, 2, 2], "trees": [0, 0, 0.9], "stays": "for good"}],
+				"says": [
+					"What belongs there grows: grass, flowers, crops.",
+					"Bushes grow.",
+					"A tree grows."
+				]
+			},
+			"on_self": {
+				"acts": [{"do": "hide", "stays": 20}],
+				"says": [
+					"Leaves cover you for %s seconds. Nobody sees you while you stand still.",
+					"Leaves cover you for %s seconds. Nobody sees you unless you run.",
+					"Leaves cover you for %s seconds. Nobody sees you, even when you run."
+				]
+			}
+		},
+		"earth": {
+			"counts": ["stone heap", "soil heap", "clay heap", "stone cracked", "soil cracked", "clay cracked"],
+			"flies": {"speed": 10, "falls": 0, "through_ground": true},
+			"light": {"flash": 0.4, "shines": 3},
+			"once_a_place": true,
+			"alone": {
+				"acts": [{"do": "raise", "tall": [0.6, 1.6, 3], "stays": "for good"}],
+				"says": [
+					"The ground comes up 0.6 metres: a step.",
+					"The ground comes up 1.6 metres: a wall.",
+					"The ground comes up 3 metres, up to a window."
+				]
+			},
+			"on_self": {
+				"acts": [{"do": "raise"}],
+				"says": [
+					"The ground lifts you 0.6 metres.",
+					"The ground lifts you 1.6 metres.",
+					"The ground lifts you 3 metres."
+				]
+			}
+		}
+	},
+	"modifiers": {
+		"stronger": {"strength": [0, 1, 2]},
+		"wider": {"width": [1, 3, 6, 10]},
+		"longer": {"time": [1, 3, 9]}
+	},
+	"hows": {
+		"touch": {"reach": 2.5, "strength": {"reach": 5}, "time": {"held": true}},
+		"throw": {"reach": 25, "strength": {"reach": 40, "straight": true}, "width": {"fan": 3}, "time": {"again": 5}},
+		"self": {"reach": 1, "width": {"reach": 3}}
+	},
+	"steps": [1, 1.5, 2],
+	"numbers": {
+		"speed": {"by": "strength", "about": "Metres a second."},
+		"litres": {"by": "strength", "about": "Litres of water. Less than none takes water away."},
+		"tall": {"by": "strength", "about": "Metres that something is high."},
+		"deep": {"by": "strength", "about": "Metres that something is deep."},
+		"thick": {"by": "strength", "about": "Metres that something is thick."},
+		"far": {"by": "strength", "about": "Metres that something goes."},
+		"kilos": {"by": "strength", "about": "The heaviest that it moves."},
+		"reach": {"by": "width", "about": "Metres from the middle. Wider adds to it."},
+		"stays": {"by": "time", "about": "Seconds until it is gone."},
+		"stays_in_water": {"by": "time", "about": "Seconds that lightning stays in water."},
+		"lies": {"by": "time", "about": "How many times as long water lies there as it would by itself."},
+		"heats": {"about": "How often fire heats what is there at once. A dry thing burns after one, a damp one after two."},
+		"dries": {"about": "Litres that it dries."},
+		"softens": {"about": "How many times as long iron stays hot. 0 if it doesn't get that hot."},
+		"melts": {"about": "1 if it melts stone."},
+		"jumps": {"about": "How many times it jumps on to the next iron."},
+		"finds": {"about": "Metres round the place in which it looks for the tallest iron."},
+		"bushes": {"about": "Bushes for each metre from the middle."},
+		"trees": {"about": "Trees for each metre from the middle."},
+		"rolls": {"about": "Metres from you that the ring of flame rolls to."},
+		"douses": {"about": "Metres round you in which every fire goes out."},
+		"high": {"about": "Metres up that you leap, or that something hangs or floats."}
+	}
+}

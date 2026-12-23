@@ -27,10 +27,6 @@ const FLAMES := 10
 const VERBS := {"sit": "Sit", "lie": "Lie down", "kneel": "Kneel", "read": "Read", "look": "Look", "take": "Take", "play": "Play", "ring": "Ring"}
 ## Lit when the game starts. The rest wait for someone to light them.
 const LIT := ["sanctuary_lamp", "votive_stand", "altar_candle"]
-## These have no glass round the flame, so wind puts them out.
-const BARE_FLAMES := ["altar_candle", "candle_standard", "votive_stand", "chamberstick"]
-## Furniture with any of this in it burns like wood.
-const TINDER := ["wood", "leather", "paper", "wool", "straw", "thread", "leaf"]
 
 static var all: Array[Furnishings] = []
 static var hud: Hud
@@ -71,6 +67,17 @@ class Piece:
 	## Where its flame is, or would be.
 	func wick() -> Vector3:
 		return place * Vector3(facts.wick[0], facts.wick[1], facts.wick[2])
+
+	## What it is made of and what is special about it, and whether it burns now. A stove
+	## is hot as well.
+	func tags() -> Array:
+		if not lit:
+			return facts.tags
+		return facts.tags + (["burning", "hot"] if facts.has("fire") else ["burning"])
+
+	## No glass is round its flame, so wind puts it out.
+	func is_bare() -> bool:
+		return facts.tags.has("tallow") and not facts.tags.has("glass")
 
 	## True if a spot is this near its flame, or on it if it is a stove or a grate.
 	func feels(at: Vector3, near: float) -> bool:
@@ -210,22 +217,27 @@ static func wicks(at: Vector3, reach: float, lit := false) -> Array[Vector3]:
 	return found
 
 
-## The smallest piece at a spot on this body, or null.
-func piece_at(at: Vector3) -> Piece:
-	var best: Piece = null
-	for piece in pieces:
-		if not piece.gone and piece.box.grow(0.06).has_point(piece.place.affine_inverse() * at) and (best == null or piece.size() < best.size()):
-			best = piece
-	return best
+## Every machine that a spot is on, or this near, turns once.
+static func start_machines(at: Vector3, near := 0.1) -> void:
+	for body in all:
+		if body._around.has_point(at):
+			for piece in body.pieces:
+				if piece.facts.tags.has("machine") and piece.facts.has("moves") and piece.box.grow(near).has_point(piece.place.affine_inverse() * at):
+					body._work(piece)
 
 
-## What fire and plants make of the piece at a spot.
-func stuff_at(at: Vector3) -> String:
-	var piece := piece_at(at)
-	if piece and piece.facts.act == "light":
-		return "lamp"
-	# An iron bed has blankets on it.
-	return "wood" if piece and (piece.facts.stuff in TINDER or piece.facts.act == "lie") else "stone"
+## Everything shut that this act opens flies open, within reach of a spot. Returns how many
+## did.
+static func fly_open(with: Dictionary, at: Vector3, reach: float) -> int:
+	var count := 0
+	for body in all:
+		if not body._around.has_point(at):
+			continue
+		for piece in body.pieces:
+			if piece.facts.act == "open" and not piece.is_open and Reactions.takes(with, piece.facts.tags) and (piece.place * piece.box.get_center()).distance_to(at) < reach:
+				body._open(piece, true)
+				count += 1
+	return count
 
 
 func _on_heated(at: Vector3) -> void:
@@ -246,7 +258,7 @@ func _on_blown(centre: Vector3, reach: float, wind: Vector3) -> void:
 	var up := Vector3.UP * 0.4
 	var from := centre - wind.normalized() * reach * 0.9
 	for piece in _lights:
-		if piece.lit and piece.model in BARE_FLAMES and piece.feels(centre, reach) and (_is_clear(centre + up, piece.wick()) or _is_clear(from + up, piece.wick())):
+		if piece.lit and piece.is_bare() and piece.feels(centre, reach) and (_is_clear(centre + up, piece.wick()) or _is_clear(from + up, piece.wick())):
 			_set_alight(piece, false)
 
 
@@ -480,7 +492,7 @@ func _swung(piece: Piece, part: float) -> Transform3D:
 ## The same thing, loose in the world, for the bag.
 func _as_thing(piece: Piece) -> Thing:
 	var size := piece.box.size
-	var facts := {name = piece.title, about = piece.words, kg = piece.facts.kg, stuff = piece.facts.stuff, area = size.x * size.y,
+	var facts := {name = piece.title, about = piece.words, kg = piece.facts.kg, tags = piece.facts.tags, area = size.x * size.y,
 		box = size.maxf(0.012), low = piece.box.position.y, model = "furnishing_" + piece.model, paint = _paint.albedo_texture, grip = Vector3(0, size.y * 0.5, 0)}
 	if piece.box.position.y < -0.02:
 		# It hung from a peg. In the hand it hangs from near its top, and put down it
@@ -564,7 +576,6 @@ func _ready() -> void:
 	var struck := StaticBody3D.new()
 	struck.collision_layer = Matter.SMALL
 	struck.collision_mask = 0
-	struck.set_meta("stuff", "lamp")
 	add_child(struck)
 	for piece in pieces:
 		piece.place = global_transform * piece.where
@@ -574,6 +585,7 @@ func _ready() -> void:
 			bulb.shape = BoxShape3D.new()
 			bulb.shape.size = Vector3.ONE * 0.26
 			bulb.position = to_local(piece.wick())
+			bulb.set_meta("piece", piece)
 			struck.add_child(bulb)
 		for solid: Array in piece.facts.solid:
 			var shape := BoxShape3D.new()
@@ -581,6 +593,7 @@ func _ready() -> void:
 			var blocker := CollisionShape3D.new()
 			blocker.shape = shape
 			blocker.transform = piece.where * Transform3D(Basis(), Vector3(solid[0], solid[1], solid[2]))
+			blocker.set_meta("piece", piece)
 			add_child(blocker)
 		if not _rooms.has(piece.room):
 			var drawn := MeshInstance3D.new()

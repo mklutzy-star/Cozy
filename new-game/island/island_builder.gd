@@ -539,11 +539,18 @@ func _add_plants_and_rocks(root: Node3D, mask: Image) -> void:
 	trunk.radius = 0.32
 	trunk.height = 4.0
 	for spot in tree_spots:
-		_add_obstacle(body, root, trunk, Transform3D(Basis.IDENTITY, spot.origin + Vector3.UP * 1.5))
+		_add_obstacle(body, root, trunk, trunk_place(spot))
 	for spot in rock_spots:
 		var ball := SphereShape3D.new()
 		ball.radius = spot.basis.x.length() * 0.85
 		_add_obstacle(body, root, ball, Transform3D(Basis.IDENTITY, spot.origin))
+
+
+## Where the solid part of a tree goes. It leans the way the trunk in _tree_mesh()
+## does, so that a fire on the tree is on the wood and doesn't hang beside it.
+static func trunk_place(spot: Transform3D) -> Transform3D:
+	var along := (Vector3.UP + spot.basis.x.normalized() * 0.29).normalized()
+	return Transform3D(Basis(Quaternion(Vector3.UP, along)), spot.origin + along * 1.5)
 
 
 func _add_obstacle(body: StaticBody3D, root: Node3D, shape: Shape3D, at: Transform3D) -> void:

@@ -293,7 +293,7 @@ func _burn_on(delta: float) -> void:
 		going = true
 		_drop()
 		# It falls in on itself, black.
-		Matter.current.heat_spot.call_deferred(global_position, Vector3.UP, Matter.current.stuff_of(Matter.current.ground_body(), global_position))
+		Matter.current.heat_spot.call_deferred({position = global_position, normal = Vector3.UP, collider = Matter.current.ground_body()})
 		_come_down(1.1)
 
 
@@ -407,7 +407,8 @@ func _build() -> void:
 		body.collision_layer = Matter.BIG
 		body.collision_mask = 0
 		body.sync_to_physics = false
-		body.set_meta("stuff", "vine")
+		body.set_meta("tags", Reactions.tags("beanstalk"))
+		body.set_meta("burns_by_itself", true)
 		add_child(body)
 	var disc := CylinderShape3D.new()
 	disc.radius = CROWN

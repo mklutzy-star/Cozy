@@ -29,6 +29,8 @@ const APART := 0.42
 const LEANS := 0.2
 ## Stones that a spell brings to make something of, in metres.
 const STONE := 0.6
+## Mushrooms come up at the foot of what is no higher than this over the ground, in metres.
+const FOOT := 4.0
 ## Litres that every crop gets with the water of a spell.
 const SOAKS := 0.6
 
@@ -37,7 +39,7 @@ const SOAKS := 0.6
 ## it, times Longer.
 static func stays(spot: Acts.Spot, with: Dictionary) -> float:
 	if with.has("stays"):
-		return spot.lasts(with, USUAL)
+		return spot.lasts(with)
 	var left: Dictionary = Seven.leftovers().get(spot.rule.get("leaves", ""), {})
 	var seconds: Variant = left.get("seconds", USUAL)
 	return INF if seconds is String else (seconds as float) * spot.long
@@ -61,7 +63,7 @@ static func cloud(spot: Acts.Spot, with: Dictionary) -> bool:
 		made.reach = with.get("reach", there.reach)
 		there.finish()
 	made.seconds = stays(spot, with) if what != "snow cloud" or with.has("stays") else 3.0 * spot.long
-	made.big = spot.big_of(what) * clampf(1.0 + (spot.reach - SpellLine.ACROSS[0] * 0.5) * 0.3, 1.0, 1.8)
+	made.big = spot.big_of(what) * clampf(1.0 + (spot.reach - Cards.REACH) * 0.3, 1.0, 1.8)
 	if with.get("way", "") == "wind":
 		var speed := (with.far as float) / made.seconds if with.has("far") else Cloud.DRIFTS
 		made.drift = Cloud.WIND * minf(speed, Cloud.FASTEST)
@@ -118,7 +120,7 @@ static func charge(spot: Acts.Spot, with: Dictionary) -> bool:
 	if not Acts.is_there("water", spot) and not Acts.is_there("mud", spot):
 		if not spot.brings("water"):
 			return false
-		Acts.wet(spot, {})
+		Acts.wet(spot, Acts.usual("wet", spot))
 		_later(spot, Acts.WATER_LANDS, func(now: Acts.Spot) -> void: _electrify(now, seconds))
 		return true
 	_electrify(spot, seconds)
@@ -168,7 +170,7 @@ static func melt(spot: Acts.Spot, with: Dictionary) -> bool:
 		return true
 	if spot.brings("ice") or spot.brings("water"):
 		# The ice of the spell itself has gone to warm water.
-		return Acts.wet(spot, {})
+		return Acts.wet(spot, Acts.usual("wet", spot))
 	return false
 
 
@@ -225,11 +227,20 @@ static func turn(spot: Acts.Spot, with: Dictionary) -> bool:
 	return false
 
 
+## The stones here to make something of: the one that the act before this has brought up, or
+## those that stand here already.
+static func _stones_at(spot: Acts.Spot) -> Array[Mound]:
+	if not is_instance_valid(spot.raised):
+		return raised_near(spot, 0.4)
+	var stones: Array[Mound] = [spot.raised]
+	return stones
+
+
 ## A stone that plants grow all over. Their roots hold it for good. On the wall of a house
 ## the plants grow, and the wall stays what it is.
 static func _living_wall(spot: Acts.Spot, with: Dictionary) -> bool:
 	var reach: float = with.get("reach", 1.5)
-	if absf(spot.normal.y) < 0.5 and spot.is_on_ground():
+	if spot.raised == null and absf(spot.normal.y) < 0.5 and spot.is_on_ground():
 		var over := Growth.at_spot(spot.at)
 		if over == null:
 			Acts.plant(spot, reach, null, true)
@@ -237,11 +248,11 @@ static func _living_wall(spot: Acts.Spot, with: Dictionary) -> bool:
 		if over:
 			over.holds_wall = true
 		return over != null
-	var stones := raised_near(spot, 0.4)
+	var stones := _stones_at(spot)
 	if stones.is_empty():
 		if not spot.brings("earth"):
 			return false
-		var stone := Acts.new_mound(spot, {})
+		var stone := Acts.new_mound(spot, Acts.usual("raise", spot))
 		if stone == null:
 			return false
 		stones.append(stone)
@@ -272,15 +283,12 @@ static func _grow_over(stone: Mound, spot: Acts.Spot) -> void:
 		var growth := Growth.new()
 		growth.player = spot.caster
 		growth.normal = side[1]
-		growth.stuff = "stone"
+		growth.tags = ["stone"]
 		growth.lush = true
 		growth.reach = side[2]
 		growth.position = side[0]
 		growth.holds_wall = true
-		# Once nothing grows on it any more, it is a plain stone again.
-		growth.tree_exited.connect(func() -> void:
-			if is_instance_valid(stone) and stone.is_inside_tree() and Growth.around(stone.global_position + Vector3.UP * stone.tall * 0.5, stone.wide * 0.5).is_empty():
-				stone.what = "earth")
+		growth.tree_exited.connect(stone.lose_plant)
 		spot.world.add_child(growth)
 
 
@@ -308,7 +316,7 @@ static func _winter_sleep(spot: Acts.Spot, with: Dictionary) -> bool:
 
 ## The stone that is there becomes a magnet. The spell brings one if none is.
 static func _magnet_stone(spot: Acts.Spot, with: Dictionary) -> bool:
-	var stones := raised_near(spot, 0.4)
+	var stones := _stones_at(spot)
 	var stone: Mound = stones[0] if not stones.is_empty() else null
 	var before := MagnetStone.on(stone) if stone else null
 	if before:
@@ -316,13 +324,13 @@ static func _magnet_stone(spot: Acts.Spot, with: Dictionary) -> bool:
 	if stone == null:
 		if not spot.brings("earth"):
 			return false
-		stone = Acts.new_mound(spot, {tall = STONE * Reactions.STEPS[spot.hard]})
+		stone = Acts.new_mound(spot, {tall = STONE * Cards.step_of(spot.hard)})
 		if stone == null:
 			return false
 	var magnet := MagnetStone.new()
 	magnet.mound = stone
 	magnet.reach = 4.0 + maxf(spot.reach - 0.5, 0.0)
-	magnet.kilos = 40.0 * Reactions.STEPS[spot.hard]
+	magnet.kilos = 40.0 * Cards.step_of(spot.hard)
 	magnet.spell = spot.after_line(stays(spot, with))
 	magnet.position = Vector3(stone.position.x, spot.at.y, stone.position.z)
 	_when_up(magnet, stone, spot)
@@ -345,27 +353,27 @@ static func _when_up(magnet: MagnetStone, stone: Mound, spot: Acts.Spot) -> void
 static func lift(spot: Acts.Spot, with: Dictionary) -> bool:
 	var count := 0
 	for thing in spot.things(with.get("reach", maxf(spot.reach, 0.5) + 1.0)):
-		if thing.facts.stuff in Matter.METALS and not thing.facts.has("rooted"):
+		if Reactions.takes(with, thing.facts.tags) and not thing.facts.has("rooted"):
 			Lifted.lift(thing, with.get("high", 1.0), spot.after_line(stays(spot, with)))
 			count += 1
 	return count > 0
 
 
-## Every door within reach flies open.
+## Everything within reach that opens flies open: doors, windows, cupboards and chests.
 static func open(spot: Acts.Spot, with: Dictionary) -> bool:
-	return DoorsAndWindows.fly_open(spot.at, with.get("reach", spot.reach + 1.0), spot.caster) > 0
+	var reach: float = with.get("reach", spot.reach + 1.0)
+	return DoorsAndWindows.fly_open(with, spot.at, reach, spot.caster) + Furnishings.fly_open(with, spot.at, reach) > 0
 
 
 ## What can break does: with "cracked" only what has a crack already, or is brittle, and
 ## with "stone" clay and stone. A stone that a spell has raised splits in two.
 static func break_it(spot: Acts.Spot, with: Dictionary) -> bool:
-	var what: String = with.get("what", "stone")
 	var count := 0
 	for thing in spot.things(with.get("reach", maxf(spot.reach, 0.5) + 0.3)):
-		if thing.facts.has("breaks_into") and (what == "stone" or thing.facts.has("cracked") or thing.has_meta("brittle")):
+		if thing.facts.has("breaks_into") and Reactions.takes(with, thing.tags()):
 			_shatter(thing, spot)
 			count += 1
-	if what == "stone":
+	if with.get("what", "") == "stone":
 		for stone in raised_near(spot, 0.3):
 			_split(stone, spot)
 			count += 1
@@ -404,7 +412,7 @@ static func _split(stone: Mound, spot: Acts.Spot) -> void:
 		half.rider = spot.caster
 		var stands := foot + aside * side * stone.wide * 0.35
 		half.position = stands
-		half.set_meta("stuff", stone.get_meta("stuff", "stone"))
+		half.made_of = stone.made_of
 		spot.world.add_child(half)
 		# It is up at once, and then goes aside.
 		var parts := half.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
@@ -463,14 +471,11 @@ static func _beanstalk(spot: Acts.Spot, with: Dictionary) -> bool:
 	var tall := minf(with.get("tall", Beanstalk.TALL), Beanstalk.TALLEST)
 	var foot := spot.at
 	if on_wall:
-		if absf(spot.normal.y) > 0.5 or not spot.is_on_ground():
-			return false
-		var out := spot.at + Vector3(spot.normal.x, 0.0, spot.normal.z).normalized() * 0.8
-		var under := Matter.current.ray(out + Vector3.UP * 0.2, out + Vector3.DOWN * 12.0, Matter.GROUND)
+		var under := _foot_of(spot, 12.0)
 		if under.is_empty():
 			return false
 		foot = under.position
-	elif spot.stuff != "soil" or spot.normal.y < 0.6 or not spot.is_on_ground():
+	elif not Reactions.takes(with, spot.tags) or spot.normal.y < 0.6 or not spot.is_on_ground():
 		return false
 	var room := Beanstalk.plan(foot, tall)
 	if room.is_empty():
@@ -487,6 +492,15 @@ static func _beanstalk(spot: Acts.Spot, with: Dictionary) -> bool:
 	return true
 
 
+## The ground just before the foot of a wall or a tree, no further down than this. Empty if
+## the place isn't on one.
+static func _foot_of(spot: Acts.Spot, deep: float) -> Dictionary:
+	if absf(spot.normal.y) > 0.5 or not spot.is_on_ground():
+		return {}
+	var out := spot.at + Vector3(spot.normal.x, 0.0, spot.normal.z).normalized() * 0.8
+	return Matter.current.ray(out + Vector3.UP * 0.2, out + Vector3.DOWN * deep, Matter.GROUND)
+
+
 static func _great_leaves(spot: Acts.Spot, with: Dictionary) -> bool:
 	if not spot.is_open_water():
 		return false
@@ -500,7 +514,11 @@ static func _great_leaves(spot: Acts.Spot, with: Dictionary) -> bool:
 	return true
 
 
+## On the ground, or at the foot of the tree or the wall that it landed on.
 static func _mushrooms(spot: Acts.Spot, with: Dictionary) -> bool:
+	var foot := _foot_of(spot, FOOT)
+	if foot:
+		spot = spot.moved(foot)
 	# Where some stand, the new ones take their place, wherever on them it landed.
 	var there := Mushrooms.at_spot(spot.at)
 	if there == null and (not spot.is_on_ground() or spot.normal.y < 0.6 or spot.is_open_water()):
@@ -527,7 +545,8 @@ static func _mushrooms(spot: Acts.Spot, with: Dictionary) -> bool:
 static func wildfire(spot: Acts.Spot, with: Dictionary) -> bool:
 	var reach := maxf(spot.reach, 0.6) + 0.6
 	var waits := 0.0
-	if Growth.around(spot.at, reach).is_empty() and Shrub.around(spot.at, reach).is_empty() and Mushrooms.at_spot(spot.at) == null and Beanstalk.at_spot(spot.at) == null:
+	# A tree of the island and a bed of herbs burn where they are hit.
+	if not spot.tags.has("plant") and Growth.around(spot.at, reach).is_empty() and Shrub.around(spot.at, reach).is_empty() and Mushrooms.at_spot(spot.at) == null:
 		if not spot.brings("nature") or not spot.is_on_ground():
 			return false
 		Acts.plant(spot, maxf(spot.reach, 0.9), null)
@@ -551,7 +570,7 @@ static func _run_through(spot: Acts.Spot, runs: float, waits: float) -> void:
 	plants.sort_custom(func(one: Node3D, other: Node3D) -> bool: return one.global_position.distance_squared_to(spot.at) < other.global_position.distance_squared_to(spot.at))
 	var began := spot.again()
 	if began.is_on_ground():
-		Matter.current.heat_spot(began.at, began.normal, began.stuff, 0.9, "", BEGAN * spot.long)
+		Matter.current.heat_spot(began.hit, 0.9, "", Acts.burns_on(began.tags, BEGAN * spot.long))
 	var now := 0.0
 	for plant: Node3D in plants:
 		if not is_instance_valid(plant):
@@ -573,7 +592,7 @@ static func fire_wave(spot: Acts.Spot, with: Dictionary) -> bool:
 	wave.way = ahead.normalized()
 	wave.speed = with.runs
 	wave.far = with.get("far", 8.0)
-	wave.stays = spot.lasts(with, 2.0)
+	wave.stays = spot.lasts(with)
 	wave.wide = maxf(FireWave.WIDE, spot.reach)
 	wave.hard = spot.hard
 	var ground := spot.below(4.0)

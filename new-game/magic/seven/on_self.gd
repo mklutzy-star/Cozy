@@ -2,19 +2,26 @@ class_name OnSelf
 extends Node3D
 ## What an element does on the detective, when it is cast with Self: a ring of flame,
 ## being soaked, a leap, ice under the feet, a dash, a cover of leaves, or the ground
-## that lifts them. Three are over in a moment. The other four go on for a while, as a
-## node that follows the detective, and each shows as a dial.
+## that lifts them. Which of these an element does is on its card, as acts with their
+## numbers. Three are over in a moment. The other four go on for a while, as a node that
+## follows the detective, and each shows as a dial.
 
-## How far off the ring of flame rolls when it is stronger twice, in metres.
-const ROLLS_TO := 4.0
+## The acts that there are, and the numbers that each knows.
+const WORDS := {
+	"ring": {"rolls": [], "stays": []},
+	"soak": {"douses": [], "stays": []},
+	"skate": {"reach": [], "stays": []},
+	"hide": {"stays": []},
+	"leap": {"high": []},
+	"dash": {"far": []},
+	"raise": {"tall": []},
+}
 ## From one flame of the ring to the next, in metres, and the most flames in it.
 const FLAMES_APART := 0.55
 const MOST_FLAMES := 24
 ## Seconds between two looks at what the ring warms, and what the cold freezes.
 const WARMS_EVERY := 0.4
 const FREEZES_EVERY := 0.25
-## How far round the feet water freezes, as it is and when it is stronger twice.
-const FREEZES: Array[float] = [0.8, 0.8, 2.0]
 ## Seconds for a dash, however far it goes.
 const DASH := 0.2
 ## How far from the middle the ground reaches that lifts them, without Wider.
@@ -27,6 +34,8 @@ const LEAVES := 150
 static var going: Dictionary[String, OnSelf] = {}
 
 var element := ""
+## What it does, with its numbers.
+var act: Dictionary
 var player: Player
 ## How many times stronger, how far round in metres, and for how many seconds.
 var hard := 0
@@ -43,43 +52,49 @@ var _cover: Flecks
 var _glow: Glow
 
 
+static func knows(its_act: Dictionary) -> bool:
+	return WORDS.has(its_act.do) and its_act.keys().all(func(word: String) -> bool: return word == "do" or WORDS[its_act.do].has(word))
+
+
 ## Does to the detective what this element does. `spot` is where they stand, and `round_them`
 ## how far round them Self reaches.
-static func begin(what: String, spot: Acts.Spot, round_them: float, seconds: float, held: bool) -> void:
-	var them := spot.caster
-	match what:
-		"air":
-			_leap(spot, round_them, held)
-		"lightning":
-			_dash(spot)
-		"earth":
-			var under := spot.moved({position = spot.at, normal = spot.normal, collider = spot.body})
-			under.reach = maxf(LIFTS, round_them if round_them > 1.0 else 0.0)
-			Acts.raise(under, {})
-		_:
-			if is_instance_valid(going.get(what)):
-				going[what].end()
-			var one := OnSelf.new()
-			one.element = what
-			one.player = them
-			one.hard = spot.hard
-			one.reach = round_them
-			one.lasts = seconds
-			one.clock = spot.after(seconds, what)
-			going[what] = one
-			spot.world.add_child(one)
+static func begin(what: String, spot: Acts.Spot, round_them: float, held: bool) -> void:
+	for written: Dictionary in Cards.acts(what, true):
+		var its_act := Cards.sized(written, spot.hard, 0.0, spot.long)
+		match its_act.do:
+			"leap":
+				_leap(spot, its_act, round_them, held)
+			"dash":
+				_dash(spot, its_act)
+			"raise":
+				var under := spot.moved(spot.hit)
+				under.reach = maxf(LIFTS, round_them if round_them > 1.0 else 0.0)
+				Acts.raise(under, its_act)
+			_:
+				if is_instance_valid(going.get(what)):
+					going[what].end()
+				var one := OnSelf.new()
+				one.element = what
+				one.act = its_act
+				one.player = spot.caster
+				one.hard = spot.hard
+				one.reach = round_them
+				one.lasts = its_act.stays
+				one.clock = spot.after(one.lasts, what)
+				going[what] = one
+				spot.world.add_child(one)
 
 
 ## Air throws them up, and blows away what lies round them. While Cast is held, they
 ## come down slowly.
-static func _leap(spot: Acts.Spot, round_them: float, held: bool) -> void:
+static func _leap(spot: Acts.Spot, with: Dictionary, round_them: float, held: bool) -> void:
 	var them := spot.caster
 	if them.stalk:
 		them.let_go()
-	them.leap(SpellLine.LEAPS[spot.hard])
+	them.leap(with.high as float)
 	them.gliding = held
 	var gust := Gust.new()
-	gust.speed = SpellLine.WINDS[spot.hard]
+	gust.speed = Acts.usual("push", spot).speed
 	gust.reach = round_them + 1.5
 	gust.position = spot.at + Vector3.UP * 0.25
 	spot.world.add_child(gust)
@@ -87,10 +102,10 @@ static func _leap(spot: Acts.Spot, round_them: float, held: bool) -> void:
 
 
 ## Lightning takes them along, as far as there is room.
-static func _dash(spot: Acts.Spot) -> void:
+static func _dash(spot: Acts.Spot, with: Dictionary) -> void:
 	var them := spot.caster
 	var from := them.global_position
-	them.dash(SpellLine.DASHES[spot.hard], DASH)
+	them.dash(with.far as float, DASH)
 	spot.world.add_child(Shapes.flash(from + Vector3.UP, LineMarks.color("lightning"), 2.4, 6.0, 0.25))
 	await spot.world.get_tree().create_timer(DASH + 0.02).timeout
 	if not is_instance_valid(them) or not is_instance_valid(spot.world):
@@ -107,14 +122,14 @@ func _ready() -> void:
 	global_position = player.global_position
 	clock.join(self)
 	clock.ended.connect(end)
-	match element:
-		"fire":
+	match act.do:
+		"ring":
 			_light_ring()
-		"water":
+		"soak":
 			_soak()
-		"ice":
+		"skate":
 			_freeze()
-		"nature":
+		"hide":
 			_cover = Flecks.cover(_on_the_body(LEAVES, 0.34), "nature", 3.0, player.global_position, "leaf")
 			Matter.current.add_child(_cover)
 			player.hidden = 1 + hard
@@ -137,17 +152,17 @@ func _let_go() -> void:
 	_cover = null
 	if not is_instance_valid(player):
 		return
-	match element:
-		"water":
+	match act.do:
+		"soak":
 			player.soaked = 0.0
-		"nature":
+		"hide":
 			player.hidden = 0
 
 
 func end() -> void:
 	if is_queued_for_deletion():
 		return
-	if element == "nature" and is_instance_valid(player):
+	if act.do == "hide" and is_instance_valid(player):
 		Matter.current.add_child(Flecks.burst("leaves", player.global_position + Vector3.UP * 0.2, 1.0))
 	_let_go()
 	queue_free()
@@ -161,12 +176,12 @@ func _physics_process(delta: float) -> void:
 	global_position = player.global_position
 	if is_instance_valid(_cover):
 		_cover.global_position = global_position
-	match element:
-		"fire":
+	match act.do:
+		"ring":
 			_keep_ring(delta)
-		"water":
+		"soak":
 			player.soaked = maxf(lasts - _age, 0.0)
-		"ice":
+		"skate":
 			if _since > FREEZES_EVERY:
 				_since = 0.0
 				_freeze()
@@ -191,7 +206,7 @@ func _light_ring() -> void:
 
 ## How far off the ring is now. Stronger twice, it rolls outwards for as long as it lasts.
 func ring() -> float:
-	return lerpf(reach, maxf(ROLLS_TO, reach), smoothstep(0.0, 1.0, _age / lasts)) if hard >= 2 else reach
+	return lerpf(reach, maxf(act.rolls as float, reach), smoothstep(0.0, 1.0, _age / lasts))
 
 
 func _keep_ring(delta: float) -> void:
@@ -238,15 +253,13 @@ func _keep_ring(delta: float) -> void:
 			matter.heat(thing)
 		elif thing.facts.has("wick"):
 			thing.light_up()
-	if hard >= 2:
+	if act.rolls > 0.0:
 		# As it rolls outwards it lights the ground that it passes.
 		var out := Vector2.from_angle(randf() * TAU) * off
 		var from := global_position + Vector3(out.x, 1.2, out.y)
 		var under := matter.ray(from, from + Vector3.DOWN * 3.0, Matter.GROUND)
-		if under:
-			var stuff := matter.stuff_of(under.collider, under.position)
-			if stuff in ["soil", "wood"] and matter.water.depth_at(under.position) < 0.001:
-				matter.heat_spot(under.position, under.normal, stuff, 0.8)
+		if under and Blaze.fed_by(matter.tags_on(under)) > Blaze.ON_NOTHING and matter.water.depth_at(under.position) < 0.001:
+			matter.heat_spot(under, 0.8)
 
 
 # --- Water: soaked ------------------------------------------------------------------------
@@ -254,7 +267,7 @@ func _keep_ring(delta: float) -> void:
 func _soak() -> void:
 	var matter := Matter.current
 	player.soaked = lasts
-	matter.douse_near(global_position + Vector3.UP * 0.5, maxf(SpellLine.DOUSES[hard], reach))
+	matter.douse_near(global_position + Vector3.UP * 0.5, maxf(act.douses as float, reach))
 	for n in 8:
 		var out := Vector2.from_angle(n * 0.8) * 0.3
 		matter.water.add_drop(global_position + Vector3(out.x, 1.2, out.y), Vector3(out.x, 0.5, out.y) * 2.0, 0.25)
@@ -266,7 +279,7 @@ func _soak() -> void:
 
 func _freeze() -> void:
 	var matter := Matter.current
-	var round_feet := maxf(FREEZES[hard], reach if reach > 1.0 else 0.0)
+	var round_feet := maxf(act.reach as float, reach if reach > 1.0 else 0.0)
 	var ahead := global_position + Vector3(player.velocity.x, 0, player.velocity.z) * 0.22
 	matter.water.freeze(ahead, round_feet, 4.0)
 	# The sea and the tarn freeze in plates, which Ice keeps under the feet.

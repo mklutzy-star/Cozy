@@ -97,7 +97,8 @@ func _add_trunk() -> void:
 	_trunk = StaticBody3D.new()
 	_trunk.collision_layer = Matter.GROUND
 	_trunk.collision_mask = 0
-	_trunk.set_meta("stuff", "wood")
+	_trunk.set_meta("tags", ["wood", "plant"])
+	_trunk.set_meta("burns_by_itself", true)
 	var shape := CollisionShape3D.new()
 	var round_it := CylinderShape3D.new()
 	round_it.radius = TRUNK * size
@@ -173,7 +174,7 @@ func _on_heated(at: Vector3) -> void:
 	await get_tree().create_timer((BURNS_FOR[kind] as float) - FIRE_SPREADS).timeout
 	if _fires.is_empty() or not is_inside_tree():
 		return
-	Matter.current.heat_spot(global_position, Vector3.UP, "soil", 0.8)
+	Matter.current.heat_spot({position = global_position, normal = Vector3.UP, collider = Matter.current.ground_body()}, 0.8)
 	wither(0.7)
 
 

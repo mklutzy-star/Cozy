@@ -3,6 +3,9 @@ extends SceneTree
 ##     godot --headless --path . -s res://reactions/check_reactions.gd -- elements.json burn wet push ...
 ## Behind the file come the blocks that the game has. Without any it takes the first seven.
 
+## In these blocks `what` is what they make. In the others it is what they look for.
+const MAKES: Array[String] = ["cloud", "grow", "turn", "cover", "put", "throw", "stick"]
+
 var _checks := 0
 var _wrong := 0
 
@@ -50,12 +53,19 @@ func _initialize() -> void:
 	for left: String in more.leftovers:
 		_is(Reactions.line(left, "eighth").from == "mix", "an eighth element does nothing to " + left)
 
-	# Stronger, Wider and Longer.
-	var blast := Reactions.sized({"do": "push", "speed": 9.0, "reach": 3.0, "stays": 2.0}, 2, 1.0, 3)
-	_is(blast.speed == 18.0 and blast.reach == 4.0 and blast.stays == 6.0, "the sizes are wrong: " + str(blast))
-	_is(Reactions.sized({"do": "turn", "stays": "for good"}, 1, 0.0, 9).stays == "for good", "for good is not for good any more")
-
 	Reactions.take(data)
+	# Tags. What an act looks for, and what it leaves alone.
+	for its: Array in [
+		[{"do": "burn"}, "wood iron", true], [{"do": "burn"}, "iron", false], [{"do": "burn", "what": "plants"}, "wood", false],
+		[{"do": "open", "what": "letters"}, "paper opens", true], [{"do": "open", "what": "letters"}, "paper", false],
+		[{"do": "open", "what": "doors"}, "wood iron opens", true], [{"do": "open", "what": "this"}, "stone", true],
+		[{"do": "break", "what": ["glass", "slates"]}, "stone cracked", true], [{"do": "break", "what": ["glass", "slates"]}, "stone", false],
+		[{"do": "strike", "to": "all iron"}, "brass", true], [{"do": "lift", "what": "iron", "high": 1}, "brass", false],
+		[{"do": "grow", "what": "beanstalk", "where": "soil"}, "stone", false], [{"do": "wet"}, "cloth", true],
+	]:
+		_is(Reactions.takes(its[0] as Dictionary, (its[1] as String).split(" ")) == its[2], "%s with %s is not %s" % its)
+	_is(Reactions.tags("lava") == ["stone", "hot"], "lava is not hot stone")
+
 	Reactions.can = have
 	var ready: Array = (data.mixes as Dictionary).keys().filter(func(mix: String) -> bool: return Reactions.line(data.mixes[mix].a as String, data.mixes[mix].b as String).from == "mix")
 	print("With %s:" % ", ".join(have))
@@ -71,10 +81,15 @@ func _initialize() -> void:
 
 ## Only blocks, words and names that there are.
 func _read(whose: String, rule: Dictionary, data: Dictionary) -> void:
+	_is(rule.leaves == "nothing" or not Reactions.tags(rule.leaves as String).is_empty(), "%s: %s has no tags" % [whose, rule.leaves])
 	for act: Dictionary in rule.acts:
 		_is((data.blocks as Dictionary).has(act.do), "%s: there is no block %s" % [whose, act.do])
 		for key: String in act:
 			_is(key in ["do", "after", "every", "when", "stays"] or key in data.blocks.get(act.do, []), "%s: %s does not take %s" % [whose, act.do, key])
+		for key: String in ["what", "into"]:
+			if key == "into" or act.do in MAKES:
+				for made: String in (act.get(key, []) as Array if act.get(key, []) is Array else [act[key]]):
+					_is(made == "nothing" or not Reactions.tags(made).is_empty(), "%s: %s has no tags" % [whose, made])
 		if act.has("then"):
 			_is((data.elements as Dictionary).has(act.then) or (data.mixes as Dictionary).has(act.then), "%s: nothing is called %s" % [whose, act.then])
 

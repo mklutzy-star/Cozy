@@ -2,25 +2,17 @@ class_name Flight
 extends Node3D
 ## An element on its way from the hand to where it lands: the squares of its effect, which
 ## this moves along, and a light for what glows. It lands on the first thing in its way.
-## Lightning never flies: it is there at once.
+## Lightning never flies: it is there at once. How fast each of them goes is on its card.
 
 ## Where it ended: {position, normal, collider} on something solid, {position, water} on
 ## open water, and only {position} when its way ended in the air. `way` is how it was going.
 signal landed(hit: Dictionary, way: Vector3)
 
-## Metres a second on its way, and how hard it is pulled down, in metres a second squared.
-## Earth runs along the ground.
-const SPEEDS := {"fire": [14.0, 5.0], "water": [11.0, 9.8], "air": [16.0, 0.0], "ice": [14.0, 0.0], "nature": [9.0, 7.0], "earth": [10.0, 0.0]}
 ## Thrown straight and fast, it is this many times as fast, and nothing pulls it down.
 const FAST := 2.2
 const SOLID := Matter.GROUND | Matter.BIG | Matter.SMALL
 ## It ends in the air once it has gone this many times as far as it was thrown.
 const OVERSHOOTS := 1.4
-## What gives light on its way: the colour and how strong.
-const GLOWS := {"fire": 1.3, "ice": 0.5, "nature": 0.3, "lightning": 1.0}
-## How the other elements of a line show on what flies. Lightning has no way of its own,
-## so it rides along as sparks: thin streaks in its own tones.
-const RIDES := {"lightning": "fly ice, ice as lightning"}
 ## How big what rides along is, beside what flies.
 const RIDES_AS := 0.7
 
@@ -30,6 +22,8 @@ const RIDES_AS := 0.7
 class Going:
 	extends RefCounted
 	var element := ""
+	## It runs through the ground, as Earth does.
+	var through_ground := false
 	var at := Vector3.ZERO
 	## Metres a second now.
 	var speed := Vector3.ZERO
@@ -43,7 +37,7 @@ class Going:
 
 	## One step on. Returns nothing while it is on its way, and then where it ended.
 	func step(seconds: float) -> Dictionary:
-		if element == "earth":
+		if through_ground:
 			return _run_on(seconds)
 		var matter := Matter.current
 		var before := at
@@ -63,7 +57,7 @@ class Going:
 			return {position = at}
 		return {}
 
-	## Earth runs through the ground to where it was sent. A wall or an edge stops it.
+	## Through the ground to where it was sent. A wall or an edge stops it.
 	func _run_on(seconds: float) -> Dictionary:
 		var matter := Matter.current
 		var level := Vector3(to.x - at.x, 0.0, to.z - at.z)
@@ -98,28 +92,29 @@ var _has_landed := false
 
 
 ## How something leaves `from` so that it comes down at `to`: in a low arc, or straight
-## and fast. Earth begins on the ground.
+## and fast. What goes through the ground begins there.
 static func thrown(element: String, from: Vector3, to: Vector3, straight: bool, far: float, past: Array[RID]) -> Going:
 	var made := Going.new()
-	var facts: Array = SPEEDS[element]
-	var pace: float = facts[0] * (FAST if straight else 1.0)
+	var flies: Dictionary = Cards.of(element).flies
+	var pace: float = flies.speed * (FAST if straight else 1.0)
 	var off := to - from
 	made.element = element
 	made.at = from
 	made.to = to
 	made.far = far
 	made.past = past
-	if element == "earth":
+	made.through_ground = flies.has("through_ground")
+	if made.through_ground:
 		var under := Matter.current.ray(from, from + Vector3.DOWN * 3.0, Matter.GROUND, past)
 		made.at = under.position if under else from
 		made.speed = Vector3(off.x, 0.0, off.z).normalized() * pace
-	elif straight or facts[1] == 0.0:
+	elif straight or flies.falls == 0.0:
 		made.speed = off.normalized() * pace
 	else:
 		# It keeps its pace over the ground, and goes up as much as it has to.
 		var level := Vector3(off.x, 0.0, off.z)
 		var seconds := maxf(level.length() / pace, 0.12)
-		made.falls = facts[1]
+		made.falls = flies.falls
 		made.speed = level / seconds + Vector3.UP * (off.y / seconds + 0.5 * made.falls * seconds)
 	return made
 
@@ -145,7 +140,8 @@ func _ready() -> void:
 	_squares.going = going.speed
 	add_child(_squares)
 	for element in with:
-		var rides := Flecks.lasting(RIDES.get(element, "fly " + element), going.at, big * RIDES_AS, going.speed)
+		# Lightning has no way of its own. It rides along as sparks.
+		var rides := Flecks.lasting(Cards.of(element).flies.get("rides_as", "fly " + element) as String, going.at, big * RIDES_AS, going.speed)
 		rides.going = going.speed
 		add_child(rides)
 		_riding.append(rides)
@@ -154,11 +150,15 @@ func _ready() -> void:
 	# The brightest of what is in it lights its way.
 	var lit := going.element
 	for element in with:
-		if (GLOWS.get(element, 0.0) as float) > (GLOWS.get(lit, 0.0) as float):
+		if _glows(element) > _glows(lit):
 			lit = element
-	if GLOWS.has(lit):
-		_glow = Glow.new(LineMarks.color(lit), GLOWS[lit], 4.0)
+	if _glows(lit) > 0.0:
+		_glow = Glow.new(LineMarks.color(lit), _glows(lit), 4.0)
 		add_child(_glow)
+
+
+static func _glows(element: String) -> float:
+	return Cards.of(element).light.get("flying", 0.0)
 
 
 ## Where the squares that began with it are drawn now. While it flies straight that is

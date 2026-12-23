@@ -91,6 +91,7 @@ var _dash_left := 0.0
 
 
 func _ready() -> void:
+	set_meta("tags", ["living"])
 	_last_dry_spot = global_position
 
 

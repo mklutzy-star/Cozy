@@ -183,7 +183,7 @@ func _rain(delta: float) -> void:
 	while _next_drop < 0.0:
 		_next_drop += 1.0
 		var out := Vector2.from_angle(randf() * TAU) * sqrt(randf()) * reach * 0.9
-		Matter.current.water.add_drop(global_position + Vector3(out.x, _top, out.y), Vector3.DOWN * 7.0, RAINS * Reactions.STEPS[hard] / DROPS)
+		Matter.current.water.add_drop(global_position + Vector3(out.x, _top, out.y), Vector3.DOWN * 7.0, RAINS * Cards.step_of(hard) / DROPS)
 	if _since < SOAKS_EVERY:
 		return
 	_since = 0.0
@@ -191,7 +191,7 @@ func _rain(delta: float) -> void:
 	Matter.current.douse_near(global_position, reach * 0.9)
 	var stalk := Beanstalk.at_spot(global_position)
 	if stalk:
-		stalk.drink(RAINS * Reactions.STEPS[hard] * 0.3)
+		stalk.drink(RAINS * Cards.step_of(hard) * 0.3)
 	var lava := Mound.molten_at(global_position)
 	if lava:
 		lava.quench()
@@ -236,12 +236,12 @@ func _stick() -> void:
 			Stuck.on(thing, "gold", STUCK_FOR)
 
 
-## Steam opens the glue of a letter. There are no letters in the game yet, so for now it is
-## the paper that gets damp.
+## Steam opens the glue of a letter. There are no loose letters in the game yet, so for now
+## it is anything of paper that gets damp.
 func _open_letters() -> void:
 	if _since < SOAKS_EVERY:
 		return
 	_since = 0.0
 	for thing in Matter.current.things:
-		if thing.is_inside_tree() and thing.facts.stuff == "paper" and _is_in(thing.middle()):
+		if thing.is_inside_tree() and (thing.facts.tags as Array).has("paper") and _is_in(thing.middle()):
 			thing.damp = maxf(thing.damp, 5.0)

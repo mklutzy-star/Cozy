@@ -29,6 +29,12 @@ var soil_water := 0.0
 var dribble := 0.0
 ## Words that replace the usual description.
 var note := ""
+## Seconds that it burns for, or 0 if it doesn't burn, and seconds beside a flame until it
+## catches. Both go by what it mostly is, and so does how tall its flame is.
+var burns_for := 0.0
+var catches_after := 1.0
+## Hard frost has gone right through it. While it is frozen, a blast breaks it.
+var brittle := false
 ## A picture for its slot, if it isn't one of the usual things.
 var picture: Texture2D
 var bloomed := false
@@ -58,6 +64,7 @@ var came_from := Vector3.INF
 var story := ""
 
 var _flame: Flame
+var _flame_tall := 0.0
 var _held_by_ice := false
 ## Litres of its frost that have melted and not dripped off yet.
 var _melted := 0.0
@@ -78,7 +85,7 @@ func set_up(item: String, its_facts: Dictionary) -> void:
 	physics_material_override = PhysicsMaterial.new()
 	physics_material_override.friction = 0.6
 	physics_material_override.bounce = 0.05
-	linear_damp = 2.5 if id == "leaf" else 0.1
+	linear_damp = facts.get("drag", 0.1)
 	angular_damp = 1.5
 	skin = ItemModels.material(facts.get("paint"))
 	mesh.mesh = ItemModels.mesh(facts.get("model", id))
@@ -92,6 +99,34 @@ func set_up(item: String, its_facts: Dictionary) -> void:
 	_add_shapes()
 	weigh()
 	freeze = facts.has("rooted")
+	burns_for = Tags.number(facts.tags, "burns")
+	catches_after = Tags.number(facts.tags, "catches", 1.0)
+	_flame_tall = Tags.number(facts.tags, "flame")
+
+
+## What it is made of and what is special about it, and the state it is in now.
+func tags() -> Array:
+	var all: Array = facts.tags.duplicate()
+	if litres > 0.05:
+		all.append("ice" if frozen > 0.0 else "water")
+	if damp > 0.0 or wet_for > 0.0:
+		all.append("wet")
+	if lit or burning >= 0.0:
+		all.append("burning")
+	if hot > 4.0 or lit and (facts.get("flame", 0.0) as float) >= Tags.BIG_FLAME or burning >= 0.0 and burns_big():
+		all.append("hot")
+	if frozen > 0.0 or cold > 0.0:
+		all.append("frozen")
+		if brittle:
+			all.append("cracked")
+	if Charge.is_in(self):
+		all.append("charged")
+	return all
+
+
+## It burns with a big flame, as wood does.
+func burns_big() -> bool:
+	return _flame_tall >= Tags.BIG_FLAME
 
 
 func _enter_tree() -> void:
@@ -136,6 +171,13 @@ func middle() -> Vector3:
 
 func half_size() -> float:
 	return mesh.mesh.get_aabb().size.length() / 2.0
+
+
+## How far a spot is from the nearest side of it. 0 for one inside.
+func gap_to(at: Vector3) -> float:
+	var box := mesh.mesh.get_aabb()
+	var inside := look.global_transform.affine_inverse() * at
+	return inside.distance_to(inside.clamp(box.position, box.end))
 
 
 func is_seen() -> bool:
@@ -227,7 +269,8 @@ func _thaw_a_little(delta: float) -> void:
 	if cold <= 0.0:
 		sheen = 14.0
 		# A fire dries it as well.
-		if Matter.BURNS_FOR.has(facts.stuff) and fire_near.length() < 0.2:
+		brittle = false
+		if burns_for > 0.0 and fire_near.length() < 0.2:
 			damp = maxf(damp, 10.0)
 		if _held_by_ice:
 			stuck = minf(stuck, 0.01)
@@ -274,10 +317,7 @@ func put_out() -> void:
 
 func catch_fire() -> void:
 	burning = 0.0
-	if facts.stuff == "wood":
-		_show_flame(Vector3(0, mesh.mesh.get_aabb().size.y * 0.45, 0), 0.4)
-	else:
-		_show_flame(Vector3(0, 0.01, 0), 0.12)
+	_show_flame(Vector3(0, mesh.mesh.get_aabb().size.y * 0.45 if burns_big() else 0.01, 0), _flame_tall)
 
 
 func flame_point() -> Vector3:
@@ -285,14 +325,21 @@ func flame_point() -> Vector3:
 
 
 func wet() -> void:
-	if facts.stuff in Matter.BURNS_FOR:
-		damp = Matter.STAYS_DAMP
+	if burns_for > 0.0:
+		damp = maxf(damp, Matter.STAYS_DAMP)
 		skin.set_shader_parameter("damp", 1.0)
 
 
 func heat_up() -> void:
 	hot = Matter.STAYS_HOT
 	skin.set_shader_parameter("heat", 0.8)
+
+
+## Wet clay bakes hard in the heat, and is no wet clay any more.
+func bake() -> void:
+	note = facts.bakes
+	facts.baked = true
+	facts.tags = (facts.tags as Array).filter(func(word: String) -> bool: return word != "water")
 
 
 ## It is held to whatever it stands on.

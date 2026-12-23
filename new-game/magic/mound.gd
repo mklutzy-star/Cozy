@@ -16,6 +16,8 @@ static var all: Array[Mound] = []
 
 ## What it counts as for the next element: "earth", or what a spell has made of it.
 var what := "earth"
+## The tags of the ground that it came out of.
+var made_of: Array = ["stone"]
 ## Matches the ground or floor it comes out of.
 var skin: Material
 var tall := 0.45
@@ -72,6 +74,23 @@ func _ready() -> void:
 	if spell:
 		spell.join(self)
 		spell.ended.connect(sink)
+
+
+## Raised ground is what it was before, heaped up. Anything else has the tags that the
+## magic's own file gives it.
+func tags() -> Array:
+	if is_molten:
+		return Reactions.tags("lava")
+	if what == "ice":
+		return Reactions.tags("ice")
+	return (made_of if what == "earth" else Reactions.tags(what)) + ["heap"]
+
+
+## A plant on a living wall has gone. Once nothing grows on it any more, it is a plain
+## stone again.
+func lose_plant() -> void:
+	if is_inside_tree() and Growth.around(global_position + Vector3.UP * tall * 0.5, wide * 0.5).is_empty():
+		what = "earth"
 
 
 ## The one that this place is on, or beside. Null if there is none.

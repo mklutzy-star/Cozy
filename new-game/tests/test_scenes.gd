@@ -1,18 +1,11 @@
-extends SceneTree
+extends "res://tests/in_town.gd"
 ## Plays what the seven elements have to be able to do alone: small scenes in the real town,
 ## with pages from the real book and the real Cast button, and checks what comes of each.
 ##
 ## godot --headless --fixed-fps 60 --path . -s tests/test_scenes.gd            all of them
 ## godot --headless --fixed-fps 60 --path . -s tests/test_scenes.gd -- 4 9     only these two
 ##
-## A line is written as its marks, as in DebugMenu.PAGES: "throw fire stronger". The test
-## writes into the book, as playing does, so give it a home of its own: set XDG_DATA_HOME to
-## an empty folder first.
-
-const MEADOW := Vector2(326, -126)
-## The edge of the quay, and the beach by the boat yard.
-const QUAY := Vector3(252, 2.35, 104)
-const BEACH := Vector2(156, 136)
+## A line is written as its marks, as in DebugMenu.PAGES: "throw fire stronger".
 
 var _scenes: Array[Array] = [
 	["Fire lights what burns, and water puts it out", _fire],
@@ -34,15 +27,8 @@ var _scenes: Array[Array] = [
 	["What is there already meets what comes", _meetings],
 	["What a mix has left does what is written for it", _leftovers],
 	["What a mix has left does what is written for it, on wet ground", _wet_leftovers],
+	["What stands there counts by its tags: a tree, herbs, a tub, a grate, a lamp", _by_tags],
 ]
-var _bad := 0
-var _checks := 0
-
-var _town: Node3D
-var _player: Player
-var _hud: Hud
-var _pages: PageCaster
-var _island: Island
 
 
 func _initialize() -> void:
@@ -56,13 +42,6 @@ func _initialize() -> void:
 			await process_frame
 	print("%d checks, %d failed" % [_checks, _bad])
 	quit(1 if _bad else 0)
-
-
-func check(ok: bool, what: String) -> void:
-	_checks += 1
-	if not ok:
-		_bad += 1
-	print("   %s  %s" % ["ok    " if ok else "FAILED", what])
 
 
 # --- The scenes -------------------------------------------------------------------------
@@ -164,7 +143,7 @@ func _air() -> void:
 	await _cast("touch air", candle.middle())
 	check(await _until(func() -> bool: return not candle.lit, 2.0), "air by touch blows a candle out")
 	# Wind that comes to a fire on the ground takes it along: air and fire are a wave of flame.
-	var fire := Matter.current.heat_spot(_ground(MEADOW + Vector2(1.0, -2.0)), Vector3.UP, "soil", 1.0, "", 60.0)
+	var fire := Matter.current.heat_spot(_on_earth(_ground(MEADOW + Vector2(1.0, -2.0))), 1.0, "", 60.0)
 	var ahead := _put("paper", _ground(MEADOW + Vector2(1.0, -2.0) + Vector2(1.0, -2.0).normalized() * 5.0))
 	await _wait(0.5)
 	await _cast("touch air", fire.global_position)
@@ -410,7 +389,7 @@ func _throws() -> void:
 				if child is Flight:
 					flight = child
 					flew = true
-					flight.landed.connect(func(_hit: Dictionary, _way: Vector3) -> void: is_down[0] = true)
+					flight.landed.connect(func(_met: Dictionary, _way: Vector3) -> void: is_down[0] = true)
 					left_from = LineCast.muzzle(_player)
 					hand_off = _player.model.right_hand.global_position.distance_to(left_from)
 		elif is_instance_valid(flight) and not is_down[0]:
@@ -476,7 +455,7 @@ func _on_self() -> void:
 	check(not OnSelf.going.has("fire"), "after that it is gone")
 	Matter.current.remove(candle)
 	# Soaked.
-	var blaze := Matter.current.heat_spot(_ground(MEADOW + Vector2(1.6, 0)), Vector3.UP, "soil", 1.0, "", 60.0)
+	var blaze := Matter.current.heat_spot(_on_earth(_ground(MEADOW + Vector2(1.6, 0))), 1.0, "", 60.0)
 	await _wait(0.5)
 	await _cast("self water")
 	await _wait(1.0)
@@ -559,13 +538,14 @@ func _one_shot() -> void:
 	# Longer: the whole mix goes off again and again.
 	await _stand(_field(3))
 	far = _ground(_field(3) + Vector2(0, -7))
+	var times: int = Cards.how("throw").time.again
 	var bangs := [0]
 	var count := func(_centre: Vector3, _near: float, wind: Vector3) -> void: bangs[0] += int(wind.y > 5.0)
 	Matter.current.blown.connect(count)
 	await _cast("throw longer fire lightning", far)
-	await _wait(SpellLine.AGAIN * SpellLine.AGAIN_EVERY + 1.5)
+	await _wait(times * SpellLine.AGAIN_EVERY + 1.5)
 	Matter.current.blown.disconnect(count)
-	check(bangs[0] == SpellLine.AGAIN, "thrown longer, the whole mix goes off five times (%d)" % bangs[0])
+	check(bangs[0] == times, "thrown longer, the whole mix goes off five times (%d)" % bangs[0])
 	# Three elements: one shot, and where it lands the steps come one after the other.
 	await _stand(_field(4))
 	far = _ground(_field(4) + Vector2(0, -7))
@@ -618,7 +598,7 @@ func _mixes_of_fire() -> void:
 	at = _ground(_field(4) + Vector2(0, -2.2))
 	var pail := _put("pail", at + Vector3(1.1, 0, -0.4))
 	var jug := _put("jug", at + Vector3(-1.0, 0, -0.6))
-	jug.set_meta("brittle", true)
+	jug.facts.tags = jug.facts.tags + ["cracked"]
 	await _wait(0.6)
 	var stood := pail.global_position
 	await _cast("touch fire lightning", at)
@@ -629,7 +609,7 @@ func _mixes_of_fire() -> void:
 	await _wait(3.5)
 	check(Acts.burning_at(at, 0.6) == null, "for four seconds, not for twenty")
 	var door := _a_door()
-	var spot := Acts.Spot.new().put({}, door.at)
+	var spot := Acts.Spot.new().put({position = door.at})
 	spot.world = _town
 	spot.caster = _player
 	spot.of.assign(["fire", "lightning"])
@@ -665,7 +645,7 @@ func _mixes_of_water() -> void:
 	# Rain.
 	await _stand(_field(0))
 	var at := _ground(_field(0) + Vector2(0, -2.3))
-	var fire := Matter.current.heat_spot(at + Vector3(1.0, 0, 0), Vector3.UP, "soil", 1.0, "", 60.0)
+	var fire := Matter.current.heat_spot(_on_earth(at + Vector3(1.0, 0, 0)), 1.0, "", 60.0)
 	await _wait(0.3)
 	await _cast("touch water air", at)
 	check(_cloud_at(at) == "rain cloud", "Rain: a cloud hangs over it")
@@ -757,7 +737,7 @@ func _mixes_of_air_and_ice() -> void:
 	# Snow.
 	await _stand(_field(2))
 	at = _ground(_field(2) + Vector2(0, -2.3))
-	var fire := Matter.current.heat_spot(at + Vector3(0.7, 0, 0), Vector3.UP, "soil", 1.0, "", 60.0)
+	var fire := Matter.current.heat_spot(_on_earth(at + Vector3(0.7, 0, 0)), 1.0, "", 60.0)
 	await _wait(0.3)
 	await _cast("touch air ice", at)
 	await _wait(2.0)
@@ -832,15 +812,15 @@ func _mixes_of_the_ground() -> void:
 	await _stand(_field(1))
 	at = _ground(_field(1) + Vector2(0, -2.3))
 	var lantern := _put("lantern", at + Vector3(2.4, 0, -1.0))
-	var pail := _put("pail", at + Vector3(-1.8, 0, -0.8))
+	var besom := _put("besom", at + Vector3(-1.8, 0, -0.8))
 	await _wait(0.6)
-	var pail_stood := pail.global_position
+	var lay := besom.global_position
 	await _cast("touch lightning earth", at)
 	await _wait(3.0)
 	var stone := Mound.at_spot(at)
 	check(stone != null and stone.what == "magnet stone", "Magnet stone: a stone comes up")
 	check(Vector2(lantern.global_position.x - at.x, lantern.global_position.z - at.z).length() < 1.1, "iron from 2.6 m off comes to it (%.1f m)" % Vector2(lantern.global_position.x - at.x, lantern.global_position.z - at.z).length())
-	check(pail.global_position.distance_to(pail_stood) < 0.2, "and a wooden pail doesn't")
+	check(besom.global_position.distance_to(lay) < 0.2, "and a besom of wood and straw doesn't")
 	await _stop_all()
 	check(stone.what == "earth" and not lantern.freeze, "when its time is up it is a plain stone and lets go")
 	# A living wall.
@@ -980,196 +960,61 @@ func _wet_leftovers() -> void:
 	check(LiveWater.at_spot(at) != null and _litres_at(at) > was + 2.0, "Runs on: more water, and all of it live")
 
 
-# --- The hands of whoever plays ------------------------------------------------------------
-
-func _open_town() -> void:
-	_town = (load("res://main.tscn") as PackedScene).instantiate()
-	root.add_child(_town)
-	_player = _town.get_node("Player")
-	_hud = _town.get_node("Hud")
-	_pages = _town.get_node("PageCaster")
-	_island = _town.get_node("Island")
-	await _wait(1.0)
-
-
-## Stands them on the ground there, or at that height, with their back to the camera.
-func _stand(at: Vector2, turn := 0.0, high := INF) -> void:
-	_player.global_position = _ground(at) + Vector3.UP * 0.05
-	if high < INF:
-		_player.global_position.y = high
-	_player.velocity = Vector3.ZERO
-	_player.model.rotation.y = turn
-	_turn_camera(turn, -0.2)
-	_player.reset_physics_interpolation()
+## Nothing in here asks what a thing is called. Whatever is a plant is Nature, whatever
+## burns is Fire, whatever holds water is Water, and all the rest is nothing.
+func _by_tags() -> void:
+	var tree := _hit_on_island(true)
+	check(await _makes("fire", tree) == "Wildfire" and Acts.burning_at(tree.position, 0.4) != null, "fire on a tree is a wildfire, and the tree burns where it was hit")
+	await _tidy()
+	check(await _makes("air", tree) == "Pollen", "wind in a tree is pollen")
+	await _tidy()
+	check(await _makes("lightning", tree) == "Mushrooms" and not _nodes_of(Mushrooms).is_empty() and (_nodes_of(Mushrooms)[0] as Node3D).global_position.y < tree.position.y, "lightning in a tree brings mushrooms up at its foot")
+	await _tidy()
+	check(await _makes("earth", tree) == "Living wall" and Mound.all.size() == 1, "earth on a tree is one living wall (%d stones)" % Mound.all.size())
+	await _tidy()
+	var herbs := _hit_on("herb_bed")
+	check(await _makes("fire", herbs) == "Wildfire" and Acts.burning_at(herbs.position, 0.4) != null, "a bed of herbs burns too")
+	await _tidy()
+	check(await _makes("water", herbs) == "Beanstalk" and Beanstalk.at_spot(herbs.position) != null, "and with water a beanstalk grows out of it")
+	await _tidy()
+	var tub := _hit_on("washtub")
+	check(await _makes("fire", tub) == "Steam", "fire on a tub of water is steam")
+	await _tidy()
+	check(await _makes("lightning", tub) == "Live water" and LiveWater.at_spot(tub.position) != null, "lightning in it makes that water live")
+	await _tidy()
+	# A grate has a fire in it that runs with the wind. A lamp has a small flame.
+	var grate := _hit_on("grate")
+	check(await _makes("air", grate) == "Fire wave", "wind in a grate drives its fire out")
+	await _tidy()
+	check(await _makes("water", grate) == "Steam" and _piece("grate").lit == false, "water in it is steam, and it is out")
+	await _tidy()
+	var candles := _hit_on("candle_standard")
+	_light("candle_standard")
+	check(await _makes("air", candles) == "" and not _piece("candle_standard").lit, "wind blows candles out, and that is all")
+	_light("candle_standard")
+	check(await _makes("water", candles) == "Steam", "but a candle is fire, and water on it is steam")
+	await _tidy()
+	_light("wall_lamp")
+	check(await _makes("air", _hit_on("wall_lamp")) == "" and _piece("wall_lamp").lit, "a lamp with glass round its flame burns on in the wind")
+	# What is none of the seven.
+	var nothing := {
+		"a boulder": _hit_on_island(false),
+		"a wooden chair": _hit_on("chair"),
+		"the roof of a house": _hit_on_block("clay"),
+	}
+	for what: String in nothing:
+		var mixed := Seven.elements().filter(func(_element: String) -> bool: return Acts.there(_spot(nothing[what])) != "")
+		check(not (nothing[what] as Dictionary).is_empty() and mixed.is_empty(), "%s counts as nothing %s" % [what, Matter.current.tags_on(nothing[what])])
+	# A chair that is loose and on fire is a thing, and no fire to make steam of.
+	await _stand(MEADOW)
+	var chair := _put("chair", _ground(MEADOW + Vector2(0, -2)))
 	await _wait(0.5)
-
-
-func _turn_camera(turn: float, tilt: float) -> void:
-	(_player.arm().get_parent() as Node3D).rotation.y = turn
-	_player.arm().rotation = Vector3(tilt, 0, 0)
-
-
-## Points the crosshair at a place.
-func _look_at(at: Vector3) -> void:
-	for n in 40:
-		var camera := _player.camera()
-		var is_now := -camera.global_basis.z
-		var wants := (at - camera.get_camera_transform().origin).normalized()
-		var arm := _player.arm()
-		_turn_camera((arm.get_parent() as Node3D).rotation.y + angle_difference(atan2(-is_now.x, -is_now.z), atan2(-wants.x, -wants.z)), arm.rotation.x + asin(wants.y) - asin(is_now.y))
-		await physics_frame
-
-
-## Casts a line with the Cast button, at a place or at nothing in particular. Cast is held
-## for so many seconds: a thrown line is aimed for that long, and the others go at once.
-func _cast(marks: String, at := Vector3.INF, hold := 0.3) -> void:
-	var page := BookPages.made_of(_marks(marks))
-	_pages.put_in_reach(page)
-	await physics_frame
-	await physics_frame
-	if at.is_finite():
-		await _look_at(at)
-	var button := _hud.act.get_global_rect().get_center()
-	_touch(button, true)
-	await _wait(0.1)
-	if at.is_finite() and marks.begins_with("throw"):
-		# Aiming moves the camera, so it has to be pointed again.
-		await _look_at(at)
-	await _wait(hold)
-	_touch(button, false)
-	# Until it has left the hand.
-	await _wait(LineCast.GATHERS + SpellLine.BEAT * (page.read().beats.size() - 1) + 0.1)
-	Inventory.current.lose(PageCaster.item_of(page))
-
-
-func _marks(line: String) -> Array[String]:
-	var marks: Array[String] = []
-	marks.assign(line.split(" "))
-	return marks
-
-
-func _touch(at: Vector2, is_down: bool) -> void:
-	var touch := InputEventScreenTouch.new()
-	touch.position = at
-	touch.pressed = is_down
-	root.push_input(touch, true)
-
-
-func _walk(way: Vector3, seconds: float, hard := 0.8) -> void:
-	_turn_camera(atan2(-way.x, -way.z), -0.2)
-	await physics_frame
-	Input.action_press("walk_forward", hard)
-	await _wait(seconds)
-	Input.action_release("walk_forward")
-	await _wait(0.15)
-
-
-## Eighteen open places on the meadow, far enough apart that what is cast on one doesn't
-## reach the next.
-func _field(n: int) -> Vector2:
-	@warning_ignore("integer_division")
-	return Vector2(312 + (n % 6) * 12, -120 - (n / 6) * 10)
-
-
-## Casts a line at the ground in front of them, on a place of its own, and gives back where.
-func _mix(n: int, marks: String) -> Vector3:
-	await _stand(_field(n))
-	var at := _ground(_field(n) + Vector2(0, -2.3))
-	await _cast(marks, at)
-	return at
-
-
-## Casts a line, and gives back what flew: {element, with} for each shot.
-func _flown(marks: String, at: Vector3) -> Array[Dictionary]:
-	var flown: Array[Dictionary] = []
-	var watch := func(node: Node) -> void:
-		if node is Flight:
-			flown.append({element = (node as Flight).going.element, with = Array((node as Flight).with)})
-	Matter.current.child_entered_tree.connect(watch)
-	await _cast(marks, at)
-	await _wait(0.2)
-	Matter.current.child_entered_tree.disconnect(watch)
-	return flown
-
-
-## What the cloud over a place counts as, or "".
-func _cloud_at(at: Vector3) -> String:
-	var cloud := Cloud.over(at)
-	return Cloud.IS[cloud.what] if cloud else ""
-
-
-## The middle of a shut door somewhere in the town, and its leaf.
-func _a_door() -> Dictionary:
-	for those in DoorsAndWindows.all:
-		for leaf in those.leaves:
-			if leaf.kind == "door" and not leaf.is_open:
-				return {at = those.global_transform * (leaf.hinge + leaf.across / 2.0 + Vector3.UP * leaf.tall / 2.0), leaf = leaf}
-	return {}
-
-
-## All the water that a test has brought: on the ground, in the air, and in the ground.
-func _litres() -> float:
-	var water := Matter.current.water
-	return water.litres_on_ground() + water.litres_in_air() + water.soaked
-
-
-## Twenty-four places round one, within half a metre.
-func _round(at: Vector3) -> Array[Vector3]:
-	var places: Array[Vector3] = []
-	for n in 24:
-		places.append(at + Vector3(0.2 + 0.15 * (n % 3), 0, 0).rotated(Vector3.UP, TAU * n / 24.0))
-	return places
-
-
-func _hard_at(at: Vector3) -> int:
-	return _round(at).filter(func(place: Vector3) -> bool: return Matter.current.water.is_frozen(place)).size()
-
-
-## In how many of those places it is wet, or muddy.
-func _wet_at(at: Vector3, muddy := false) -> int:
-	return _round(at).filter(func(place: Vector3) -> bool: return Matter.current.water.is_mud(place) if muddy else Matter.current.water.depth_at(place) > Water.FILM).size()
-
-
-## Litres that lie within two metres of a place.
-func _litres_at(at: Vector3) -> float:
-	var water := Matter.current.water
-	var sum := 0.0
-	var first := Vector2i((Vector2(at.x, at.z) / Water.SIDE).floor())
-	for x in range(-14, 15):
-		for z in range(-14, 15):
-			var place := (Vector2(first + Vector2i(x, z)) + Vector2(0.5, 0.5)) * Water.SIDE
-			sum += water.depth_at(_ground(place))
-	return sum * Water.AREA * 1000.0
-
-
-func _stop_all() -> void:
-	for spell: LastingSpell in LastingSpell.all.duplicate():
-		spell.stop()
-	await _wait(1.0)
-
-
-func _ground(at: Vector2) -> Vector3:
-	return Vector3(at.x, _island.height_at(at.x, at.y), at.y)
-
-
-func _put(id: String, at: Vector3) -> Thing:
-	var thing := Items.make(id)
-	_town.add_child(thing)
-	thing.global_position = at + Vector3.UP * 0.02
-	thing.linear_velocity = Vector3.ZERO
-	thing.reset_physics_interpolation()
-	return thing
-
-
-func _wait(seconds: float) -> void:
-	for n in roundi(seconds * Engine.physics_ticks_per_second):
-		await physics_frame
-
-
-## Waits until something is so, for at most this long, and says whether it is.
-func _until(is_so: Callable, seconds: float) -> bool:
-	for n in roundi(seconds * Engine.physics_ticks_per_second):
-		if is_so.call():
-			return true
-		await physics_frame
-	return is_so.call()
+	Matter.current.heat(chair)
+	Matter.current.heat(chair)
+	check(chair.burning >= 0.0 and Acts.there(_spot({position = chair.middle(), normal = Vector3.UP, collider = chair})) == "", "a loose chair that burns counts as nothing either")
+	Matter.current.remove(chair)
+	# Ground that comes up through boards is earth under them.
+	var boards := _hit_on_block("wood")
+	check(Matter.current.tags_on(boards) == ["wood"] and await _makes("earth", boards) == "", "a jetty is wood, and earth comes up through it")
+	var up := _hit(boards.position + Vector3.UP * 3.0, boards.position)
+	check(Acts.there(_spot(up)) == "earth" and await _makes("fire", up) == "Lava", "and that is earth now: fire on it is lava")

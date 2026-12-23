@@ -77,4 +77,4 @@ func _burn() -> void:
 	var matter := Matter.current
 	var under := matter.ray(global_position + Vector3.UP * 0.5, global_position + Vector3.DOWN * 0.6, Matter.GROUND | Matter.BIG)
 	if under and matter.water.depth_at(under.position) < Water.SEEN and matter.water_top(under.position) < under.position.y:
-		matter.heat_spot(under.position, under.normal, matter.stuff_of(under.collider, under.position), 0.9 + 0.3 * hard, "", stays)
+		matter.heat_spot(under, 0.9 + 0.3 * hard, "", stays)

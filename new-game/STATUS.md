@@ -30,6 +30,7 @@ _Last updated 23 December 2026._
 - **Debug menu:** a Debug button at the top left. Its first tab has 30 lines that are ready to cast, and a button for one more place on every line. The other tabs give any item, sorted by kind. It is for testing and is left out of release builds. New items need adding to the list in `debug/debug_menu.gd`.
 - **Items:** a writing table in the market with the book, quill, ink, paper, a pot of slip, a plant, a candle, a lantern, a locket, thread and a broken jug, with a pail, a besom and a chair beside it. 8 hotbar slots and 24 in the bag. A bottle of ink holds 20 dips, one for each new spell, and any pool of water at the detective's feet fills it again.
 - **Physics:** Jolt moves things. Our own rules add fire, wind, floating and wetting, and our own water engine makes water flow, splash, pool and soak away.
+- **Tags:** everything says in words what it is made of, what state it is in and what is special about it (rule 14). Reactions look at those words and never at a thing's name. "Tags" below has all of them.
 - **Start:** after the menu, in the market, at (290, -12), facing north to the table.
 
 ## How magic works
@@ -48,17 +49,17 @@ _Last updated 23 December 2026._
 | **Water** | 5 litres. Wets, fills vessels, puts out fire | 15 litres | 40 litres, a wave that carries things off | Soaked for 20 s. Stronger it puts out every fire within 2 m, and stronger twice within 5 m |
 | **Air** | A wind of 5 m/s: leaves, candles. It feeds a fire | 10 m/s: paper, chairs. It blows a small fire out and drives a big one on | 18 m/s | A leap of 2.5 m, then 4.5 m, then 8 m. Keep holding Cast to glide |
 | **Ice** | Frost for 20 s. It puts out fire, and water sets hard, also water that runs onto it later | Crystals 1.2 m tall to stand on | Freezes the sea thick enough to walk on | Water freezes round the feet as they walk, for 20 s. Stronger for 60 s, and stronger twice 2 m round them |
-| **Lightning** | Strikes the tallest iron within 3 m, or the spot. Lights wicks. Stays in iron for 5 s | Jumps on to three more pieces of iron | Throws things apart and lights wood | A dash of 6 m, then 12 m, then 18 m. A wall stops it |
+| **Lightning** | Strikes the tallest iron within 3 m, or the spot. Lights wicks, and makes a machine turn. Stays in iron for 5 s | Jumps on to three more pieces of iron | Throws things apart and lights wood | A dash of 6 m, then 12 m, then 18 m. A wall stops it |
 | **Nature** | What belongs there grows: flowers on the meadow, a plant in its pot once it is watered | A bush | A tree with a solid trunk | Leaves hide them for 20 s while they stand still. Stronger also while they walk slowly, and stronger twice while they run |
 | **Earth** | The ground comes up 0.6 m | 1.6 m | 3 m | The ground lifts them as high |
 
-- **Stronger, Wider and Longer change every element before them in the line.** Right after the how they change the how. The same element twice is that element, stronger. Wider is 1 m across without it, then 3 m, 6 m and 10 m. Longer is three times as long, and nine times.
+- **Stronger, Wider and Longer change every element before them in the line.** Right after the how they change the how. The same element twice is that element, stronger. Wider is 1 m across without it, then 3 m, 6 m and 10 m. Longer is three times as long, and nine times. That goes for a puddle too, and for what the water has wetted.
 - **The elements of a line join before they leave.** Jullien asked for this on 23 December ("Joined them and send to main, tell to implement the mixing"). They gather in the hand one after another, 0.3 seconds apart, and then go as one: one shot, one touch, or one thing round the detective. Thrown wider, three shots go, each with all of it. Longer repeats all of it.
 - **Casting is free,** and a page is never used up. Magic never does anything to a living body.
 - **What goes on shows as a dial** at the top of the screen. Tapping the dial ends it.
 - **Frost and ice thaw by themselves** when their time is up, from the edge inwards, and drip. Any flame melts them in a few seconds.
 - **To keep it light:** at most 14 mounds, 24 bushes, 10 trees, 14 patches of plants, 12 clouds, 10 patches of snow, ash or dust, 8 rings of mushrooms and 3 beanstalks stand at once, and of what goes on for a time at most 40 pieces. Past that the oldest goes first. One casting of fire makes at most six fires, and one splash at most sixty drops. There is room for 36 square metres of water on the ground at once. After that the thinnest and farthest puddles make way for new water.
-- **Not all of the plan has something to work on yet.** There are no machines for lightning to start, no carts for the wind, no food for the frost to keep, and nobody to hide from or to keep out of a ring of flame. Iron that fire has made soft only stays hot for longer. Iron that ice has made brittle is only marked.
+- **Not all of the plan has something to work on yet.** There are no carts for the wind, food doesn't go bad, so frost has nothing to keep, and there is nobody to hide from or to keep out of a ring of flame. Iron that fire has made soft only stays hot for longer. Iron that hard frost has made brittle counts as cracked until it thaws, but no piece of iron can fall into parts yet.
 
 ### What two elements make
 
@@ -67,8 +68,8 @@ _Last updated 23 December 2026._
 | **Steam** | fire, water | A white cloud for 8 s. Nobody sees who stands in it |
 | **Meltwater** | fire, ice | All ice and frost within reach goes to warm water at once. Where there is none, the spell brings 5 litres |
 | **Lava** | fire, earth | The ground glows for 10 s, runs on downhill, lights what it meets, and sets as stone |
-| **Blast** | fire, lightning | Throws things 9 m/s outwards, opens doors within 3 m, is meant to break what is cracked, and burns for 4 s |
-| **Fire wave** | fire, air | Rolls on for 8 m along the ground and lights what it meets |
+| **Blast** | fire, lightning | Throws things 9 m/s outwards, opens every door, window, gate, chest and cupboard within 3 m, is meant to break what is cracked, and burns for 4 s |
+| **Fire wave** | fire, air | Rolls on for 8 m along the ground and lights what it meets. Wind makes one only of a big fire. It blows a small flame out |
 | **Wildfire** | fire, nature | Runs from plant to plant at 2.6 m/s and leaves ash. On bare ground the spell brings the plants |
 | **Rain** | water, air | A cloud 3 m up that drifts with the wind for 20 s and rains a litre a second |
 | **Beanstalk** | water, nature | A stalk of 7 m to climb for 90 s, or as tall as the wall it grows against. A plant in a pot flowers at once. On the sea three leaves come up that carry a person |
@@ -83,23 +84,59 @@ _Last updated 23 December 2026._
 | **Floating iron** | ice, lightning | Loose iron hangs a metre up for 20 s |
 | **Split stone** | ice, earth | A stone that a spell has raised opens in two halves without a sound, and a jug falls into its pieces |
 | **Mushrooms** | lightning, nature | Five or six, up to 1.4 m, for good. Whoever comes down on one is thrown up |
-| **Magnet stone** | lightning, earth | A stone that pulls loose iron from 4 m for 2 minutes |
+| **Magnet stone** | lightning, earth | A stone that pulls loose iron from 4 m for 2 minutes, and whatever has iron on it, such as a pail with its hoops. No brass |
 | **Living wall** | nature, earth | A stone with plants all over it that stays for good. On a house wall the plants grow |
 
 - **A mix is as strong, as wide and as long** as the strongest, widest and longest of its two elements.
 - **Three or more elements** are worked out from the left, 0.28 seconds apart: the first two make a mix, and the next element meets what that leaves. Fire, earth and water is lava, and then stone in a cloud of steam. The sentence on the page says it in that order.
-- **What lies there reacts too,** by the same rules, whoever left it and whenever. Lightning on a puddle is live water, water on a raised stone is mud, wind on a fire rolls it on as a wave, fire on flowers is a wildfire. Bare ground, paving and house walls react with nothing.
+- **What is there reacts too,** by the same rules, whoever left it and whenever. Lightning on a puddle is live water, water on a raised stone is mud, wind on a fire rolls it on as a wave, fire on flowers is a wildfire. It goes by the tags of what is there:
+
+| Element | What counts as it |
+|---|---|
+| **Fire** | Whatever burns: a fire on the ground, a lit lamp, candle, stove or fire basket |
+| **Water** | Puddles, the pool, the sea, wet ground, and what holds water in a house: tubs, sinks, the pump, the font |
+| **Ice** | Frost, ice, and anything frozen |
+| **Lightning** | What is still charged |
+| **Nature** | What grows: whatever a spell has left, the island's trees, herb beds, plants in the houses |
+| **Earth** | Ground that a spell has raised, and stone, soil or clay with a crack, once there is any |
+| None of them | Bare ground, grass, paving, walls, floors and roofs. Otherwise every fire on the ground would be lava. Loose things keep the rules that each element has for them, and nothing counts as Air |
+
 - **What a mix leaves can be met again.** The plan has 112 of these reactions. 15 do their own thing already: Firm ground, Crystals, Thaw, Ice crust, Hot bang, Runs on, Storm rising, Earthed, Snowfall, Thunderhead, Snow cloud, Thunder, Falls as mud, Up and up, and Tall as a house. 14 are the same element once more. The other 83 go by what the leftover counts as, so lightning on lava is a blast for now and no lava bombs yet.
 - **If a mix finds nothing to work on,** its two elements do their own things there: ice and lightning where there is no iron, or ice and earth where there is no stone.
 - **What is simpler than the plan for now:** steam opens no letters and shows no finger marks, because the game has neither. Nothing in the town has a crack, so a blast breaks nothing yet, and nothing can be knocked out of a living wall to grow back. Mushrooms can't be picked, and winter sleep has no food to keep. Pollen sticks only to things, because there is nobody hidden.
 
-**Adding to it:** what each element does alone is a list of building blocks in `magic/seven/acts.gd`: burn, wet, push, freeze, strike, grow and raise. Nine more are in `magic/seven/more_acts.gd`: cloud, turn, cover, lift, charge, melt, heat, open and break. The mixes and reactions are lines in `magic/seven/elements.json`, which the magic thread writes. Load that file, never copy it. `Acts.WORDS` lists the words that each block knows, and a line with any other word goes by what the leftover counts as until the word is added. Which pair makes what is worked out in `reactions/reactions.gd`, which is that thread's too.
+### Cards and modifiers
+
+- **Each element has a card.** Its look is in `magic/seven/elements.json`: four tones and how it moves. The rest is in `magic/seven/cards.json`: which tags count as it, how it flies, how bright it is, and what it does alone, over there and on yourself, with its numbers for as it is, Stronger and Stronger twice, and the sentences that the book reads out. The file says how to read it.
+- **Each "how much" mark is one line there.** It says what it changes: strength, width, time or count (how many side by side). The three that there are change one each. A line can change more than one, and every element obeys it.
+- **To change a number,** change it on the card. The page, the aim, the flight and what lands all read it there. If a sentence of the card says that number, change it there too.
+- **To add a "how much" mark:** a line under `modifiers` in `cards.json`, and its sign in `marks.json`.
+- **To add an element:** a card in `cards.json`, its look and its mixes in `elements.json`, its sign in `marks.json`, and its effects in `flecks/fleck_recipes.gd` (gather, fly and hit). It needs new code only if it does something that no building block does yet.
+- **The building blocks** are the few things that magic does to the world. Seven are in `magic/seven/acts.gd`: burn, wet, push, freeze, strike, grow and raise. Nine more are in `more_acts.gd`: cloud, turn, cover, lift, charge, melt, heat, open and break. What an element does on the detective is in `on_self.gd`. `Acts.WORDS` lists the words that each block knows, and a line with any other word goes by what the leftover counts as until the word is added.
+- **The mixes and reactions** are lines in `elements.json`, which the magic thread writes. Load that file, never copy it. Which pair makes what is worked out in `reactions/reactions.gd`, which is that thread's too.
+
+## Tags
+
+Every word is in `matter/tags.json`, with what it means and its numbers: how heavy, how long it burns, how tall the flame. A word that isn't there is a mistake, and the test finds it.
+
+- **Made of:** wood, iron, brass, stone, clay, glass, cloth, leather, paper, straw, plant, soil, water, ice, tallow, feather. The first word is what a thing mostly is, and it weighs and burns like that.
+- **State,** which only the game changes: wet, burning, hot, frozen, charged.
+- **Special:** cracked, opens, machine, food, hidden, living, heap. `living` is for bodies, so that no reaction looks for them. `heap` is for ground that stands up by itself. These two weren't in the list that Jullien saw.
+
+| What | Where its tags are |
+|---|---|
+| Items | `tags` in `items/items.gd` |
+| Furniture | `tags` of each model in `furnishings.json`. They have taken the place of `stuff` |
+| Finished buildings | By the paint on each face. `matter/tags.json` says under `paints` what each paint means. **After a building has changed, run `tools/tag_buildings.gd`.** Its first lines say how |
+| Plain blocks of the town | `town/town_builder.gd` |
+| Trees and boulders | `island/island.gd` |
+| Whatever spells leave | Under `tags` in `elements.json`, and in the script of each |
+
+In code, `Matter.current.tags_on(hit)` gives the tags of whatever a ray has hit, and `thing.tags()` those of a loose thing, both with the state it is in now. Never ask for a name.
 
 ## Not in the game yet
 
 **Of the new magic:** 83 of the 112 reactions of what the mixes leave have no effect of their own yet and go by what the leftover counts as. The 16 that the plan marks with a star come first. The small picture at the foot of the page is still to come too. The broken jug on the market table can't be mended at the moment, because that was a spell of the old magic.
-
-**Tags (rule 14):** everything in the game is to say what it is made of and its state, so that reactions look at those and never at a thing's name. Today each thing has one word for what it is made of (`stuff`), a few reactions still ask for a thing by name, and walls, tree trunks and boulders all count as stone. The tags, and a test that fails when one is missing or misspelled, are the next piece of work, with a card of numbers for each element and the three "how much" marks as data.
 
 **Of the rest:** furniture in the guildhall, the inn, the watch house and the detective's house, rooms in the castle and the ordinary houses, other characters, dialogue, clues, sound, saving where the detective is and what they carry, a Continue button and settings on the menu, day and night, the mainland. It has not been tested on a real tablet.
 
@@ -137,7 +174,10 @@ The game's name, every place name, the name "waking ink", and the late Victorian
 | What the crosshair is on | `character/aim.gd`, `ui/crosshair.gd` |
 | The thirteen marks: names, colours, shapes, and the pen's pictures of them | `magic/seven/marks.json`, `magic/seven/marks/`, `magic/seven/line_marks.gd` |
 | Reading a line of marks | `magic/seven/spell_line.gd` |
-| The seven elements, the mixes and the reactions, as data | `magic/seven/elements.json`, `magic/seven/seven.gd` |
+| The looks of the seven elements, the mixes and the reactions, as data | `magic/seven/elements.json`, `magic/seven/seven.gd` |
+| The elements' cards and the "how much" marks, as data | `magic/seven/cards.json`, `magic/seven/cards.gd` |
+| Every tag, and what each paint on a building means | `matter/tags.json`, `matter/tags.gd` |
+| The tags of the finished buildings, and how to make them again | `town/building_tags.json`, `town/building_tags.gd`, `tools/tag_buildings.gd` |
 | The book: cover, leaves, dragging, the line | `magic/spell_page.gd`, `marks_leaf.gd`, `mark_card.gd`, `book_leaf.gd`, `magic/seven/line_sheet.gd`, `page_turn.gd` |
 | Its letters, paper and other pictures | `magic/book_print.gd`, `magic/book/` |
 | The pages in it, kept in `user://book_of_marks.json` | `magic/book_pages.gd` |
@@ -175,12 +215,14 @@ The game's name, every place name, the name "waking ink", and the late Victorian
 Run them from the `new-game` folder with Godot 4.8. Each says how many checks failed.
 
 - `godot --headless --path . -s tests/test_line.gd`: reading lines of marks, without opening the town. 801 checks, in a second.
-- `godot --headless --fixed-fps 60 --path . -s tests/test_scenes.gd`: nineteen scenes in the real town, cast with the real button. 188 checks. `-- 4 8` runs only those two, so parts of it can run side by side.
-- `godot --headless --path . -s res://reactions/check_reactions.gd -- res://magic/seven/elements.json` and then the names of the sixteen blocks: the magic thread's check that every mix has what it needs. 1138 checks.
+- `godot --headless --fixed-fps 60 --path . -s tests/test_scenes.gd`: twenty scenes in the real town, cast with the real button. 207 checks. `-- 4 8` runs only those two, so parts of it can run side by side.
+- `godot --headless --fixed-fps 60 --path . -s tests/test_tags.gd`: everything has tags, and only words that there are. It reads all items, furniture and buildings, sends a ray to each of the 2559 solid shapes in the town, does so again after 56 spells, and looks for code that asks for a name. 18 checks.
+- `godot --headless --fixed-fps 60 --path . -s tests/test_cards.gd`: every element's card is complete, and an element and three "how much" marks that nobody has ever heard of work from their data alone. 27 checks.
+- `godot --headless --path . -s res://reactions/check_reactions.gd -- res://magic/seven/elements.json` and then the names of the sixteen blocks: the magic thread's check that every mix has what it needs. 1389 checks.
 - `godot --headless --path . -s flecks/check_flecks.gd -- magic/seven/elements.json`: plays every effect of the kit once, and checks what the data asks it to show. 66 effects, 5685 checks.
 - `godot --headless --path . -s tests/test_menu.gd`: starts the game as a player does, through the menu, a touch on Play and the bar. 20 checks.
 
-The scenes test opens `main.tscn` itself and never sees the menu. Give it an empty folder as `XDG_DATA_HOME`, or it reads the pages of whoever played last.
+The tests in the town share `tests/in_town.gd`, which opens `main.tscn` itself and never sees the menu. Give them an empty folder as `XDG_DATA_HOME`, or they read the pages of whoever played last.
 
 The main game thread makes no films of the game, neither to check its work nor to show it (rule 13). The tests stand in for them.
 

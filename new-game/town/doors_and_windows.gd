@@ -22,6 +22,7 @@ static var all: Array[DoorsAndWindows] = []
 class Leaf:
 	var kind: String
 	var title: String
+	var tags: Array
 	## Leaves with the same number, such as double doors, move together.
 	var group: int
 	var hinge: Vector3
@@ -60,7 +61,7 @@ static func fit(model: Node3D) -> void:
 		var notes: Dictionary = building.get_meta("extras", {})
 		if notes.has("openings"):
 			var made := DoorsAndWindows.new()
-			made._read(notes.openings)
+			made._read(notes.openings, building.name)
 			made._dress(building)
 			building.add_child(made)
 
@@ -139,16 +140,16 @@ func burst(at: Vector3) -> bool:
 	return best != null and use(best, _player)
 
 
-## Every door that is shut within reach of a place flies open, in any building. Returns how
-## many leaves did.
-static func fly_open(at: Vector3, reach: float, player: Player) -> int:
+## Everything shut that this act opens flies open, within reach of a place, in any building.
+## Returns how many leaves did.
+static func fly_open(with: Dictionary, at: Vector3, reach: float, player: Player) -> int:
 	var count := 0
 	for those in all:
 		if not those.reaches(at, reach):
 			continue
 		for leaf in those.leaves:
 			var middle := those.global_transform * (leaf.hinge + leaf.across / 2.0 + Vector3.UP * leaf.tall / 2.0)
-			if leaf.kind == "door" and not leaf.is_open and middle.distance_to(at) < reach + leaf.tall / 4.0 and those.use(leaf, player):
+			if Reactions.takes(with, leaf.tags) and not leaf.is_open and middle.distance_to(at) < reach + leaf.tall / 4.0 and those.use(leaf, player):
 				count += 1
 	return count
 
@@ -182,10 +183,12 @@ func _physics_process(delta: float) -> void:
 
 # --- Setting up --------------------------------------------------------------------
 
-func _read(notes: Array) -> void:
+func _read(notes: Array, building: String) -> void:
 	for note: Dictionary in notes:
 		var leaf := Leaf.new()
 		leaf.kind = note.kind
+		leaf.tags = BuildingTags.of_leaf(building, leaves.size(), leaf.kind)
+		leaf.blocker.set_meta("tags", leaf.tags)
 		leaf.title = note.get("name", NAMES[note.kind])
 		leaf.group = int(note.group)
 		leaf.hinge = Vector3(note.hinge[0], note.hinge[1], note.hinge[2])

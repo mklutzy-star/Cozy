@@ -45,7 +45,8 @@ static var _cards: Array[ArrayMesh] = []
 ## The moment in which the last of them comes up, of all that are waiting.
 static var _last_turn := -1
 
-var stuff := "soil"
+## The tags of what it grows on, or of the thing that it grows out of.
+var tags: Array = ["soil"]
 var normal := Vector3.UP
 var reach := 1.0
 var player: Player
@@ -149,7 +150,7 @@ func _sprout() -> void:
 			var part := cards(some.map(func(n: int) -> Transform3D: return places[n]), some.map(func(n: int) -> Color: return customs[n]), _skin, crossed)
 			part.top_level = host == null
 			add_child(part)
-	if stuff == "stone" and host == null:
+	if host == null and _ground() == "paving":
 		_add_moss()
 	if by_night:
 		_skin.set_shader_parameter("glow", 1.0)
@@ -159,7 +160,7 @@ func _sprout() -> void:
 	Matter.current.heated.connect(_on_heated)
 	Matter.current.doused.connect(_on_doused)
 	Matter.current.blown.connect(_on_blown)
-	if stuff in ["soil", "water"] and normal.y > 0.7 and not Frost.slippery(global_position):
+	if host == null and _ground() == "meadow" and normal.y > 0.7 and not Frost.slippery(global_position):
 		for n in 2 + int(lush or ash):
 			var butterfly := Butterfly.new()
 			butterfly.garden = self
@@ -209,23 +210,38 @@ func die_back(seconds := 3.0) -> void:
 
 func _what_grows() -> Array:
 	if host:
-		return {"wood": ON_WOOD, "paper": ON_SCRAP, "leaf": ON_SCRAP, "thread": ON_SCRAP, "feather": ON_SCRAP}.get(stuff, ON_REST)
+		match Tags.mostly(tags):
+			"wood":
+				return ON_WOOD
+			"paper", "plant", "cloth", "straw", "feather":
+				return ON_SCRAP
+		return ON_REST
 	if open_water:
 		return POOL
-	if Frost.slippery(global_position) or stuff == "ice":
+	if Frost.slippery(global_position) or tags.has("ice") or tags.has("frozen"):
 		return COLD
 	if normal.y < 0.5:
 		return WALL
-	match stuff:
-		"wood":
+	match _ground():
+		"timber":
 			return TIMBER
-		"stone":
+		"paving":
 			return PAVING
 	if by_night:
 		return NIGHT
 	if ash:
 		return AFTER_FIRE
 	return SHORE if by_the_sea() else MEADOWS.pick_random()
+
+
+## What it finds under it, by what that mostly is. Moss and ferns come up on anything hard.
+func _ground() -> String:
+	match Tags.mostly(tags):
+		"soil", "water", "plant":
+			return "meadow"
+		"wood", "cloth", "leather", "paper":
+			return "timber"
+	return "paving"
 
 
 func by_the_sea() -> bool:
@@ -380,7 +396,7 @@ func _physics_process(delta: float) -> void:
 	if host == null and player.velocity.length() > 1.0 and player.global_position.distance_to(global_position) < reach:
 		_since_brushed = 0.0
 		_shed(4, player.global_position + Vector3.UP * 0.25)
-	elif host and host.is_inside_tree() and host.linear_velocity.length() > 0.7 or stuff == "wood" and _since_brushed > 4.0:
+	elif host and host.is_inside_tree() and host.linear_velocity.length() > 0.7 or _since_brushed > 4.0 and Tags.mostly(tags) == "wood":
 		_since_brushed = 0.0
 		_shed(3)
 

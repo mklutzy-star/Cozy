@@ -74,7 +74,7 @@ func _ready() -> void:
 	current = self
 	collision_layer = Matter.GROUND
 	collision_mask = 0
-	set_meta("stuff", "ice")
+	set_meta("tags", Reactions.tags("ice sheet"))
 	physics_material_override = PhysicsMaterial.new()
 	physics_material_override.friction = 0.02
 	_skin.shader = load("res://matter/ice.gdshader")

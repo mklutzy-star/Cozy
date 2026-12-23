@@ -11,7 +11,8 @@ signal dropped(at: Vector2)
 const SIDE := 20.0
 ## Room by the spine.
 const GUTTER := 34.0
-## The three groups: [kind, heading, how tall a row of it is, how many go in a row].
+## The three groups: [kind, heading, how tall a row of it is, how many go in a row]. Up to
+## four stand in one row even if that is more.
 const GROUPS := [["how", "First, how it goes", 126.0, 3], ["element", "Then the elements", 136.0, 4], ["more", "Then, how much", 126.0, 3]]
 ## Room for a heading, and under each group.
 const HEADING := 40.0
@@ -51,7 +52,7 @@ func _init() -> void:
 func show_for(line: SpellLine, places: int) -> void:
 	var marks := SpellLine.tidied(line.marks)
 	for id in _cards:
-		_cards[id].is_faint = not SpellLine.HOWS.has(id) and (marks.size() >= places or not SpellLine.takes(marks, id))
+		_cards[id].is_faint = not SpellLine.is_how(id) and (marks.size() >= places or not SpellLine.takes(marks, id))
 
 
 ## Where the sign of a mark is, on the screen.
@@ -69,7 +70,7 @@ func _lay_out() -> void:
 		_headings.append(top + HEADING * 0.45)
 		top += HEADING
 		var ids := LineMarks.of_kind(group[0])
-		var across: int = group[3]
+		var across := maxi(group[3], mini(ids.size(), 4))
 		for n in ids.size():
 			var card := _cards[ids[n]]
 			@warning_ignore("integer_division")
