@@ -249,6 +249,12 @@ static func burst(what: Ball, its_radius: float, at: Vector3, normal: Vector3) -
 	return all
 
 
+## The star that a mix breaks in, or the ring that it leaves flat on what it hit. It plays
+## once and then hides.
+static func splash(what: Ball, flat_on: bool) -> MeshInstance3D:
+	return _splash(what, tones(what), flat_on)
+
+
 static func _splash(what: Ball, colors: Array[Color], flat_on: bool) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
 	part.mesh = card()

@@ -18,6 +18,8 @@ _Last updated 23 December 2026._
 - **Fire:** burns wood, paper, thread and grass and spreads to what is beside it. Water puts it out. Light wind feeds it, hard wind blows small flames out and drives big ones along. Burnt market goods come back once the detective is 40 m away. Anything lost at sea washes up where it came from.
 - **Detective:** from a drawing by Jullien's friend. They wear a tilted top hat with a teal bow and lace ribbon over one eye, ash-green hair in a low knot, a navy coat with teal cord and a patterned hem, a lace jabot with a blue brooch, and tall boots. The coat's length, the boots and the back were guessed, because the drawing stops at the waist. They can walk, run, look around and zoom. The earlier look, with a bowler hat and cape, is kept in the shared folder under `new-game/old-detective/`.
 - **Magic:** the player makes every spell. Eight elements and fifteen symbols are dragged onto a page of the book. The elements say what is in the spell, the symbols say what to do with it, and no spell has a name. "How magic works" below has the rules. Everything from before is gone: the fourteen ready spells, their modifiers, and drawing by hand.
+- **Shapes of spells:** a spell looks like what it does. Several that stand together are a wall or a pillar built from pieces: laid stones, broken ice, a hedge, a sheet of fire or water, with uneven tops and ends. Bolt shoots an arrow. One spell that stays is a small fire, a bush, a clump of ice or a spring. Thrown spells, circles and floating ones are still balls. Underneath every piece is still one ball, so the rules are the same.
+- **Reactions:** any spell that reaches another one mixes into it, whatever their shapes: a thrown ball, an arrow, a zap, a homing ball, a beam, a ring of Area, a circle, or a spell put down in the same place. The one that was there first is the one that changes. Water on a fire gives steam, fire on a wall of ice melts a hole, wind over a wall of water freezes it, and stone raised in a wall of fire becomes melted rock. Each reaction has its own burst, and the top of the screen says what the two became.
 - **Crosshair:** in the middle of the screen. It names and outlines what Take would pick up (within 2.5 m), or says what a held page would do there. Holding Cast shows pale outlines of where every ball will go, and letting go casts.
 - **The book:** it lies on the market table with a quill and ink, and Draw opens it. The left page has every element and symbol, and the right page is where a spell is made. Drag them across, or tap them. Drag them again to move them, and off the page they go back in the book. The quill inks each by itself, and the words at the top say what the page would do. Done closes the ring, saves the page and puts it on the hotbar. Casting never uses a page up: its ink burns away and seeps back. After the last page there is always an empty one, and all of them are still there the next time the game starts.
 - **Words:** players see "element", "symbol" and "page". The code calls a page with a spell on it a page too, and what is in the world a ball.
@@ -69,7 +71,8 @@ Nothing cancels out, and what is missing matters too: fire and water are steam, 
 - A ball lives for 8 seconds, and for 45 once it is put in its place or somebody leans on it: a bridge, a floating rock, air for the sea bed. Each further kind of element adds a quarter. A ball of all eight never goes out by itself.
 - A page takes 12 elements and 14 symbols. One page makes at most 40 balls, and there are at most 40 in the world.
 - To keep it light, at most two balls break in one tick, one patch of plants comes up in one tick, and the seeds of one casting come up in at most three places. There is room for 36 square metres of water on the ground at once. More than that soaks away.
-- Two balls that meet become one. What flies through a ball feels it, and a throw can be aimed at a ball that hangs in the air.
+- Two spells that meet become one mix. What flies goes into what it meets, what circles goes into what stays, and of two that move alike the later goes into the earlier. What the mix does that neither did alone is the reaction (`Ball.makes_with`), and `magic/look_reaction.gd` shows it. A beam or a ring gives its elements only to a spell that lacks one of them. A throw or a held beam can be aimed at a spell that stands or hangs somewhere.
+- A piece of a wall that stops being solid runs out and leaves a hole. A piece that takes something in keeps its size, and anything else grows.
 - A spell that goes on has a dial at the top of the screen. Tapping the dial ends it.
 - Frost and ice melt by themselves within half a minute, from the edge inwards, and drip. Any flame melts them in a few seconds.
 
@@ -124,6 +127,8 @@ The game's name, every place name, the name "waking ink", and the late Victorian
 | Dark, and who was here | `magic/darkness.gd`, `memory.gd`, `echo.gd`, `past_steps.gd` |
 | What spells leave behind | `magic/growth.gd`, `mound.gd`, `ice.gd`, `frost.gd`, `cloud.gd`, `dust.gd`, `beanstalk.gd`, `updraft.gd`, `matter/mud_prints.gd` |
 | How a ball looks | `magic/spell_look.gd`, `magic/spell_beam.gd`, `magic/look/` |
+| Walls, pillars and arrows: their pieces and meshes | `magic/look_block.gd`, `magic/look_arrow.gd`, `magic/look_meshes.gd` |
+| What is seen when two spells react | `magic/look_reaction.gd` |
 | Spells that go on, and their dials | `magic/lasting_spell.gd`, `ui/spell_dial.gd` |
 | Making pages for testing | `debug/spell_maker.gd`, `debug/debug_menu.gd` |
 | Tests | `tests/` |
@@ -149,7 +154,7 @@ Run them from the `new-game` folder with Godot 4.8. Each says how many checks fa
 
 - `godot --headless --path . -s tests/test_mixes.gd`: every mix of elements with every symbol, in a few seconds.
 - `godot --headless --path . -s tests/test_looks.gd`: makes and frees the ball of every mix.
-- `godot --headless --fixed-fps 60 --path . -s tests/test_scenes.gd`: sixteen scenes in the real town, cast with the real button. `-- 4 13` runs only those two.
+- `godot --headless --fixed-fps 60 --path . -s tests/test_scenes.gd`: seventeen scenes in the real town, cast with the real button. `-- 4 13` runs only those two.
 
 Take a thing out of the world with `Matter.current.remove(thing)`, never with `queue_free()`. Godot can crash when something that Jolt still touches is freed.
 

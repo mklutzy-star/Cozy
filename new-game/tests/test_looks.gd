@@ -48,6 +48,7 @@ func _initialize() -> void:
 			carrier.queue_free()
 		await process_frame
 	await _all_gone(before, "after bursts, rings and beams")
+	await _reactions(before)
 	await _wall(before)
 	print("%d checks, %d failed" % [_checks, _bad])
 	quit(1 if _bad else 0)
@@ -147,6 +148,43 @@ func _shapes(ball: Ball, bits: int) -> void:
 	check(look.form == SpellLook.Form.BALL, name + " is no ball again")
 	check(_parts_of(look).size() == as_ball + 1, "%s has %d parts as a ball again, and had %d" % [name, _parts_of(look).size() - 1, as_ball])
 	look.leave(0.05)
+
+
+## Every mix meets every element, and each kind of burst that comes of that is made once.
+## There is something to see each time, never more of it at once than a tablet can draw,
+## and all of it goes away again.
+func _reactions(before: int) -> void:
+	var pairs := {}
+	for bits in range(1, 256):
+		var was := _mix(bits, false)
+		for element: String in Ball.ELEMENTS:
+			var came := Ball.of([element])
+			var made := was.makes_with(came)
+			var kind: String = LookReaction.SHOWN_AS.get(made[0], "ripple") if made else "nothing new"
+			if not pairs.has(kind):
+				pairs[kind] = [was, came, made]
+	check(pairs.size() >= 17, "only %d kinds of burst are ever seen" % pairs.size())
+	for kind: String in pairs:
+		var made: Array[String] = pairs[kind][2]
+		var shown: Node3D = null
+		for tries in 600:
+			shown = LookReaction.burst(pairs[kind][0], pairs[kind][1], made, 0.3, Vector3(0, 1, 0))
+			if shown:
+				break
+			await physics_frame
+		check(shown != null and shown.get_child_count() >= 2, "there is nothing to see for %s" % kind)
+		if shown:
+			_stage.add_child(shown)
+	await _all_gone(before, "after the reactions")
+	await physics_frame
+	var at_once := 0
+	for n in 40:
+		var one := LookReaction.burst(Ball.of(["fire"]), Ball.of(["water"]), ["steam"], 0.3, Vector3.ZERO)
+		if one:
+			at_once += 1
+			_stage.add_child(one)
+	check(at_once > 0 and at_once <= LookReaction.MOST, "%d bursts in one tick" % at_once)
+	await _all_gone(before, "after forty reactions at once")
 
 
 func _all_gone(before: int, when: String) -> void:

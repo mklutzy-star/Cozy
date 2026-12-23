@@ -39,6 +39,8 @@ var _limit := PackedFloat32Array()
 ## How far up there is room over the middle, so that it can look down on tables.
 var _head := 1.6
 var _passed: Array[Thing] = []
+## The balls of other spells that it has run over.
+var _met: Array[SpellBall] = []
 var _wicks: Array[Vector3] = []
 var _lit: Array[Vector3] = []
 var _drops := 0.0
@@ -101,6 +103,7 @@ func _physics_process(delta: float) -> void:
 		if thing.is_inside_tree() and not _passed.has(thing):
 			_reach_for(thing)
 	_reach_wicks()
+	_reach_spells()
 	if touch.ball.can("soak"):
 		_sprinkle(delta)
 	_draw((0.3 + 0.1 * reach) * minf(minf(t * 7.0, (1.0 - t) * 3.0), 1.0))
@@ -171,6 +174,34 @@ func _reach_for(thing: Thing) -> void:
 		thing.sleeping = false
 		thing.apply_central_impulse((Vector3.UP + out * 0.3) * thing.mass * minf(JUMPS * sqrt(touch.much("land") / 15.0), 6.0))
 		thing.apply_torque_impulse(Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * thing.mass * thing.half_size() * 0.3)
+
+
+## What it runs over of another spell takes in what the ring is made of: it melts a wall
+## of ice, or freezes a wall of water. More of what a spell has already changes nothing.
+## Two in a tick, so that a whole wall doesn't change in one moment.
+func _reach_spells() -> void:
+	var left := 2
+	for other in SpellBall.all:
+		if left == 0:
+			break
+		if other.cast == touch.cast or _met.has(other) or not other.is_there() or other.group.how == "hand" or other.ball.holds(touch.ball):
+			continue
+		var off := other.global_position - global_position
+		if Vector2(off.x, off.z).length() > _out + other.radius or off.y > _head + other.radius or off.y < -other.radius - CLIMBS:
+			continue
+		_met.append(other)
+		if _comes_to(other):
+			left -= 1
+			other.mix(touch.ball, touch.power)
+
+
+## True if nothing stands between the middle and that ball but the wall that it is a piece of.
+func _comes_to(other: SpellBall) -> bool:
+	for high: float in [KNEE, _head]:
+		var hit := Matter.current.ray(global_position + Vector3.UP * high, other.global_position, Matter.GROUND)
+		if hit.is_empty() or hit.collider == other.wall:
+			return true
+	return false
 
 
 func _shakes() -> bool:

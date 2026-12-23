@@ -8,6 +8,8 @@ extends RefCounted
 const TOO_SMALL: Array[String] = ["leaf"]
 ## How far off the crosshair a thing can be, in radians: about 5 degrees.
 const CONE := 0.09
+## And a spell of theirs that stands or hangs somewhere, for each metre that it is away.
+const BESIDE := 0.03
 const FAR := 30.0
 
 var eye: Vector3
@@ -62,7 +64,7 @@ func ball(reach: float) -> SpellBall:
 		var to := one.global_position - eye
 		var along := to.dot(way)
 		var off := away(one.global_position)
-		if along > nearest and along < least and off < reach and off > one.radius + 0.3 and (to - way * along).length() < one.radius * 1.2:
+		if along > nearest and along < least and off < reach and off > one.radius + 0.3 and (to - way * along).length() < one.radius * 1.2 + along * BESIDE:
 			least = along
 			best = one
 	return best

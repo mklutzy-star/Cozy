@@ -243,6 +243,17 @@ func does() -> Array[String]:
 	return those
 
 
+## True if every element that is in the other is in this one already.
+func holds(other: Ball) -> bool:
+	return other.parts.keys().all(has)
+
+
+## What the two of them make together that neither does alone, the rarest first. This is
+## what a reaction between two spells is. What waits for the game to have sound isn't one yet.
+func makes_with(other: Ball) -> Array[String]:
+	return join(other).does().filter(func(id: String) -> bool: return not can(id) and not other.can(id) and not DOES[id].has("waits"))
+
+
 func can(id: String) -> bool:
 	return DOES[id].needs.all(has) and not DOES[id].but.any(has) and DOES[id].get("apart", apart) == apart
 

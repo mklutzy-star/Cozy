@@ -1,5 +1,5 @@
 extends SceneTree
-## Plays what the magic has to be able to do: sixteen small scenes in the real town, with
+## Plays what the magic has to be able to do: seventeen small scenes in the real town, with
 ## pages from the real book and the real Cast button, and checks what comes of each.
 ##
 ## godot --headless --fixed-fps 60 --path . -s tests/test_scenes.gd            all of them
@@ -35,6 +35,7 @@ var _scenes: Array[Array] = [
 	["A lighthouse", _lighthouse],
 	["Shields that turn round you", _shields],
 	["A walk along the sea bed", _sea_bed],
+	["Whatever their shapes, two spells set each other off", _reactions],
 ]
 var _bad := 0
 var _checks := 0
@@ -272,6 +273,64 @@ func _sea_bed() -> void:
 	await _stop_all()
 	await _wait(3.0)
 	check(_player.global_position.y > -1.0, "without their air they come up on the shore")
+
+
+## A fire burns there, and water comes to it in every way that a page can send it. Then
+## the other way about, with walls. Each time what was there has both in it afterwards.
+func _reactions() -> void:
+	await _stand(MEADOW)
+	var aim := _ground(MEADOW + Vector2(0, -5)) + Vector3.UP
+	var ways := {
+		"thrown": "water push@0",
+		"shot as an arrow": "water bolt@0",
+		"sent as a zap": "water zap@0",
+		"shone as a beam": "water laser@0",
+		"put down in the same place": "water stasis@180",
+		"sent out as a ring": "water stasis@180 area@180out",
+	}
+	for how: String in ways:
+		await _cast("fire stasis@180", aim)
+		var fire := _balls()[0]
+		var said := _hud._title.text
+		_hud._title.text = ""
+		await _cast(ways[how], fire.global_position + (Vector3(1.5, 0, 0) if how.ends_with("ring") else Vector3.ZERO), 0.0)
+		var is_both := func() -> bool: return is_instance_valid(fire) and not fire._is_gone and fire.ball.can("steam")
+		check(await _until(is_both, 5.0), "water %s turns a fire that burns there to steam" % how)
+		check(_hud._title.text == "Fire and water", "and they are told: \"%s\"" % _hud._title.text)
+		_hud._title.text = said
+		await _stop_all()
+	# What goes round them, into what stands in its way.
+	await _cast("fire enlarge@0 stasis@180", _ground(MEADOW + Vector2(0, -2.6)))
+	var stands := _balls()[0]
+	await _cast("water orbit@90")
+	check(await _until(func() -> bool: return stands.ball.can("steam"), 6.0), "water that circles them goes into a fire that stands in its way")
+	await _stop_all()
+	# A wall, and what comes to it.
+	var foot := _ground(MEADOW + Vector2(0, -5))
+	await _cast("water wind spread@90 stasis@180 raise@315", foot)
+	await _wait(1.0)
+	var ice := _balls()
+	check(ice.size() > 3 and ice.all(func(ball: SpellBall) -> bool: return ball.ball.can("chill") and is_instance_valid(ball.wall)), "a wall of ice stands in %d pieces" % ice.size())
+	await _cast("fire zap@0", ice[0].global_position, 0.0)
+	await _wait(1.5)
+	check(_standing(ice) == ice.size() - 1, "a zap of fire melts one piece out of it (%d left)" % _standing(ice))
+	await _cast("fire push@0 area@180out", foot + Vector3(0, 0, 1.2))
+	await _wait(2.5)
+	check(_standing(ice) < ice.size() / 2.0, "a ring of fire that runs over it melts most of it (%d left)" % _standing(ice))
+	await _stop_all()
+	await _cast("fire spread@90 stasis@180 raise@315", foot)
+	await _wait(1.0)
+	var flames := _balls()
+	await _cast("earth spread@90 stasis@180 raise@315", foot)
+	await _wait(4.0)
+	var molten := flames.filter(func(ball: Variant) -> bool: return is_instance_valid(ball) and not (ball as SpellBall)._is_gone and (ball as SpellBall).ball.can("molten")).size()
+	check(molten > flames.size() / 2.0, "a wall of stone put where a wall of fire stands melts into it (%d of %d pieces)" % [molten, flames.size()])
+	check(_balls().size() <= flames.size() + 2, "and the two walls are one (%d pieces, where each had %d)" % [_balls().size(), flames.size()])
+
+
+## How many of these pieces still stand in their wall.
+func _standing(pieces: Array[SpellBall]) -> int:
+	return pieces.filter(func(piece: Variant) -> bool: return is_instance_valid(piece) and not (piece as SpellBall)._is_gone and is_instance_valid((piece as SpellBall).wall)).size()
 
 
 # --- The hands of whoever plays ------------------------------------------------------------

@@ -30,6 +30,11 @@ const LINGERS := 0.4
 const KEYHOLE := 0.1
 ## An arrow of wind goes through this many things.
 const PIERCES := 5
+## How often one that stays where it is looks whether another spell has come to it, in
+## seconds. What moves looks all the time. And how long the player is left to read what
+## two spells made of each other before they are told of the next.
+const LOOKS := 0.2
+const TELLS := 2.5
 ## With Homing: how fast it floats, a little slower than the detective walks, and how fast
 ## it goes for something that came near while it waited.
 const HOUND := 2.2
@@ -61,6 +66,8 @@ const FILLS := 1.18
 const REACHES := 1.35
 
 static var all: Array[SpellBall] = []
+## The tick in which the player was last told what two spells made of each other.
+static var _told_at := -10000
 static var _broke_at := 0
 static var _broken := 0
 
@@ -97,6 +104,10 @@ var _off := Vector3.ZERO
 var _age := 0.0
 ## Seconds that it has been doing what it does now.
 var _since := 0.0
+## How long ago it looked whether another spell has come to where it is.
+var _since_look := randf() * LOOKS
+## The beams of other spells that it has flown through.
+var _crossed: Array[SpellLaser] = []
 var _flown := 0.0
 var _bounced := 0
 ## How far round, and how far out, it is on its circle.
@@ -243,6 +254,8 @@ func _physics_process(delta: float) -> void:
 		if _aura_of != ball:
 			_carry()
 		_live(delta)
+		if not _is_gone and _does != Does.SEEK:
+			_look_about(delta)
 
 
 func is_there() -> bool:
@@ -629,12 +642,22 @@ func _zap() -> void:
 	var now := floori(minf(_since / ZAPS, 1.0) * many)
 	for n in range(maxi(before, 0), now):
 		# It leaves a line of itself behind.
-		var far := _jags[n].distance_to(_jags[n + 1])
-		var trail := SpellLook.beam(ball, radius * 1.1, far)
-		cast.world.add_child(trail)
-		trail.look_at_from_position(_jags[n], _jags[n + 1], Vector3.UP if absf(_jags[n].direction_to(_jags[n + 1]).y) < 0.98 else Vector3.RIGHT)
-		trail.length = far
-		trail.leave(0.55)
+		var to := _jags[n + 1]
+		# It strikes the first spell on its way, and is gone into it.
+		var struck := on_the_way(_jags[n], to, radius, cast, true)
+		if struck:
+			to = Geometry3D.get_closest_point_to_segment(struck.global_position, _jags[n], to)
+		var far := _jags[n].distance_to(to)
+		if far > 0.02:
+			var trail := SpellLook.beam(ball, radius * 1.1, far)
+			cast.world.add_child(trail)
+			trail.look_at_from_position(_jags[n], to, Vector3.UP if absf(_jags[n].direction_to(to).y) < 0.98 else Vector3.RIGHT)
+			trail.length = far
+			trail.leave(0.55)
+		if struck:
+			global_position = to
+			struck.take_in(self)
+			return
 		if n > 0 and n <= TRAILS:
 			var touch := Touch.of(self, {position = _jags[n], normal = Vector3.UP, collider = null})
 			touch.share = TRAIL
@@ -696,7 +719,7 @@ func _fly(delta: float) -> void:
 		return
 	_flown += step.length()
 	global_position += step
-	if _meet_another():
+	if _meet_another(global_position - step):
 		return
 	_tire()
 
@@ -795,6 +818,8 @@ func _seek(delta: float) -> void:
 		return
 	_blocked = 0.0
 	global_position += step
+	if _meet_another(global_position - step):
+		return
 	if is_thrown:
 		_flown += step.length()
 		_tire()
@@ -1071,17 +1096,77 @@ func _set_radius(value: float) -> void:
 
 # --- Two that meet ----------------------------------------------------------------------------
 
-## Something thrown runs into another one that is only air, light or water. What is
-## solid has a body, and stops it like anything else, and an open door lets it through.
-func _meet_another() -> bool:
+## Whatever shapes two spells have, they set each other off where they are in one place.
+## Something thrown, shot or sent, a zap, one that seeks, one that circles and one that
+## stays all go by this. What is solid has a body as well, and stops a thrown one like
+## anything else, and an open door lets through what is on the move.
+##
+## What moves goes into what it meets: a thrown one into one that circles, and that into
+## one that stays. Of two that move alike, the one that came later goes into the one that
+## was there first. `from` is where it was a tick ago, so that nothing fast slips through
+## something thin.
+func _meet_another(from: Vector3) -> bool:
+	if goes():
+		for beam in SpellLaser.all:
+			if not _crossed.has(beam) and beam.ball.cast != cast and not ball.holds(beam.ball.ball) and beam.crosses(from, global_position, radius):
+				# It takes along what the beam is made of.
+				_crossed.append(beam)
+				mix(beam.ball.ball, beam.ball.power)
+	var other := on_the_way(from, global_position, radius, cast, _restless() > 0)
+	if other == null or other._restless() > _restless():
+		# What moves more comes to this one by itself.
+		return false
+	if _restless() > other._restless() or other._age >= _age:
+		other.take_in(self)
+	else:
+		take_in(other)
+	return true
+
+
+## How much it is on the move: 2 if it flies, 1 if it goes round or goes along with them,
+## and 0 if it stays where it was put.
+func _restless() -> int:
+	return 2 if is_moving() else 1 if goes() or _does == Does.FOLLOW else 0
+
+
+## One that stays where it is looks now and then, and one that goes round all the time. A
+## beam looks for itself, all along its length.
+func _look_about(delta: float) -> void:
+	if group.how == "hand" or is_instance_valid(wall) and wall.is_moving():
+		# A wall that is on its way up meets what is there when it has come.
+		return
+	_since_look += delta
+	if _since_look >= (0.0 if _restless() > 0 else LOOKS):
+		_since_look = 0.0
+		_meet_another(global_position)
+
+
+## The ball of another spell that is nearest to `from` on the way to `to`, for something
+## this wide. `but` is the spell that is asking. With `through_doors` an open door that it
+## fits through is no meeting, and without `with_walls` a piece of a wall is none, because
+## that is run into.
+static func on_the_way(from: Vector3, to: Vector3, wide: float, but: PageCast, through_doors := false, with_walls := true) -> SpellBall:
+	var found: SpellBall = null
+	var nearest := INF
+	var is_still := from.is_equal_approx(to)
 	for other in all:
-		if other.cast == cast or other._is_gone or other._does == Does.FORM or other.global_position.distance_to(global_position) > (radius + other.radius) * 0.85:
+		if other.cast == but or other._is_gone or other._does == Does.FORM or other.group.how == "hand" or is_instance_valid(other.wall) and other.wall.is_moving():
 			continue
-		var door := SpellDoor.made_by(other)
-		if door == null or door.to == null or not door.fits(radius):
-			other.take_in(self)
-			return true
-	return false
+		var at := other.global_position
+		var on := from if is_still else Geometry3D.get_closest_point_to_segment(at, from, to)
+		# The first on the way, or the nearest for something that stays where it is.
+		var far := at.distance_squared_to(from) if is_still else on.distance_squared_to(from)
+		if on.distance_to(at) > (wide + other.radius) * 0.85 or far >= nearest:
+			continue
+		if not with_walls and is_instance_valid(other.wall):
+			continue
+		if through_doors:
+			var door := SpellDoor.made_by(other)
+			if door and door.to and door.fits(wide):
+				continue
+		nearest = far
+		found = other
+	return found
 
 
 ## They become one, with everything that was in both.
@@ -1090,7 +1175,9 @@ func take_in(other: SpellBall) -> void:
 	var other_heavy := maxf(other.ball.mass(), 0.3)
 	var what := other.ball
 	var pushed := other.velocity
-	grow_to(minf(pow(radius ** 3 + other.radius ** 3, 1.0 / 3.0), 4.0))
+	if not (is_block() and group.spots.size() > 1):
+		# A piece of a wall has no room to.
+		grow_to(minf(pow(radius ** 3 + other.radius ** 3, 1.0 / 3.0), 4.0))
 	if group.balls.size() == 1 and is_instance_valid(cast.clock):
 		cast.clock.at_least(ball.join(what).lives(other.group.orders.stays, other.group.orders.linger))
 	other.end(0.05)
@@ -1101,13 +1188,22 @@ func take_in(other: SpellBall) -> void:
 
 ## More goes into it, and it does what all of that does together.
 func mix(what: Ball, its_power: float) -> void:
-	cast.world.add_child(Shapes.flash(global_position, PageMarks.mixed(what), 1.6, 4.0, 0.3))
-	cast.world.add_child(Shapes.sparks(global_position, PageMarks.mixed(what, "pale"), 14, 2.6, 0.45, 0.04, 2.0))
+	var made := ball.makes_with(what)
+	var shown := LookReaction.burst(ball, what, made, radius, global_position)
+	if shown:
+		cast.world.add_child(shown)
+	if made and Engine.get_physics_frames() - _told_at > TELLS * Engine.physics_ticks_per_second:
+		# What the two of them are now, and the rarest thing that comes of it.
+		_told_at = Engine.get_physics_frames()
+		cast.say(BookPages.name_of(ball.join(what)), Ball.DOES[made[0]].says)
 	ball = ball.join(what)
 	power = maxf(power, its_power)
 	look.ball = ball
 	_put_in_a_field()
 	_shine()
+	for part in get_children():
+		if part is SpellLaser:
+			part.change()
 	if is_moving():
 		return
 	if is_instance_valid(wall):

@@ -32,6 +32,7 @@ func _initialize() -> void:
 	for ball in mixes:
 		ball.apart = false
 	_joining(mixes)
+	_reactions(mixes)
 	_with_every_symbol(mixes)
 	_random_pages(30000)
 	_named_pages()
@@ -124,6 +125,36 @@ func _joining(mixes: Array[Ball]) -> void:
 		for b: Ball in [mixes[0], mixes[1], mixes[3], mixes[63], mixes[254]]:
 			var ab := a.join(b)
 			check(ab.does() == b.join(a).does() and ab.count() == a.count() + b.count(), a.key() + " with " + b.key())
+
+
+## What two spells make of each other when they meet: the same whichever came first, never
+## something that one of them did already, and there is a burst for all of it.
+func _reactions(mixes: Array[Ball]) -> void:
+	var first := {}
+	for apart: bool in [false, true]:
+		for was in mixes:
+			was.apart = apart
+			for came in mixes:
+				var made := was.makes_with(came)
+				var both := was.join(came)
+				check(made.all(func(id: String) -> bool: return both.can(id) and not was.can(id) and not came.can(id)), "%s and %s: something in %s is not new" % [was.key(), came.key(), made])
+				check(not made.is_empty() or both.does().all(func(id: String) -> bool: return was.can(id) or came.can(id) or Ball.DOES[id].has("waits")), "%s and %s make something that is left out" % [was.key(), came.key()])
+				if not apart:
+					var back := came.makes_with(was)
+					check(made == back, "%s and %s make %s one way round and %s the other" % [was.key(), came.key(), made, back])
+				if made:
+					first[made[0]] = true
+			was.apart = false
+	var steam: Array[String] = ["steam", "warm"]
+	var rain: Array[String] = ["rain", "warm"]
+	check(Ball.of(["fire"]).makes_with(Ball.of(["water"])) == steam, "fire and water make steam")
+	check(Ball.of(["water", "wind"]).makes_with(Ball.of(["fire"])) == rain, "fire on ice makes warm rain")
+	check(Ball.of(["water"]).makes_with(Ball.of(["water"])).is_empty(), "water and water make nothing new")
+	for id: String in LookReaction.SHOWN_AS:
+		check(Ball.DOES.has(id), "there is a burst for %s, which nothing does" % id)
+	for id: String in first:
+		# Only what space does is shown as a ripple in the air.
+		check(LookReaction.SHOWN_AS.has(id) or Ball.DOES[id].needs.has("space"), "there is no burst for %s" % id)
 
 
 func _spot(degrees: float, out: float) -> Vector2:

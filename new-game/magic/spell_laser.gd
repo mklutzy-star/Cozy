@@ -35,6 +35,9 @@ class Leg:
 	var look: SpellBeam
 
 
+## Every beam there is, so that what flies can tell when it goes through one.
+static var all: Array[SpellLaser] = []
+
 var ball: SpellBall
 ## What it ends on: {position, normal, collider}, or empty in the air.
 var hit := {}
@@ -107,9 +110,18 @@ func _physics_process(delta: float) -> void:
 		if _since_touch > Touch.EVERY:
 			if ball.ball.can("hide") and not ball.ball.has("fire"):
 				_bring_night()
+			_go_into(_spell_on_the_way(), _since_touch)
 			if hit and length > _far - 0.1:
 				_touch(_since_touch)
 			_since_touch = 0.0
+
+
+func _enter_tree() -> void:
+	all.append(self)
+
+
+func _exit_tree() -> void:
+	all.erase(self)
 
 
 func start() -> Vector3:
@@ -178,7 +190,9 @@ func _rests() -> Vector3:
 	if ball.group.how == "hand":
 		var aim := Aim.from(ball.cast.player)
 		var angle := PagePlan.angle(ball.group.orders.lasers.keys()[_which])
-		return Basis(Vector3.UP, -angle) * ball.global_position.direction_to(aim.point)
+		# At an earlier spell if the crosshair is on one, so that the two can meet.
+		var into := aim.ball(LONG)
+		return Basis(Vector3.UP, -angle) * ball.global_position.direction_to(into.global_position if into else aim.point)
 	return ahead.rotated(Vector3.UP, -TAU * ball.turned())
 
 
@@ -276,9 +290,8 @@ func _touch(since: float) -> void:
 	if ball.ball.has("fire"):
 		Matter.current.warm(hit.position, 0.9, since * 1.5)
 	if hit.collider is SpellWall and hit.collider.cast != ball.cast:
-		_go_into(hit.collider.nearest(hit.position), since)
+		# What is in the two of them mixes instead.
 		return
-	_into = null
 	touch.gentle = true
 	touch.way = _legs[-1].way * PageCast.THROWN
 	touch.radius = _wide * 0.5
@@ -288,13 +301,62 @@ func _touch(since: float) -> void:
 	touch.go()
 
 
-## Fire on a wall of ice melts a hole in it, and so on: what is in the two of them mixes.
+## The first ball of another spell that it shines on: a fire, a sheet of water or a shadow
+## that it goes through, or the wall of rock or ice that stops it.
+func _spell_on_the_way() -> SpellBall:
+	var left := length
+	for leg in _legs:
+		var far := minf(left, leg.far)
+		if far <= 0.0 or _is_bar:
+			break
+		var found := SpellBall.on_the_way(leg.from, leg.from + leg.way * far, _wide * 0.5, ball.cast, false, false)
+		if found:
+			return found
+		left -= leg.far
+	if hit and hit.collider is SpellWall and hit.collider.cast != ball.cast and length > _far - 0.1:
+		return hit.collider.nearest(hit.position)
+	return null
+
+
+## Whether something this wide goes through it on its way from one place to another. A bar
+## is solid, and is run into like anything else.
+func crosses(from: Vector3, to: Vector3, wide: float) -> bool:
+	if _is_bar or _is_gone:
+		return false
+	var left := length
+	for leg in _legs:
+		var far := minf(left, leg.far)
+		if far <= 0.0:
+			break
+		var two := Geometry3D.get_closest_points_between_segments(from, to, leg.from, leg.from + leg.way * far)
+		if two[0].distance_to(two[1]) < wide + _wide * 0.5:
+			return true
+		left -= leg.far
+	return false
+
+
+## Fire on a wall of ice melts a hole in it, and so on: what is in the two of them mixes,
+## once it has been on the same one for a while. More of what it has already changes nothing.
 func _go_into(other: SpellBall, since: float) -> void:
-	_soaked = _soaked + since if _into == other else 0.0
+	if other and other.ball.holds(ball.ball):
+		other = null
+	_soaked = _soaked + since if other and _into == other else 0.0
 	_into = other
 	if other and _soaked > MIXES:
 		_into = null
 		other.mix(ball.ball, ball.power)
+
+
+## What it is made of has changed, so it looks like that from here on.
+func change() -> void:
+	if _is_gone or _is_bar:
+		return
+	for leg in _legs:
+		leg.look.leave(0.2)
+		leg.look = SpellLook.beam(ball.ball, _wide)
+		leg.look.top_level = true
+		leg.look.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(leg.look)
 
 
 ## Every lamp and fire along it goes out.
