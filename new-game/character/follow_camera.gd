@@ -86,12 +86,22 @@ func _room_behind(lift: float) -> float:
 	for passes in 3:
 		gone += _cast(from + way * gone, way * (zoom - gone))
 		if gone > zoom - 0.01:
-			return zoom
+			return _up_to_glass(from, way, zoom)
 		var past := _past_narrow(from + way * gone, way)
 		if past == 0.0 or gone + past > zoom:
 			break
 		gone += past
-	return _into_wall(from, way, gone)
+	return _up_to_glass(from, way, _into_wall(from, way, gone))
+
+
+## Windows hold it back, also beside the post between two panes, and so do shut doors.
+func _up_to_glass(from: Vector3, way: Vector3, gone: float) -> float:
+	var aside := way.cross(Vector3.UP).normalized() * BALL
+	for side: Vector3 in [Vector3.ZERO, aside, -aside]:
+		var pane := _pane(from + side, from + side + way * (gone + BALL))
+		if pane:
+			gone = maxf(pane.position.distance_to(from + side) - BALL, 0.0)
+	return gone
 
 
 func _cast(from: Vector3, motion: Vector3) -> float:
@@ -167,9 +177,13 @@ func _sees_only_the_room(at: Vector3, detective: Vector3) -> bool:
 
 ## How far right the camera can sit without going into a wall.
 func _room_beside() -> float:
-	var side := camera.global_basis.x
-	var hit := _ray(camera.global_position, camera.global_position + side * (shoulder + 0.25))
-	return clampf(camera.global_position.distance_to(hit.position) - 0.25, 0.0, shoulder) if hit else shoulder
+	var here := camera.global_position
+	var there := here + camera.global_basis.x * (shoulder + 0.25)
+	var room := shoulder
+	for hit: Dictionary in [_ray(here, there), _pane(here, there)]:
+		if hit:
+			room = minf(room, here.distance_to(hit.position) - 0.25)
+	return maxf(room, 0.0)
 
 
 func _is_clear(one: Vector3, other: Vector3) -> bool:
@@ -181,3 +195,7 @@ func _ray(from: Vector3, to: Vector3) -> Dictionary:
 	var query := PhysicsRayQueryParameters3D.create(from, to, Matter.GROUND)
 	query.hit_back_faces = false
 	return get_world_3d().direct_space_state.intersect_ray(query)
+
+
+func _pane(from: Vector3, to: Vector3) -> Dictionary:
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Matter.PANES))

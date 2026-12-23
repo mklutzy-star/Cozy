@@ -71,7 +71,7 @@ The game's name, every place name, and the late Victorian period (the 1890s). Th
 
 - One unit is one metre. East is +X, south is +Z, up is +Y, and the sea is at 0. The land runs from (-256, -256) to (768, 256).
 - The detective is about 1.7 m tall, walks at 2.4 m/s and runs at 6.5 m/s. They can't climb steps or jump, and can wade to 0.9 m deep.
-- The camera sits 3.6 m behind them.
+- The camera sits 3.6 m behind them, and closer in a small room. Shut doors, shut windows and the glass beside them that never opens keep it in the room. It finds that glass by itself, in the parts of a building that end in `_glass`.
 - Plan rotations are clockwise seen from above. Godot's are the other way round.
 
 ## Where things are
@@ -128,7 +128,7 @@ The game's name, every place name, and the late Victorian period (the 1890s). Th
 
 Run them from the `new-game` folder with Godot 4.8. Each says how many checks failed.
 
-- `godot --headless --fixed-fps 60 --path . -s tests/test_world.gd`: walking, the bag, the book, doors, windows, furniture, fire, water, mud and wind, in the real town. `-- fire water` runs only those parts.
+- `godot --headless --fixed-fps 60 --path . -s tests/test_world.gd`: walking, the bag, the book, doors, windows, furniture, the camera indoors, fire, water, mud and wind, in the real town. `-- fire water` runs only those parts.
 - `godot --headless --fixed-fps 60 --path . -s tests/test_weapons.gd`: every move of all eight weapons, the button, what a blow does out of doors and indoors, where shots go, and the rack on the market. `-- shots market` runs only those parts.
 - `godot --headless --fixed-fps 60 --path . -s tests/test_market.gd`: what is out at which hour, that there is room at every place and nothing stands in anything else, arrows in stalls, the pigeons and the kite.
 - `godot --headless --fixed-fps 60 --path . -s tests/test_tags.gd`: everything has tags, and only words that there are. It reads all items, furniture and buildings, sends a ray to each solid shape in the town, and looks for code that asks for a name.

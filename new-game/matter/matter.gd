@@ -13,6 +13,9 @@ const SMALL := 2
 const BIG := 4
 const BARRIER := 8
 const PLAYER := 16
+## Shut doors and windows, and the panes beside them that never open. Only the camera asks for
+## these, so that it stays in the room.
+const PANES := 32
 
 const AIR_DENSITY := 1.21
 ## A flat plate facing the wind.

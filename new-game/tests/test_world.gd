@@ -1,10 +1,10 @@
 extends "res://tests/in_town.gd"
 ## Plays the parts of the game that everything else stands on: walking, the bag, the book,
-## doors, windows, furniture, fire, water, mud and wind.
+## doors, windows, furniture, the camera indoors, fire, water, mud and wind.
 ##
 ## godot --headless --fixed-fps 60 --path . -s tests/test_world.gd
 
-const PARTS: Array[String] = ["hands", "book", "building", "fire", "water", "wind"]
+const PARTS: Array[String] = ["hands", "book", "building", "camera", "fire", "water", "wind"]
 
 
 ## With names after "--", only those parts.
@@ -92,6 +92,45 @@ func _building() -> void:
 	Matter.current.heated.emit(candle.wick())
 	await _wait(0.2)
 	check(candle.lit, "and a flame lights it again")
+
+
+## Beside every piece of furniture, the camera has to stay on this side of the windows.
+func _camera() -> void:
+	var arm := _player.arm()
+	_player.set_physics_process(false)
+	arm.set_physics_process(false)
+	var glass: Array[PackedVector3Array] = []
+	var around: Array[AABB] = []
+	for part: MeshInstance3D in _town.find_children("*_glass", "MeshInstance3D", true, false):
+		glass.append(part.global_transform * part.mesh.get_faces())
+		around.append((part.global_transform * part.get_aabb()).grow(4.0))
+	var tried := 0
+	var outside: Array[String] = []
+	for body in Furnishings.all:
+		for piece in body.pieces:
+			var spot: Dictionary = body.spot(piece, 0) if piece.facts.spots else {}
+			if spot.get("pose", "") != "stand":
+				continue
+			_player.global_position = spot.at
+			for quarter in 4:
+				_turn_camera(quarter * PI / 2.0 + 0.2, -0.16)
+				arm.force_update_transform()
+				var lift := arm._best_lift()
+				var eye := arm.global_transform * (Vector3(0, sin(lift), cos(lift)) * arm._room_behind(lift))
+				tried += 1
+				for n in glass.size():
+					if around[n].has_point(spot.at as Vector3) and _is_through(glass[n], arm.global_position, eye):
+						outside.append(piece.id)
+	arm.set_physics_process(true)
+	_player.set_physics_process(true)
+	check(tried > 2000 and outside.is_empty(), "the camera stays in the room, whichever way they look (%d tried, outside by %s)" % [tried, outside.slice(0, 5)])
+
+
+func _is_through(faces: PackedVector3Array, from: Vector3, to: Vector3) -> bool:
+	for n in range(0, faces.size(), 3):
+		if Geometry3D.segment_intersects_triangle(from, to, faces[n], faces[n + 1], faces[n + 2]) != null:
+			return true
+	return false
 
 
 func _fire() -> void:

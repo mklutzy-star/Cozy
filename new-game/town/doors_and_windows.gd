@@ -102,7 +102,7 @@ func reaches(from: Vector3, far: float) -> bool:
 
 
 func _init() -> void:
-	collision_layer = Matter.GROUND
+	collision_layer = Matter.GROUND | Matter.PANES
 	collision_mask = 0
 
 
@@ -251,6 +251,7 @@ func _dress(building: Node3D) -> void:
 		part.extra_cull_margin = 2.0
 		if is_glass:
 			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_stop_the_camera(part)
 		for surface in part.mesh.get_surface_count():
 			var before := part.mesh.surface_get_material(surface) as BaseMaterial3D
 			var after := ShaderMaterial.new()
@@ -262,6 +263,32 @@ func _dress(building: Node3D) -> void:
 				_glass.append(after)
 		if not is_glass:
 			InOne.cast_shadow(part, part.get_surface_override_material(0) as ShaderMaterial)
+
+
+## Makes the panes that never open solid for the camera, from both sides.
+func _stop_the_camera(glass: MeshInstance3D) -> void:
+	var faces := PackedVector3Array()
+	for surface in glass.mesh.get_surface_count():
+		var arrays := glass.mesh.surface_get_arrays(surface)
+		var corners: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var which: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+		for n: int in arrays[Mesh.ARRAY_INDEX]:
+			if which[n].x < 0.5:
+				faces.append(corners[n])
+	if faces.is_empty():
+		return
+	var shape := ConcavePolygonShape3D.new()
+	shape.backface_collision = true
+	shape.set_faces(faces)
+	var solid := CollisionShape3D.new()
+	solid.shape = shape
+	solid.set_meta("tags", ["glass"])
+	var panes := StaticBody3D.new()
+	panes.name = "Panes"
+	panes.collision_layer = Matter.PANES
+	panes.collision_mask = 0
+	panes.add_child(solid)
+	glass.add_child(panes)
 
 
 func _show_turns() -> void:
