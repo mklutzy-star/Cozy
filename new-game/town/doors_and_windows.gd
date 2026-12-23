@@ -260,6 +260,8 @@ func _dress(building: Node3D) -> void:
 			_materials.append(after)
 			if is_glass:
 				_glass.append(after)
+		if not is_glass:
+			InOne.cast_shadow(part, part.get_surface_override_material(0) as ShaderMaterial)
 
 
 func _show_turns() -> void:

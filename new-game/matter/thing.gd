@@ -16,6 +16,8 @@ const THIN := 0.02
 ## than this, in m/s.
 const CRACKS := 0.8
 const FASTEST := 8.0
+## What is smaller than this, in square metres, is drawn without a shadow, like a dry leaf.
+const SHADELESS := 0.002
 
 var id := ""
 var facts: Dictionary
@@ -89,6 +91,8 @@ func set_up(item: String, its_facts: Dictionary) -> void:
 	skin = ItemModels.material(facts.get("paint"))
 	mesh.mesh = ItemModels.mesh(facts.get("model", id))
 	mesh.material_override = skin
+	if facts.get("area", 1.0) < SHADELESS:
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	look.add_child(mesh)
 	add_child(look)
 	if facts.has("soil"):

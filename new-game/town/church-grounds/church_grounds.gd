@@ -2,15 +2,23 @@ extends Node3D
 ## Hides the rooms of a finished model, here the church grounds or the castle,
 ## from far away, and makes its doors and windows work.
 
-## Rooms are only drawn from this close, to save work for the tablet.
-const ROOMS_SEEN_FROM := 45.0
+## Rooms are only drawn from this close, to save work for the tablet. From there on the glass
+## in the windows is solid: `solid_from` in town/glass.gdshader. What is seen of them through
+## an open door is plain from there, and nothing at all beyond the second distance.
+const ROOMS_SEEN_FROM := 38.0
+const PLAINLY_SEEN_FROM := 110.0
 
 
 func _ready() -> void:
-	for part: GeometryInstance3D in find_children("*_inside", "GeometryInstance3D", true, false):
+	for part: MeshInstance3D in find_children("*_inside", "MeshInstance3D", true, false):
 		var reach := part.get_aabb().get_longest_axis_size() / 2.0
 		part.visibility_range_end = ROOMS_SEEN_FROM + reach
+		if not String(part.name).ends_with("_leaves_inside"):
+			InOne.show_from_afar(part, PLAINLY_SEEN_FROM + reach)
 	DoorsAndWindows.fit(self)
+	for part: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		if part.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON and part.mesh.get_surface_count() > 1:
+			InOne.cast_shadow(part)
 	_clear_the_view()
 	if name == &"ChurchGrounds":
 		Furnishings.hud = get_node("../Hud")
