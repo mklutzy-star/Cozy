@@ -70,7 +70,7 @@ func shot_hit(at: Vector3) -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if is_instance_valid(around):
+	if is_instance_valid(around) and around.is_inside_tree():
 		global_position = around.global_position + Vector3.UP * up
 
 

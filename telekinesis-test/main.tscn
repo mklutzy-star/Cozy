@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://player.gd" id="player"]
 [ext_resource type="Script" path="res://telekinesis.gd" id="telekinesis"]
+[ext_resource type="Script" path="res://item.gd" id="item"]
 [ext_resource type="Script" path="res://dummy.gd" id="dummy"]
 [ext_resource type="Script" path="res://hud.gd" id="hud"]
 [ext_resource type="Shader" path="res://field.gdshader" id="field"]
@@ -59,21 +60,21 @@ material = SubResource("ShaderMaterial_1")
 size = Vector3(24, 1, 24)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_13"]
-size = Vector3(24, 1, 24)
+size = Vector3(33, 5, 33)
 
 [sub_resource type="BoxMesh" id="BoxMesh_14"]
 material = SubResource("ShaderMaterial_2")
 size = Vector3(25, 7, 0.5)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_15"]
-size = Vector3(25, 30, 0.5)
+size = Vector3(33, 30, 4.5)
 
 [sub_resource type="BoxMesh" id="BoxMesh_16"]
 material = SubResource("ShaderMaterial_2")
 size = Vector3(0.5, 7, 25)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_17"]
-size = Vector3(0.5, 30, 25)
+size = Vector3(4.5, 30, 33)
 
 [sub_resource type="BoxMesh" id="BoxMesh_18"]
 material = SubResource("ShaderMaterial_2")
@@ -312,10 +313,14 @@ height = 0.95
 [sub_resource type="SphereMesh" id="SphereMesh_71"]
 radius = 1.0
 height = 2.0
-radial_segments = 48
-rings = 24
+radial_segments = 32
+rings = 16
 
-[sub_resource type="SphereShape3D" id="SphereShape3D_72"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_72"]
+shader = ExtResource("field")
+shader_parameter/strength = 0.0
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_73"]
 radius = 0.2
 
 [node name="Main" type="Node3D"]
@@ -337,6 +342,7 @@ mesh = SubResource("BoxMesh_12")
 
 [node name="Shape" type="CollisionShape3D" parent="Floor"]
 shape = SubResource("BoxShape3D_13")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2, 0)
 
 [node name="WallN" type="StaticBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.5, -12.25)
@@ -346,7 +352,7 @@ mesh = SubResource("BoxMesh_14")
 
 [node name="Shape" type="CollisionShape3D" parent="WallN"]
 shape = SubResource("BoxShape3D_15")
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.5, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.5, -2)
 
 [node name="WallS" type="StaticBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.5, 12.25)
@@ -356,7 +362,7 @@ mesh = SubResource("BoxMesh_14")
 
 [node name="Shape" type="CollisionShape3D" parent="WallS"]
 shape = SubResource("BoxShape3D_15")
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.5, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.5, 2)
 
 [node name="WallE" type="StaticBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.25, 3.5, 0)
@@ -366,7 +372,7 @@ mesh = SubResource("BoxMesh_16")
 
 [node name="Shape" type="CollisionShape3D" parent="WallE"]
 shape = SubResource("BoxShape3D_17")
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.5, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 11.5, 0)
 
 [node name="WallW" type="StaticBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.25, 3.5, 0)
@@ -376,7 +382,7 @@ mesh = SubResource("BoxMesh_16")
 
 [node name="Shape" type="CollisionShape3D" parent="WallW"]
 shape = SubResource("BoxShape3D_17")
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.5, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 11.5, 0)
 
 [node name="Table" type="StaticBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0.4, -3)
@@ -396,12 +402,10 @@ mesh = SubResource("BoxMesh_20")
 [node name="Shape" type="CollisionShape3D" parent="Pillar"]
 shape = SubResource("BoxShape3D_21")
 
-[node name="CrateA" type="RigidBody3D" parent="." groups=["items"]]
+[node name="CrateA" type="RigidBody3D" parent="."]
 transform = Transform3D(0.99027, 0, 0.13917, 0, 1, 0, -0.13917, 0, 0.99027, -1.6, 0.4, -3.5)
-collision_layer = 2
-collision_mask = 7
 mass = 12.0
-continuous_cd = true
+script = ExtResource("item")
 
 [node name="Lid1" type="CollisionShape3D" parent="CrateA"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.375, -0.2075)
@@ -480,12 +484,10 @@ shape = SubResource("BoxShape3D_29")
 [node name="Mesh" type="MeshInstance3D" parent="CrateA/Right2"]
 mesh = SubResource("BoxMesh_28")
 
-[node name="CrateB" type="RigidBody3D" parent="." groups=["items"]]
+[node name="CrateB" type="RigidBody3D" parent="."]
 transform = Transform3D(0.99619, 0, -0.087156, 0, 1, 0, 0.087156, 0, 0.99619, -0.6, 0.4, -3.6)
-collision_layer = 2
-collision_mask = 7
 mass = 12.0
-continuous_cd = true
+script = ExtResource("item")
 
 [node name="Lid1" type="CollisionShape3D" parent="CrateB"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.375, -0.2075)
@@ -564,12 +566,10 @@ shape = SubResource("BoxShape3D_29")
 [node name="Mesh" type="MeshInstance3D" parent="CrateB/Right2"]
 mesh = SubResource("BoxMesh_28")
 
-[node name="CrateC" type="RigidBody3D" parent="." groups=["items"]]
+[node name="CrateC" type="RigidBody3D" parent="."]
 transform = Transform3D(0.93969, 0, 0.34202, 0, 1, 0, -0.34202, 0, 0.93969, -1.1, 1.2, -3.5)
-collision_layer = 2
-collision_mask = 7
 mass = 12.0
-continuous_cd = true
+script = ExtResource("item")
 
 [node name="Lid1" type="CollisionShape3D" parent="CrateC"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.375, -0.2075)
@@ -648,12 +648,10 @@ shape = SubResource("BoxShape3D_29")
 [node name="Mesh" type="MeshInstance3D" parent="CrateC/Right2"]
 mesh = SubResource("BoxMesh_28")
 
-[node name="Plank" type="RigidBody3D" parent="." groups=["items"]]
+[node name="Plank" type="RigidBody3D" parent="."]
 transform = Transform3D(0.81915, 0, 0.57358, 0, 1, 0, -0.57358, 0, 0.81915, 0.8, 0.06, -1.8)
-collision_layer = 2
-collision_mask = 7
 mass = 5.0
-continuous_cd = true
+script = ExtResource("item")
 
 [node name="Piece1" type="CollisionShape3D" parent="Plank"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.7333, 0, 0)
@@ -676,12 +674,10 @@ shape = SubResource("BoxShape3D_31")
 [node name="Mesh" type="MeshInstance3D" parent="Plank/Piece3"]
 mesh = SubResource("BoxMesh_30")
 
-[node name="Book" type="RigidBody3D" parent="." groups=["items"]]
+[node name="Book" type="RigidBody3D" parent="."]
 transform = Transform3D(0.96593, 0, 0.25882, 0, 1, 0, -0.25882, 0, 0.96593, 2.5, 0.84, -3)
-collision_layer = 2
-collision_mask = 7
 mass = 1.0
-continuous_cd = true
+script = ExtResource("item")
 
 [node name="Cover1" type="CollisionShape3D" parent="Book"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.006, 0.034, 0)
@@ -711,12 +707,10 @@ shape = SubResource("BoxShape3D_37")
 [node name="Mesh" type="MeshInstance3D" parent="Book/Pages"]
 mesh = SubResource("BoxMesh_36")
 
-[node name="Ball" type="RigidBody3D" parent="." groups=["items"]]
+[node name="Ball" type="RigidBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.2, 0.3, -4.6)
-collision_layer = 2
-collision_mask = 7
 mass = 2.0
-continuous_cd = true
+script = ExtResource("item")
 
 [node name="Half1" type="CollisionShape3D" parent="Ball"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
@@ -732,12 +726,10 @@ shape = SubResource("ConvexPolygonShape3D_39")
 [node name="Mesh" type="MeshInstance3D" parent="Ball/Half2"]
 mesh = SubResource("SphereMesh_38")
 
-[node name="Barrel" type="RigidBody3D" parent="." groups=["items"]]
+[node name="Barrel" type="RigidBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.5, -1.8)
-collision_layer = 2
-collision_mask = 7
 mass = 35.0
-continuous_cd = true
+script = ExtResource("item")
 
 [node name="Stave1" type="CollisionShape3D" parent="Barrel"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.33)
@@ -823,12 +815,10 @@ shape = SubResource("CylinderShape3D_43")
 [node name="Mesh" type="MeshInstance3D" parent="Barrel/Bottom"]
 mesh = SubResource("CylinderMesh_42")
 
-[node name="Cup" type="RigidBody3D" parent="." groups=["items"]]
+[node name="Cup" type="RigidBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.3, 0.886, -2.8)
-collision_layer = 2
-collision_mask = 7
 mass = 0.4
-continuous_cd = true
+script = ExtResource("item")
 
 [node name="Side1" type="CollisionShape3D" parent="Cup"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.063)
@@ -879,12 +869,10 @@ shape = SubResource("CylinderShape3D_47")
 [node name="Mesh" type="MeshInstance3D" parent="Cup/Bottom"]
 mesh = SubResource("CylinderMesh_46")
 
-[node name="Chair" type="RigidBody3D" parent="." groups=["items"]]
+[node name="Chair" type="RigidBody3D" parent="."]
 transform = Transform3D(-0.64279, 0, -0.76604, 0, 1, 0, 0.76604, 0, -0.64279, 4.8, 0.47, -1.2)
-collision_layer = 2
-collision_mask = 7
 mass = 6.0
-continuous_cd = true
+script = ExtResource("item")
 
 [node name="Seat" type="CollisionShape3D" parent="Chair"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
@@ -1045,6 +1033,13 @@ material_override = SubResource("ShaderMaterial_3")
 cast_shadow = 0
 mesh = SubResource("SphereMesh_71")
 
+[node name="FeetField" type="MeshInstance3D" parent="Player/Body"]
+transform = Transform3D(0.8, 0, 0, 0, 0.35, 0, 0, 0, 0.8, 0, -0.1, 0)
+visible = false
+material_override = SubResource("ShaderMaterial_72")
+cast_shadow = 0
+mesh = SubResource("SphereMesh_71")
+
 [node name="Pivot" type="Node3D" parent="Player"]
 transform = Transform3D(1, 0, 0, 0, 0.9703, 0.24192, 0, -0.24192, 0.9703, 0, 1.6, 0)
 
@@ -1052,7 +1047,7 @@ transform = Transform3D(1, 0, 0, 0, 0.9703, 0.24192, 0, -0.24192, 0.9703, 0, 1.6
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 0.1, 0)
 spring_length = 3.6
 margin = 0.2
-shape = SubResource("SphereShape3D_72")
+shape = SubResource("SphereShape3D_73")
 
 [node name="Camera" type="Camera3D" parent="Player/Pivot/SpringArm"]
 current = true
