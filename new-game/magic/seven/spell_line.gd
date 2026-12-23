@@ -5,9 +5,10 @@ extends RefCounted
 ##
 ## The rules, from magic-system/seven/PLAN.md in the shared folder:
 ## - One how comes first: Touch, Throw or Self.
-## - Then the elements in order, one beat apart. Each meets what the one before it left,
-##   and the two make their mix (Seven.meet). The same element again is that element,
-##   stronger.
+## - Then the elements in order. They gather in the hand one beat apart, join there, and
+##   leave as one (Jullien, 23 December 2026: "Joined them"). The first two make their
+##   mix, and each one after that meets what was left (Seven.meet). `steps` is what that
+##   comes to where the line lands. The same element again is that element, stronger.
 ## - Stronger, Wider and Longer change every element before them in the line. Right after
 ##   the how they change the how.
 ## - A mark that would change nothing has no place on the line. It is `idle`, and the page
@@ -15,7 +16,7 @@ extends RefCounted
 
 const HOWS: Array[String] = ["touch", "throw", "self"]
 const MORES: Array[String] = ["stronger", "wider", "longer"]
-## Seconds from one element of a line to the next.
+## Seconds from one element of a line gathering in the hand to the next.
 const BEAT := 0.3
 ## Places on a line to begin with, and the most that there will ever be.
 const PLACES := 4
@@ -78,12 +79,6 @@ const ON_SELF := {
 ## Seconds that each of those lasts, before Longer: as it is, stronger, and stronger twice.
 const SELF_LASTS := {"fire": [10.0, 10.0, 10.0], "water": [20.0, 20.0, 20.0], "ice": [20.0, 60.0, 60.0], "nature": [20.0, 20.0, 20.0]}
 
-## The names of the mixes and reactions that the game can cast by now (LineCast says
-## which). Until one is in, its elements work alone, one after the other, and the page
-## says so.
-static var in_the_game: Array[String] = []
-
-
 ## One element of the line, with everything that the marks after it add.
 class Beat:
 	extends RefCounted
@@ -113,9 +108,74 @@ class Beat:
 			return (SpellLine.STAYS[element] as float) * lasts()
 		return 0.0 if element == "air" else INF
 
-	## Whether what it makes with the beat before is something the game can cast.
+	## Whether it makes something with what was there before it: one of the 21 mixes, or
+	## what a leftover does when this element meets it.
 	func is_mixed() -> bool:
-		return makes.kind in ["mix", "reaction"] and SpellLine.in_the_game.has(makes.name)
+		return makes.kind in ["mix", "reaction"]
+
+
+## One thing that happens where the line lands: an element alone, a mix of two, or what
+## a leftover does when the next element meets it.
+class Step:
+	extends RefCounted
+	## The line of elements.json that it is. Empty for an element alone.
+	var rule: Dictionary = {}
+	## The element that does it alone, or that came last to make it.
+	var element := ""
+	## Every element that went into it, in the order of the line.
+	var of: Array[String] = []
+	var beats: Array[Beat] = []
+	## The most that any of those elements has: for a mix, the strongest, the widest and
+	## the longest of what it is made of count.
+	var strong := 0
+	var wide := 0
+	var long := 0
+
+	func is_alone() -> bool:
+		return rule.is_empty()
+
+	## How many metres Wider adds to how far each part of it reaches.
+	func wider() -> float:
+		return (across() - SpellLine.ACROSS[0]) * 0.5
+
+	## How far from its middle it works, in metres.
+	func reach() -> float:
+		var most := across() * 0.5
+		if not is_alone():
+			for act: Dictionary in rule.acts:
+				if act.has("reach"):
+					most = maxf(most, (act.reach as float) + wider())
+		return most
+
+	func title() -> String:
+		return Seven.name_of(element) if is_alone() else rule.name as String
+
+	func across() -> float:
+		return SpellLine.ACROSS[wide]
+
+	func lasts() -> float:
+		return SpellLine.LASTS[long]
+
+	## Whether what it leaves stays for a time, so that Longer makes a difference to it.
+	func is_timed() -> bool:
+		if is_alone():
+			return false
+		return Seven.is_timed(rule.leaves) or (rule.acts as Array).any(func(act: Dictionary) -> bool: return act.has("stays") and not act.stays is String)
+
+	func take(beat: Beat) -> void:
+		of.append(beat.element)
+		beats.append(beat)
+		strong = maxi(strong, beat.strong)
+		wide = maxi(wide, beat.wide)
+		long = maxi(long, beat.long)
+
+	## It goes on from what the step before it left: that is in it too.
+	func follow(before: Step) -> void:
+		of.assign(before.of)
+		beats.assign(before.beats)
+		strong = before.strong
+		wide = before.wide
+		long = before.long
 
 
 ## The marks as they lie on the page, idle ones too.
@@ -124,6 +184,8 @@ var how := ""
 ## Which of the mores change the how.
 var how_more: Dictionary[String, bool] = {}
 var beats: Array[Beat] = []
+## What happens where it lands, in order. See `fold`.
+var steps: Array[Step] = []
 ## The places whose mark changes nothing.
 var idle: Array[int] = []
 ## What each more changes, for the quill's bracket: {at, from, to}, all places. `at` is
@@ -151,7 +213,28 @@ static func read(its_marks: Array[String]) -> SpellLine:
 			counts = line._add_element(mark, place)
 		if not counts:
 			line.idle.append(place)
+	line.steps = fold(line.beats)
 	return line
+
+
+## What a line of elements comes to where it lands. The first two make their mix, which
+## takes the place of both. Every element after that meets what the step before it left,
+## and what it makes there is a step of its own. An element that makes nothing with what
+## is there does what it does alone.
+static func fold(its_beats: Array[Beat]) -> Array[Step]:
+	var all: Array[Step] = []
+	for beat in its_beats:
+		var step := Step.new()
+		step.element = beat.element
+		if beat.is_mixed():
+			step.rule = beat.makes
+			step.follow(all[-1])
+			# Two elements make one thing, and neither is there by itself any more.
+			if beat.makes.kind == "mix" and all[-1].is_alone():
+				all.pop_back()
+		step.take(beat)
+		all.append(step)
+	return all
 
 
 ## The same marks without those that change nothing.
@@ -203,6 +286,24 @@ func is_self() -> bool:
 	return how == "self"
 
 
+## The element whose way a thrown line takes: the first that flies. Lightning has no way
+## of its own. With another element it rides on that one's, and comes down where it lands.
+func flies() -> String:
+	for beat in beats:
+		if beat.element != "lightning":
+			return beat.element
+	return "lightning"
+
+
+## The other elements of the line, which show on what flies.
+func rides() -> Array[String]:
+	var others: Array[String] = []
+	for beat in beats:
+		if beat.element != flies() and not others.has(beat.element):
+			others.append(beat.element)
+	return others
+
+
 ## How far it reaches: Touch and Throw in metres from the detective, Self round them.
 func reach() -> float:
 	match how:
@@ -252,15 +353,30 @@ func _add_more(more: String, place: int) -> bool:
 
 ## Whether a more makes any difference to this element.
 func _takes(beat: Beat, more: String) -> bool:
-	if is_self():
-		# Wider on yourself belongs to the how: it goes right after Self.
-		match more:
-			"stronger": return true
-			"longer": return TIMED_ON_SELF.has(beat.element)
-		return false
-	if more == "longer":
-		return Seven.is_timed(beat.makes.leaves) if beat.is_mixed() else TIMED.has(beat.element)
+	match more:
+		"longer":
+			return _is_timed(beat)
+		"wider":
+			# Wider on yourself belongs to the how: it goes right after Self.
+			return not is_self()
 	return true
+
+
+## Whether what this element is part of stays for a time.
+func _is_timed(beat: Beat) -> bool:
+	for step in fold(beats):
+		if step.beats.has(beat) and not step.is_alone():
+			return step.is_timed()
+	return (TIMED_ON_SELF if is_self() else TIMED).has(beat.element)
+
+
+## An element by itself with these numbers.
+static func beat_of(element: String, strong: int, long: int) -> Beat:
+	var beat := Beat.new()
+	beat.element = element
+	beat.strong = strong
+	beat.long = long
+	return beat
 
 
 static func _level(beat: Beat, more: String) -> int:
@@ -285,15 +401,12 @@ func title() -> String:
 		return "An empty page"
 	if beats.is_empty():
 		return Seven.name_of(how)
-	var last := beats[-1]
-	if last.is_mixed():
-		return last.makes.name
-	if beats.size() == 1:
+	var last := steps[-1]
+	if not last.is_alone():
+		return last.rule.name
+	if steps.size() == 1:
 		return Seven.name_of(last.element) + ["", ", stronger", ", stronger twice"][last.strong]
-	var names: Array[String] = []
-	for beat in beats:
-		names.append(Seven.name_of(beat.element) if names.is_empty() else beat.element)
-	return ", then ".join(names)
+	return Seven.name_of(_in_turn())
 
 
 ## The sentence that reads the line out.
@@ -306,7 +419,7 @@ func says() -> String:
 	elif beats.size() == 1:
 		all.append(_alone_says(beats[0]))
 	else:
-		all.append_array(_chain_says())
+		all.append_array(_joined_says())
 	return " ".join(all)
 
 
@@ -334,42 +447,55 @@ func _alone_says(beat: Beat) -> String:
 		var on_self := ON_SELF[beat.element][beat.strong] as String
 		return on_self % _number(beat.lasts_on_self()) if on_self.contains("%s") else on_self
 	var words: String = ALONE[beat.element][beat.strong]
-	return words + _how_much(beat)
+	return words + _how_much(beat.wide, beat.long)
 
 
 ## Wider and Longer in words.
-func _how_much(beat: Beat) -> String:
+func _how_much(wide: int, long: int) -> String:
 	var words := ""
-	if beat.wide > 0:
-		words += " %s metres across." % _number(beat.across())
-	if beat.long > 0:
-		words += " It stays %s times as long." % ["", "three", "nine"][beat.long]
+	if wide > 0:
+		words += " %s metres across." % _number(ACROSS[wide])
+	if long > 0:
+		words += " It stays %s times as long." % ["", "three", "nine"][long]
 	return words
 
 
-## Several elements: what each makes with what was there, and the last of them in full.
-func _chain_says() -> Array[String]:
+## Stronger, Wider and Longer in words, for what two elements make. Wider adds to how far
+## each part of it reaches, so it is said as what it adds.
+func _mixed_how_much(step: Step) -> String:
+	var words := ["", " Half as strong again.", " Twice as strong."][step.strong] as String
+	if step.wide > 0:
+		words += " %s metres wider." % _number(ACROSS[step.wide] - ACROSS[0])
+	if step.long > 0 and step.is_timed():
+		words += " It stays %s times as long." % ["", "three", "nine"][step.long]
+	return words
+
+
+## Several elements: that they leave as one, and what that does where it lands.
+func _joined_says() -> Array[String]:
+	var names: Array[String] = []
+	for beat in beats:
+		names.append(Seven.name_of(beat.element) if names.is_empty() else beat.element)
+	var joined := "%s join in your hand and %s as one" % [_listed(names), "work" if is_self() else "go"]
+	var last := steps[-1]
 	var all: Array[String] = []
-	var chain := Seven.name_of(beats[0].element)
-	# What the plan has for these, whether or not the game can cast it yet.
-	var waits: Array[String] = []
-	var there := beats[0].element
-	for n in range(1, beats.size()):
-		var beat := beats[n]
-		var planned := Seven.meet(there, beat.element)
-		there = planned.leaves
-		chain += ", then %s" % beat.element
-		if beat.is_mixed():
-			chain += ": %s" % beat.makes.name
-		elif planned.kind in ["mix", "reaction"] and not waits.has(planned.name as String):
-			waits.append(planned.name as String)
-	all.append(chain + ".")
-	var last := beats[-1]
-	if last.is_mixed():
-		all.append((last.makes.does as String) + _how_much(last))
-	if not waits.is_empty():
-		all.append("They work alone for now, a beat apart. %s %s with the mixes." % [_listed(waits), "comes" if waits.size() == 1 else "come"])
+	if steps.size() == 1:
+		all.append("%s: %s." % [joined, last.title()])
+	else:
+		all.append("%s. %s." % [joined, Seven.name_of(_in_turn())])
+	if not last.is_alone():
+		all.append((last.rule.does as String) + _mixed_how_much(last))
+	elif steps.all(func(step: Step) -> bool: return step.is_alone()):
+		all.append("They make nothing together, so each does what it does alone.")
 	return all
+
+
+## The steps by name, as they come: "first lava, then black stone".
+func _in_turn() -> String:
+	var names: Array[String] = []
+	for step in steps:
+		names.append(step.title().left(1).to_lower() + step.title().substr(1) + (["", ", stronger", ", stronger twice"][step.strong] if step.is_alone() else ""))
+	return "first " + ", then ".join(names)
 
 
 static func _listed(names: Array[String]) -> String:

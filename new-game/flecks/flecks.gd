@@ -155,6 +155,12 @@ func _follow() -> void:
 		drawn.custom_aabb = AABB(global_position - Vector3.ONE * reach, Vector3.ONE * reach * 2.0)
 
 
+## The whole of it is turned this way from now on, as what it sticks to turns.
+func turn(way: Quaternion) -> void:
+	for drawn in _parts:
+		drawn.set_instance_shader_parameter("turned", Vector4(way.x, way.y, way.z, way.w))
+
+
 ## No new squares from now on. Those that are there live out their time.
 func finish() -> void:
 	if lasts == INF:

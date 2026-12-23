@@ -20,6 +20,8 @@ const AREA := SIDE * SIDE
 const GRAVITY := 9.8
 ## Water this shallow clings to the stones and soaks away instead of flowing.
 const FILM := 0.001
+## Water this deep can be seen, and is there for whatever comes to it.
+const SEEN := FILM * 0.5
 const SOAK := 1.2e-5
 ## How much of its speed is left to it from one time that it flows to the next.
 const FLOW_KEPT := 0.9526
@@ -30,6 +32,10 @@ const THAWS_OVER := 9.0
 ## A step down of more than this turns the water into falling drops.
 const FALL := 0.3
 const MOST_SQUARES := 1600
+## When there are that many, this many of the thinnest and farthest off give way to new water,
+## but none that is nearer to it than so many metres. It tries that once a second at most.
+const GIVE_WAY := 300
+const KEEPS_NEAR := 3.0
 ## Mud only starts to run where it stands this much higher than what is next to it, and
 ## this little of its speed is left to it from one time that it flows to the next.
 const STANDS := 0.014
@@ -129,6 +135,7 @@ var _surface_skin := ShaderMaterial.new()
 var _drops := MultiMeshInstance3D.new()
 var _since_draw := 0.0
 var _since_tidy := 0.0
+var _since_room := 1.0
 var _since_thaw := 0.0
 
 
@@ -175,6 +182,7 @@ func _physics_process(delta: float) -> void:
 	_turn = (_turn + 1) % TURNS
 	_since_draw += delta
 	_since_tidy += delta
+	_since_room += delta
 	# It flows in one moment and is drawn or tidied in the other, so that none has all the work.
 	_has_flowed = not _has_flowed
 	if _has_flowed:
@@ -278,7 +286,7 @@ func freeze(at: Vector3, reach: float, seconds: float, only_new := false) -> int
 	_ice_to = _ice_to.max(at + Vector3.ONE * reach)
 	for where: Vector3i in _index:
 		var n := _index[where]
-		if _depth[n] > FILM * 0.5 and _middle(n).distance_to(at) < reach and not (only_new and _frozen.has(n)):
+		if _depth[n] > SEEN and _middle(n).distance_to(at) < reach and not (only_new and _frozen.has(n)):
 			_frozen[n] = seconds * (0.5 + 0.5 * smoothstep(0.0, 0.01, _depth[n])) * randf_range(0.94, 1.06)
 			for way in 4:
 				var other := _links[way][n]
@@ -382,12 +390,71 @@ func push_drops(centre: Vector3, reach: float, wind: Vector3) -> void:
 			_drop_speed[n] += wind
 
 
+## Litres of water, of mud and of ice that lie within reach of a spot.
+func lies_near(at: Vector3, reach: float) -> Vector3:
+	var sum := Vector3.ZERO
+	var out := ceili(reach / SIDE)
+	for x in range(-out, out + 1):
+		for z in range(-out, out + 1):
+			if Vector2(x, z).length() * SIDE > reach:
+				continue
+			var n := _square_at(at + Vector3(x, 0, z) * SIDE)
+			if n < 0 or _depth[n] < SEEN:
+				continue
+			var litres := _depth[n] * AREA * 1000.0
+			if _frozen.has(n):
+				sum.z += litres
+			elif _is_mixed and _soil[n] > _depth[n] * MUDDY:
+				sum.y += litres
+			else:
+				sum.x += litres
+	return sum
+
+
+## Stirs soil into the water round a spot, until so much of it is soil. From 0.4 it is mud.
+func stir_soil(at: Vector3, reach: float, share: float) -> void:
+	for where: Vector3i in _index:
+		var n := _index[where]
+		if _depth[n] > SEEN and not _frozen.has(n) and _middle(n).distance_to(at) < reach:
+			_soil[n] = maxf(_soil[n], _depth[n] * share)
+			_is_mixed = true
+			_stir(n)
+
+
+## The top of every wet square that touches the water at a spot, from there outwards, and
+## no more than so many. Empty where it is dry.
+func pool(at: Vector3, most := 400) -> PackedVector3Array:
+	var found := PackedVector3Array()
+	var first := -1
+	var nearest := 0.6
+	for where: Vector3i in _index:
+		var n := _index[where]
+		if _depth[n] > SEEN and not _frozen.has(n) and _middle(n).distance_to(at) < nearest:
+			nearest = _middle(n).distance_to(at)
+			first = n
+	if first < 0:
+		return found
+	var seen: Dictionary[int, bool] = {first: true}
+	var row: Array[int] = [first]
+	var next := 0
+	while next < row.size() and found.size() < most:
+		var n := row[next]
+		next += 1
+		found.append(_middle(n) + Vector3.UP * _depth[n])
+		for way in WAYS:
+			var other: int = _index.get(_where[n] + Vector3i(way.x, 0, way.y), -1)
+			if other >= 0 and not seen.has(other) and _depth[other] > SEEN and not _frozen.has(other) and absf(_ground[other] - _ground[n]) < FALL:
+				seen[other] = true
+				row.append(other)
+	return found
+
+
 ## Roots take up this many litres from round a spot, or whatever there is.
 func drink(at: Vector3, reach: float, most: float) -> float:
 	var drunk := 0.0
 	for where: Vector3i in _index:
 		var n := _index[where]
-		if drunk < most and _depth[n] > FILM and not _frozen.has(n) and _middle(n).distance_to(at) < reach:
+		if drunk < most and _depth[n] > SEEN and not _frozen.has(n) and _middle(n).distance_to(at) < reach:
 			var litres := minf(_depth[n] * AREA * 1000.0, most - drunk)
 			_depth[n] -= litres / AREA / 1000.0
 			_settle(n)
@@ -434,6 +501,8 @@ func _add_to_ground(at: Vector3, litres: float, deck: bool, tint := Vector2.ZERO
 	var where := Vector3i(floori(at.x / SIDE), 1 if deck else 0, floori(at.z / SIDE))
 	var n: int = _index.get(where, -1)
 	if n < 0:
+		if _index.size() >= MOST_SQUARES:
+			_make_room(at)
 		if _index.size() >= MOST_SQUARES:
 			soaked += litres
 			return
@@ -782,6 +851,31 @@ func _new_square(where: Vector3i, ground: float) -> int:
 
 
 ## Forgets squares that have dried out.
+## The film that lies farthest from a spot soaks away, so that new water has room there.
+func _make_room(at: Vector3) -> void:
+	if _since_room < 1.0:
+		return
+	_since_room = 0.0
+	var thin: Dictionary[int, float] = {}
+	var farthest := 0.0
+	for where: Vector3i in _index:
+		var n := _index[where]
+		var off := _middle(n).distance_to(at)
+		if _depth[n] <= FILM and off > KEEPS_NEAR and not _frozen.has(n) and not _staying.has(n):
+			thin[n] = off
+			farthest = maxf(farthest, off)
+	var gone := 0
+	for share: float in [0.7, 0.4, 0.0]:
+		for n: int in thin:
+			if gone < GIVE_WAY and thin[n] >= farthest * share and _depth[n] > 0.0:
+				soaked += _depth[n] * AREA * 1000.0
+				_depth[n] = 0.0
+				_settle(n)
+				_stir(n)
+				gone += 1
+	_tidy()
+
+
 func _tidy() -> void:
 	_staying.clear()
 	for spot in _held:
@@ -983,7 +1077,7 @@ func _draw_square(n: int) -> void:
 func _is_beside_water(n: int) -> bool:
 	for way in 4:
 		var other := _links[way][n]
-		if other >= 0 and _depth[other] > FILM * 0.5:
+		if other >= 0 and _depth[other] > SEEN:
 			return true
 	return false
 

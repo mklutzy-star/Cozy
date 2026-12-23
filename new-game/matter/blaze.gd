@@ -24,7 +24,11 @@ var _left := 0.0
 
 
 func _ready() -> void:
-	_left = burns_for if burns_for > 0.0 else BURNS_FOR.get(stuff, 1.6)
+	var fed: float = BURNS_FOR.get(stuff, 1.6)
+	_left = burns_for if burns_for > 0.0 else fed
+	# What is out before the ground has caught has no time to creep.
+	if _left < fed:
+		creeps = 0
 	_burnt.shader = load("res://matter/scorch.gdshader")
 	_burnt.set_shader_parameter("seed", randf() * 50.0)
 	_mark.mesh = Shapes.drape(global_position, normal, 0.34, 4)

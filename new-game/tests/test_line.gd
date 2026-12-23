@@ -10,6 +10,8 @@ var _checks := 0
 func _initialize() -> void:
 	_data()
 	_reading()
+	_steps()
+	_blocks()
 	_idle()
 	_words()
 	_every_short_line()
@@ -48,9 +50,9 @@ func _data() -> void:
 	for leftover: String in Seven.leftovers():
 		check(Seven.is_element(Seven.acts_as(leftover)), "%s acts as an element" % leftover)
 		for element in elements:
-			var made := Seven.meet(leftover, element)
+			var made: Dictionary = Seven.leftovers()[leftover].meets[element]
 			reactions += 1
-			check(made.kind == "reaction" and made.name != "" and made.does != "", "%s and %s: %s" % [leftover, element, made.get("name", "?")])
+			check(made.name != "" and made.does != "", "%s and %s: %s" % [leftover, element, made.get("name", "?")])
 			check(not called.has(made.name), "the name %s is used once" % made.name)
 			called[made.name] = true
 			var leaves: String = made.leaves
@@ -88,6 +90,61 @@ func _reading() -> void:
 	check(is_equal_approx(_line("self fire").reach(), 1.0) and is_equal_approx(_line("self wider fire").reach(), 3.0), "Self is 1 metre round you, and 3 with Wider")
 	check(not _line("").is_ready() and not _line("throw").is_ready() and not _line("throw wider").is_ready() and _line("throw air").is_ready(), "a line can be cast once it has a how and an element")
 	check(_line("throw fire water").beats[1].makes.name == "Steam", "the second element knows what it makes with the first")
+
+
+## What a line comes to where it lands: the first two elements make their mix, and each one
+## after that meets what was left.
+func _steps() -> void:
+	var line := _line("throw fire water")
+	check(line.steps.size() == 1 and line.steps[0].title() == "Steam" and line.steps[0].of == (["fire", "water"] as Array[String]), "fire and water are one step, and that is steam")
+	line = _line("throw water air ice")
+	check(line.steps.size() == 2 and line.steps[0].title() == "Rain" and line.steps[1].title() == "Snow cloud", "water, air, ice: rain, and then a snow cloud: %s" % [line.steps.map(func(step: SpellLine.Step) -> String: return step.title())])
+	check(line.steps[1].of == (["water", "air", "ice"] as Array[String]), "and the second step has all three elements in it")
+	line = _line("throw fire fire water wider")
+	check(line.steps.size() == 1 and line.steps[0].strong == 1 and line.steps[0].wide == 1, "a mix is as strong and as wide as the most that one of its elements is")
+	line = _line("throw water earth longer stronger air")
+	check(line.steps[0].strong == 1 and line.steps[1].strong == 1, "and what comes after it is no weaker")
+	line = _line("throw fire lightning fire")
+	check(line.steps.size() == 2 and line.steps[0].title() == "Blast" and line.steps[1].is_alone() and line.steps[1].strong == 1, "a blast leaves fire, and fire after it is fire, stronger")
+	line = _line("throw lightning water")
+	check(line.flies() == "water" and line.rides() == (["lightning"] as Array[String]), "lightning rides on whatever else is in the line")
+	check(_line("throw earth air fire").flies() == "earth" and _line("throw lightning").flies() == "lightning" and _line("throw lightning").rides().is_empty(), "the first that flies gives the way, and lightning alone needs none")
+	line = _line("throw air ice wider wider")
+	check(is_equal_approx(line.steps[0].reach(), 1.5 + 2.5), "Wider adds to how far the parts of a mix reach (%.1f m)" % line.steps[0].reach())
+	# In whatever order they come, and with any others before them, a line has no gaps.
+	var wrong: Array[String] = []
+	var elements := Seven.elements()
+	for a in elements:
+		for b in elements:
+			for c in elements:
+				if a == b or b == c:
+					continue
+				var three := _line("throw %s %s %s" % [a, b, c])
+				if three.steps[0].of.slice(0, 2) != ([a, b] as Array[String]) or three.steps[0].is_alone() or three.steps[-1].element != c or three.says().contains("  ") or not three.says().ends_with("."):
+					wrong.append("%s %s %s" % [a, b, c])
+	check(wrong.is_empty(), "any three elements begin with the mix of the first two %s" % [wrong.slice(0, 5)])
+
+
+## Every mix can be done as it is written. A leftover's own line counts once its blocks know
+## every word of it, and until then the leftover does what it acts as.
+func _blocks() -> void:
+	for mix: String in Seven.mixes():
+		for act: Dictionary in Seven.mixes()[mix].acts:
+			check(Acts.knows(act), "%s can be done: %s" % [mix, act])
+	var own := 0
+	var by_acts := {"mix": 0, "again": 0, "alone": 0}
+	for leftover: String in Seven.leftovers():
+		for element in Seven.elements():
+			var made := Seven.meet(leftover, element)
+			if made.kind == "reaction":
+				own += 1
+				check((made.acts as Array).all(func(act: Dictionary) -> bool: return Acts.knows(act)), "%s can be done" % made.name)
+			else:
+				by_acts[made.kind] += 1
+				var same := Seven.acts_as(leftover) == element
+				check(made.kind == ("again" if same else "mix"), "%s and %s have something to do: %s" % [leftover, element, made.kind])
+	check(own >= 15, "at least fifteen of the 112 have their own line (%d)" % own)
+	print("of the 112 reactions of leftovers %d are done as they are written, %d by what the leftover acts as, and %d are the same element once more" % [own, by_acts.mix, by_acts.again])
 
 
 ## Marks that would change nothing slide back.
@@ -141,22 +198,16 @@ func _words() -> void:
 	check(is_equal_approx(_line("throw fire longer").beats[0].stays(), 60.0) and _line("throw earth").beats[0].stays() == INF and _line("throw air").beats[0].stays() == 0.0, "how long each stays over there")
 	check(_line("throw fire").title() == "Fire" and _line("throw fire fire").title() == "Fire, stronger" and _line("throw fire stronger stronger").title() == "Fire, stronger twice", "one element is called by its name and its strength")
 	check(_line("").title() == "An empty page" and _line("self").title() == "Self", "and a line without one by what is there")
-	# No mix is in the game: each element works alone, and the page says what will come.
-	SpellLine.in_the_game = []
-	var alone := _line("throw earth fire water")
-	check(alone.title() == "Earth, then fire, then water", "without mixes the name lists the elements: %s" % alone.title())
-	check(alone.says() == "Thrown where you aim, up to 25 metres. Earth, then fire, then water. They work alone for now, a beat apart. Lava and Black stone come with the mixes.", alone.says())
-	check(not _line("throw air earth longer").idle.is_empty(), "and Longer has nothing to change in air and earth")
-	# With them in, each meets what the one before it left.
-	SpellLine.in_the_game = ["Lava", "Black stone", "Sandstorm", "Blast"]
-	var mixed := _line("throw earth fire water wider")
-	check(mixed.beats[1].makes.name == "Lava" and mixed.beats[2].makes.name == "Black stone", "earth, fire, water: lava, and then black stone")
-	check(mixed.title() == "Black stone", "the name is what it makes in the end: %s" % mixed.title())
-	check(mixed.says() == "Thrown where you aim, up to 25 metres. Earth, then fire: Lava, then water: Black stone. It sets at once in a cloud of steam. In a pond that makes stepping stones. 3 metres across.", mixed.says())
-	check(_line("throw air earth longer").idle.is_empty(), "a sandstorm stays for a time, so Longer counts")
-	var again := _line("throw fire lightning fire")
-	check(again.beats.size() == 3 and again.beats[2].makes.kind == "again" and again.beats[2].strong == 1, "a blast leaves fire, and fire after it is fire, stronger")
-	SpellLine.in_the_game = []
+	# Several elements join in the hand and go as one, and the page says what that is.
+	var steam := _line("throw fire water")
+	check(steam.title() == "Steam", "two elements are called by what they make: %s" % steam.title())
+	check(steam.says() == "Thrown where you aim, up to 25 metres. Fire and water join in your hand and go as one: Steam. %s" % Seven.mixes().Steam.does, steam.says())
+	check(_line("self fire water").says().begins_with("On yourself. Fire and water join in your hand and work as one: Steam."), _line("self fire water").says())
+	var snow := _line("touch water air ice wider stronger")
+	check(snow.title() == "Snow cloud", "three are called by what they make in the end: %s" % snow.title())
+	check(snow.says().begins_with("By touch, up to 2.5 metres in front of you. Water, air and ice join in your hand and go as one. First rain, then snow cloud. ") and snow.says().ends_with(" Half as strong again. 2 metres wider."), snow.says())
+	check(_line("throw air earth longer").idle.is_empty() and _line("throw air earth longer").says().ends_with(" It stays three times as long."), "a sandstorm stays for a time, so Longer counts: %s" % _line("throw air earth longer").says())
+	check(_line("throw nature earth longer").idle == ([3] as Array[int]), "and a living wall stays for good, so there it doesn't")
 
 
 ## Every line of up to four marks reads without a fault, and so do longer ones.

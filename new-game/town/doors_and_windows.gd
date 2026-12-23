@@ -139,6 +139,20 @@ func burst(at: Vector3) -> bool:
 	return best != null and use(best, _player)
 
 
+## Every door that is shut within reach of a place flies open, in any building. Returns how
+## many leaves did.
+static func fly_open(at: Vector3, reach: float, player: Player) -> int:
+	var count := 0
+	for those in all:
+		if not those.reaches(at, reach):
+			continue
+		for leaf in those.leaves:
+			var middle := those.global_transform * (leaf.hinge + leaf.across / 2.0 + Vector3.UP * leaf.tall / 2.0)
+			if leaf.kind == "door" and not leaf.is_open and middle.distance_to(at) < reach + leaf.tall / 4.0 and those.use(leaf, player):
+				count += 1
+	return count
+
+
 func _physics_process(delta: float) -> void:
 	if Matter.current.paused:
 		return

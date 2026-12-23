@@ -73,25 +73,30 @@ static func is_timed(leftover: String) -> bool:
 
 
 ## What happens when an element comes to where something is already. `there` is an
-## element, a leftover, or "" for nothing.
+## element, a leftover, or "" for nothing. Reactions finds the line for it, which is the
+## magic thread's code: a leftover's own line counts only once the game has every
+## building block and word in it, and until then the leftover is what it acts as.
 ##
-## Returns {kind, name, does, leaves} and what else the file has on it. The kinds are
-## "alone", "again" (the same element once more, which is that element, stronger), "mix"
-## (one of the 21) and "reaction" (of a leftover).
+## Returns {kind, name, does, leaves, acts, plays} and what else the file has on it. The
+## kinds are "alone", "again" (the same element once more, which is that element,
+## stronger), "mix" (one of the 21) and "reaction" (a leftover's own line).
 static func meet(there: String, element: String) -> Dictionary:
-	if there == element:
-		return {kind = "again", name = name_of(element), does = "", leaves = element}
-	if is_element(there):
-		var made: Dictionary = (mixes()[mix_of(there, element)] as Dictionary).duplicate()
-		made.kind = "mix"
-		made.name = mix_of(there, element)
-		return made
-	if leftovers().has(there):
-		var made: Dictionary = (leftovers()[there].meets[element] as Dictionary).duplicate()
-		made.kind = "reaction"
-		made.on = there
-		return made
-	return {kind = "alone", name = name_of(element), does = "", leaves = element}
+	_read()
+	var found := Reactions.line(there, element)
+	if found.from == "own" and not (found.acts as Array).all(func(act: Dictionary) -> bool: return Acts.knows(act)):
+		# One of its blocks doesn't know a word of it yet, so it is what it acts as.
+		found = Reactions.line(acts_as(there), element)
+	match found.from:
+		"own":
+			found.kind = "reaction"
+			found.on = there
+		"mix":
+			found.kind = "mix"
+		_:
+			found.kind = "again" if (found.harder as int) > 0 else "alone"
+			found.name = name_of(element)
+			found.does = ""
+	return found
 
 
 static func _pair(a: String, b: String) -> String:
@@ -103,4 +108,6 @@ static func _read() -> Dictionary:
 		_all = JSON.parse_string(FileAccess.get_file_as_string(FILE))
 		for mix: String in _all.mixes:
 			_pairs[_pair(_all.mixes[mix].a, _all.mixes[mix].b)] = mix
+		Reactions.take(_all)
+		Reactions.can.assign(Acts.BLOCKS)
 	return _all

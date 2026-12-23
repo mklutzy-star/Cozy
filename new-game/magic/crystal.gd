@@ -28,6 +28,7 @@ var _thawed := false
 func _ready() -> void:
 	pillar = true
 	rises_in = 0.22
+	what = "ice"
 	set_meta("stuff", "ice")
 	# It thaws, so nobody is put back on it after they have fallen into deep water.
 	set_meta("passing", true)

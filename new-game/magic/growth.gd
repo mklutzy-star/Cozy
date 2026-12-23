@@ -63,6 +63,10 @@ var at_once := false
 var goes_to_seed := false
 ## Its flowers glow.
 var by_night := false
+## Stopped as they are, under snow, until something warm comes to them.
+var asleep := false
+## Its roots hold the wall that it grows on.
+var holds_wall := false
 
 var _skin := ShaderMaterial.new()
 var _moss: ShaderMaterial
@@ -97,6 +101,11 @@ static func at_spot(at: Vector3, on: Thing = null) -> Growth:
 		if growth.host == on and (on or growth.global_position.distance_to(at) < growth.reach * 0.7):
 			return growth
 	return null
+
+
+## All that grow on the ground within reach of a spot.
+static func around(at: Vector3, near: float) -> Array[Growth]:
+	return _all.filter(func(growth: Growth) -> bool: return growth.host == null and growth.global_position.distance_to(at) < growth.reach + near)
 
 
 ## Everything that grows round here dies back.
@@ -171,6 +180,20 @@ func refresh() -> void:
 	_dies_at = maxf(_dies_at, _now + stays)
 	create_tween().tween_property(self, "_size", minf(_size + 0.3, 1.7), 0.9).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_shed(12)
+
+
+## The plants stop as they are, and turn white all over. They live, and nothing takes them
+## any more until it gets warm.
+func sleep() -> void:
+	asleep = true
+	_dies_at = INF
+	create_tween().tween_property(self, "_frost", 1.0, 0.6)
+
+
+func wake() -> void:
+	asleep = false
+	_frost = minf(_frost, 0.6)
+	_dies_at = _now + stays
 
 
 func die_back(seconds := 3.0) -> void:
@@ -340,7 +363,12 @@ func _physics_process(delta: float) -> void:
 	_skin.set_shader_parameter("wither", _wither)
 	_skin.set_shader_parameter("gust", _gust)
 	_skin.set_shader_parameter("feet", player.global_position if host == null else Vector3.DOWN * 1000.0)
-	if _frost > 0.0:
+	if asleep:
+		_skin.set_shader_parameter("frost", _frost)
+		_since_brushed = 0.0
+		if Matter.current.warmth_at(global_position) > 0.3:
+			wake()
+	elif _frost > 0.0:
 		_frost -= delta / FROST_STAYS * (1.0 + Matter.FIRE_THAWS * Matter.current.warmth_at(global_position))
 		_skin.set_shader_parameter("frost", maxf(_frost, 0.0))
 	if _moss:
@@ -396,6 +424,10 @@ static func petals(at: Vector3, count: int, wide: float, cell := PETALS, rise :=
 func _on_heated(at: Vector3) -> void:
 	if _going or open_water or not is_inside_tree() or at.distance_to(global_position) > reach + 0.3:
 		return
+	if asleep:
+		# The snow on them goes first.
+		wake()
+		return
 	_going = true
 	_all.erase(self)
 	var burn := create_tween()
@@ -431,7 +463,7 @@ func _burn_at(root: Vector3, wait: float) -> void:
 
 ## Water makes it grow. Frost turns it white, but it lives.
 func _on_doused(at: Vector3, near: float) -> void:
-	if _going or open_water or _now < 1.5 or not is_inside_tree() or at.distance_to(global_position) > reach + near * 0.5:
+	if _going or asleep or open_water or _now < 1.5 or not is_inside_tree() or at.distance_to(global_position) > reach + near * 0.5:
 		return
 	await get_tree().create_timer(0.25).timeout
 	if _going or not is_inside_tree():
@@ -444,7 +476,7 @@ func _on_doused(at: Vector3, near: float) -> void:
 
 
 func _on_blown(centre: Vector3, near: float, wind: Vector3) -> void:
-	if is_inside_tree() and centre.distance_to(global_position) < near + reach:
+	if not asleep and is_inside_tree() and centre.distance_to(global_position) < near + reach:
 		if _gust.length() < 0.2 and _now > _full_again:
 			_full_again = _now + randf_range(1.5, 3.0)
 			_shed(5)

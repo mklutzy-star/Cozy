@@ -33,6 +33,11 @@ const AIM_ZOOM := 2.2
 const GLIDES := 1.5
 ## Under this many metres a second they walk slowly.
 const SLOWLY := 3.0
+## Metres from one footprint to the next when they hardly move, and so much more for each
+## metre a second that they go. And from each to the line that they walk.
+const STRIDE := 0.35
+const STRIDES_ON := 0.22
+const BESIDE := 0.1
 
 ## True while the book is open and while casting: the detective stands still.
 var busy := false
@@ -51,6 +56,8 @@ var soaked := 0.0
 ## How well leaves hide them: 1 while they stand still, 2 while they walk slowly too, 3 even
 ## when they run. 0 without any.
 var hidden := 0
+## Seconds for which a cloud round them still hides them.
+var veiled := 0.0
 ## Where they sit, lie or kneel, from Furnishings.spot, or empty.
 var seat := {}
 
@@ -58,6 +65,9 @@ var _look_touches: Dictionary[int, Vector2] = {}
 var _zoom := 3.6
 var _zoom_before := 3.6
 var _yaw_before := 0.0
+## Metres since a foot last came down, and which one that was: 1 is the left.
+var _since_step := 0.0
+var _foot := 0
 var _over_shoulder := false
 var _last_dry_spot := Vector3.ZERO
 var _sinking := false
@@ -138,8 +148,27 @@ func _physics_process(delta: float) -> void:
 		model.rotation.y = lerp_angle(model.rotation.y, _yaw.rotation.y, minf(TURN_SPEED * delta, 1.0))
 	elif flat.length() > 0.2:
 		model.rotation.y = lerp_angle(model.rotation.y, atan2(-flat.x, -flat.z), minf(TURN_SPEED * delta, 1.0))
+	veiled = maxf(veiled - delta, 0.0)
+	_tread(gone.length() * delta, travelled)
 	# On ice the legs do what the thumb asks, not what the ground does.
 	model.animate(minf(travelled, speed) if sliding else travelled, delta, sliding and travelled > speed + 0.8)
+
+
+## A foot comes down each time they have gone far enough for one, first one and then the
+## other. Mud and snow keep its print.
+func _tread(gone: float, pace: float) -> void:
+	if not is_on_floor():
+		_since_step = 1.0
+		return
+	_since_step += gone
+	if pace < 0.1 or _since_step < STRIDE + STRIDES_ON * pace:
+		return
+	_since_step = 0.0
+	_foot = 1 - _foot
+	var turned := Basis(Vector3.UP, model.global_rotation.y)
+	var at := global_position - turned.x * BESIDE * (1.0 if _foot == 1 else -1.0)
+	Matter.current.water.tread(at, turned, _foot)
+	Cover.tread(at, turned)
 
 
 ## Sits, lies or kneels at a spot. `left` is called once they get up again.
@@ -270,8 +299,10 @@ func _dash_on(delta: float) -> void:
 	model.animate(RUN_SPEED, delta, false)
 
 
-## True while leaves hide them from whoever looks their way.
+## True while leaves or a cloud hide them from whoever looks their way.
 func is_unseen() -> bool:
+	if veiled > 0.0:
+		return true
 	var pace := Vector2(velocity.x, velocity.z).length()
 	return hidden >= 3 or hidden == 2 and pace < SLOWLY or hidden == 1 and pace < 0.2
 

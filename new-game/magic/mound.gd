@@ -14,6 +14,8 @@ const BURNS := 6.0
 
 static var all: Array[Mound] = []
 
+## What it counts as for the next element: "earth", or what a spell has made of it.
+var what := "earth"
 ## Matches the ground or floor it comes out of.
 var skin: Material
 var tall := 0.45
@@ -24,6 +26,8 @@ var pillar := false
 ## Seconds that it takes to come up.
 var rises_in := 0.7
 var is_molten := false
+## Seconds for it to go dark, if it is melted.
+var cools_in := COOLS
 ## Without one it stays, until there are too many.
 var spell: LastingSpell
 ## Whoever may be standing where it comes up.
@@ -51,7 +55,11 @@ func _ready() -> void:
 	add_child(shape)
 	all.append(self)
 	if all.size() > MOST:
-		all[0].sink()
+		# Roots hold a living wall for good.
+		for mound: Mound in all.duplicate():
+			if mound.what != "living wall":
+				mound.sink()
+				break
 	var foot := position.y
 	top = foot + tall
 	position.y = foot - tall - 0.1
@@ -64,6 +72,23 @@ func _ready() -> void:
 	if spell:
 		spell.join(self)
 		spell.ended.connect(sink)
+
+
+## The one that this place is on, or beside. Null if there is none.
+static func at_spot(at: Vector3) -> Mound:
+	for mound in all:
+		var off := at - mound.global_position
+		if not mound.is_molten and Vector2(off.x, off.z).length() < mound.wide + 0.1 and off.y > -0.4 and off.y < mound.tall + 0.4:
+			return mound
+	return null
+
+
+## Melted rock that this place is on, or beside. Null if there is none.
+static func molten_at(at: Vector3) -> Mound:
+	for mound in all:
+		if mound.is_molten and mound.global_position.distance_to(at) < mound.wide + 0.2:
+			return mound
+	return null
 
 
 ## Makes what is seen of it, and what is solid. Whatever is a kind of mound has its own.
@@ -125,7 +150,7 @@ func _physics_process(delta: float) -> void:
 func _cool(delta: float) -> void:
 	_age += delta
 	_since_hot += delta
-	var hot := clampf(1.0 - _age / COOLS, 0.0, 1.0)
+	var hot := clampf(1.0 - _age / cools_in, 0.0, 1.0)
 	(skin as ShaderMaterial).set_shader_parameter("hot", hot)
 	if _glow:
 		_glow.energy = 1.6 * hot
@@ -133,12 +158,19 @@ func _cool(delta: float) -> void:
 		is_molten = false
 		_glow.queue_free()
 		_glow = null
-	elif _since_hot > 0.4 and _age < BURNS:
+	elif _since_hot > 0.4 and _age < BURNS * cools_in / COOLS:
 		_since_hot = 0.0
 		Matter.current.warm(global_position, wide + 0.5, 0.5)
 		for thing: Thing in Matter.current.things.duplicate():
 			if thing.is_inside_tree() and not thing.lit and thing.burning < 0.0 and thing.global_position.distance_to(global_position) < wide * 0.8 + thing.half_size() * 0.5:
 				Matter.current.heat(thing)
+
+
+## Water has come to it: melted rock is stone at once.
+func quench() -> void:
+	if is_molten:
+		_age = cools_in
+		Matter.current.puff(global_position + Vector3.UP * (tall + 0.2), Color("eef3f6"), 0.3)
 
 
 ## Which bit of ground is painted here, as if the sides were folded out flat.

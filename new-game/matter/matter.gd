@@ -456,6 +456,18 @@ func blow_along(from: Vector3, to: Vector3, wide: float, speed: float, pushes :=
 			_feel_wind(thing, way * speed, pushes)
 
 
+## One moment of wind that goes round a spot, and keeps what it takes along near it.
+func blow_round(centre: Vector3, reach: float, speed: float) -> void:
+	for thing in things:
+		if not thing.is_inside_tree():
+			continue
+		var out := thing.global_position - centre
+		if Vector2(out.x, out.z).length() > reach or out.y < -1.0 or out.y > 2.5 or _is_sheltered(centre, thing.global_position):
+			continue
+		out.y = 0.0
+		_feel_wind(thing, (Vector3(-out.z, 0, out.x).normalized() - out * 0.6 / reach) * speed)
+
+
 ## Whether something moves depends on its weight and the face it shows.
 func _feel_wind(thing: Thing, wind: Vector3, pushes := 1.0) -> void:
 	thing.damp = minf(thing.damp, 3.0)

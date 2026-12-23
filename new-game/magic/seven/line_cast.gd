@@ -1,21 +1,28 @@
 class_name LineCast
 extends Node3D
-## One casting of a line: how it goes, and then its elements, one beat apart. Each gathers
-## in the hand, leaves it, and lands. What it does where it lands is in Acts, and what it
-## does on the detective is in OnSelf.
+## One casting of a line: how it goes, and then its elements. They gather in the hand one
+## beat apart, join there, and leave as one (Jullien, 23 December 2026: "Joined them").
+## Where that lands, the steps of the line happen, one quickly after the other. What each
+## does is in Acts, and what one element does on the detective is in OnSelf.
 
-## Seconds that an element gathers in the hand, and how long before it leaves the arms go
+## Seconds that an element gathers in the hand, and how long before they leave the arms go
 ## forward.
 const GATHERS := 0.34
 const THRUSTS := 0.08
+## Those that are in the hand already are shown this much smaller while the next one comes.
+const WAITS_AS := 0.6
+## Seconds from one step of a line to the next where it lands.
+const STEP_EVERY := 0.28
+## Seconds from one element to the next, if they make nothing there and each works alone.
+const ALONE_EVERY := 0.14
+## How far over a place its bolt comes from, when lightning rode on another element.
+const FROM_ABOVE := 4.5
 ## Where the right hand is when it has thrust: to the right, up and ahead of the feet.
 const LEAVES_AT := Vector3(0.15, 0.98, 0.64)
 ## Thrown wider, two more go off to either side, this many radians apart.
 const FAN_TURN := 0.26
 ## While Touch is held, the line lands again this often, in seconds.
 const HELD_EVERY := 0.5
-## How big an effect is, as it is, stronger, and stronger twice.
-const BIG: Array[float] = [1.0, 1.5, 2.0]
 ## On yourself and wider, the hit at the feet is this many times as big.
 const WIDER_ON_SELF := 1.5
 ## How the right arm winds up and lets go for each how, as stances of DetectiveModel. The
@@ -25,6 +32,9 @@ const GESTURES := {"touch": ["wound", "halt"], "throw": ["wound", "thrust"], "se
 const FLASHES := {"fire": [2.4, 6.0], "water": [0.7, 3.0], "air": [0.5, 3.0], "ice": [1.2, 4.0], "lightning": [3.6, 9.0], "nature": [0.7, 3.0], "earth": [0.4, 3.0]}
 ## While Touch is held, these don't land twice in one place: what they leave is there.
 const ONCE_A_PLACE: Array[String] = ["earth", "nature", "ice"]
+## What a mix can leave that goes on to meet what was there before it: it lies there, or
+## burns. A cloud hangs over it and does its own thing, and a plant or a stone stands.
+const GOES_ON_TO_MEET: Array[String] = ["fire", "water", "lava", "ice sheet", "snow", "live water"]
 
 var line: SpellLine
 var player: Player
@@ -43,8 +53,7 @@ var ink: ShaderMaterial
 
 var _clocks: Dictionary[String, LastingSpell] = {}
 var _gathering: Array[Flecks] = []
-var _looked := false
-var _last_at: Dictionary[String, Vector3] = {}
+var _last_at := Vector3.INF
 
 
 # --- Where it would go ----------------------------------------------------------------------
@@ -54,12 +63,11 @@ var _last_at: Dictionary[String, Vector3] = {}
 ## {position, normal, collider}, {position, water} on open water, or only {position} in
 ## the air.
 static func look(its_line: SpellLine, caster: Player, aim: Aim) -> Dictionary:
-	var first := its_line.beats[0]
 	var lands: Array[Dictionary] = []
 	match its_line.how:
 		"self":
 			var feet := caster.global_position
-			lands.append({hit = _under(feet + Vector3.UP * 0.5, 1.6, feet), points = PackedVector3Array(), to = feet})
+			lands.append({hit = _or_water(_under(feet + Vector3.UP * 0.5, 1.6, feet)), points = PackedVector3Array(), to = feet})
 		"touch":
 			var hit := _touched(its_line, aim)
 			lands.append({hit = hit, points = PackedVector3Array(), to = hit.position})
@@ -77,14 +85,23 @@ static func look(its_line: SpellLine, caster: Player, aim: Aim) -> Dictionary:
 					there = from + (to - from).rotated(Vector3.UP, turn)
 					var under := Matter.current.ray(there + Vector3.UP * 4.0, there + Vector3.DOWN * 8.0, Matter.GROUND | Matter.BIG)
 					if under:
-						there = under.position
-				lands.append(_way(first.element, from, there, its_line, caster))
+						there = _or_water(under).position
+				lands.append(_way(its_line.flies(), from, there, its_line, caster))
 	var middle: Dictionary = lands[0].hit
-	var reach := first.across() * 0.5
+	var reach := its_line.steps[0].reach()
 	var things: Array[Thing] = []
 	if middle.has("collider"):
 		things = Acts.Spot.new().put(middle).things(reach if not middle.collider is Thing or reach > 0.6 else 0.0)
-	return {at = middle.position, lands = lands, label = its_line.title(), color = LineMarks.color(first.element), things = things, reach = reach}
+	return {at = middle.position, lands = lands, label = its_line.title(), color = color_of(its_line), things = things, reach = reach}
+
+
+## The colour of all its elements together.
+static func color_of(its_line: SpellLine) -> Color:
+	var sum := Color(0, 0, 0)
+	for beat in its_line.beats:
+		sum += LineMarks.color(beat.element)
+	var most := maxf(maxf(sum.r, sum.g), maxf(sum.b, 0.001))
+	return Color(sum.r / most, sum.g / most, sum.b / most) if its_line.beats.size() > 1 else LineMarks.color(its_line.beats[0].element)
 
 
 ## Where what is thrown leaves the detective: just before the hand that has pushed it off.
@@ -99,7 +116,13 @@ static func _under(from: Vector3, deep: float, in_the_air: Vector3) -> Dictionar
 	return hit if hit else {position = in_the_air}
 
 
-## What Touch reaches: the thing under the crosshair, or the wall or ground there. If
+## That, or the top of open water if it lies under that.
+static func _or_water(hit: Dictionary) -> Dictionary:
+	var top := Matter.current.water_top(hit.position)
+	return {position = Vector3(hit.position.x, top, hit.position.z), water = true} if hit.position.y < top - 0.05 else hit
+
+
+## What Touch reaches: the thing under the crosshair, or the wall, ground or water there. If
 ## that is too far off, it is as far as the arm reaches that way.
 static func _touched(its_line: SpellLine, aim: Aim) -> Dictionary:
 	var far := its_line.reach()
@@ -107,16 +130,22 @@ static func _touched(its_line: SpellLine, aim: Aim) -> Dictionary:
 	if seen:
 		return {position = seen.middle(), normal = Vector3.UP, collider = seen}
 	var chest := aim.feet + Vector3.UP * 1.2
+	var wet := aim.on_water()
+	if wet.is_finite() and chest.distance_to(wet) <= far + 0.4:
+		return {position = wet, water = true}
 	if aim.hit and chest.distance_to(aim.hit.position) <= far + 0.4:
-		return aim.hit
+		return _or_water(aim.hit)
 	var out := chest + aim.way * far
 	var wall := Matter.current.ray(chest, out, Matter.GROUND | Matter.BIG)
-	return wall if wall else _under(out, 4.0, out)
+	return _or_water(wall if wall else _under(out, 4.0, out))
 
 
 ## Where a throw is aimed: under the crosshair, or as far that way as it flies.
 static func _thrown_to(its_line: SpellLine, caster: Player, aim: Aim) -> Vector3:
 	var far := its_line.reach()
+	var wet := aim.on_water()
+	if wet.is_finite() and aim.away(wet) <= far:
+		return wet
 	if aim.hit and aim.away(aim.point) <= far:
 		return aim.point
 	var level := Vector3(aim.way.x, 0.0, aim.way.z)
@@ -124,7 +153,7 @@ static func _thrown_to(its_line: SpellLine, caster: Player, aim: Aim) -> Vector3
 		return aim.feet + caster.facing() * 2.0
 	var out := aim.eye + aim.way * ((far + Vector2(aim.eye.x - aim.feet.x, aim.eye.z - aim.feet.z).length()) / level.length())
 	var under := Matter.current.ray(out, out + Vector3.DOWN * 60.0, Matter.GROUND | Matter.BIG)
-	return under.position if under else out
+	return _or_water(under).position if under else out
 
 
 ## The way that one element takes to a place, and what it lands on: {hit, points, to}.
@@ -162,8 +191,13 @@ func _begin() -> void:
 	var in_the_hand := GATHERS + (line.beats.size() - 1) * SpellLine.BEAT
 	_burn_ink(in_the_hand)
 	for n in line.beats.size():
-		_send(line.beats[n], n * SpellLine.BEAT)
-	await _wait(in_the_hand + 0.3)
+		_gather(n)
+	await _wait(in_the_hand - THRUSTS)
+	stance = GESTURES[line.how][1]
+	model.haste = 26.0
+	await _wait(THRUSTS)
+	_leave()
+	await _wait(0.3)
 	if is_held_on():
 		await _hold_on()
 	in_hand = false
@@ -189,93 +223,108 @@ func let_go() -> void:
 		player.gliding = false
 
 
-## One element: it gathers in the hand, the arm goes forward, and it leaves.
-func _send(beat: SpellLine.Beat, after: float) -> void:
-	await _wait(after)
-	var gesture: Array = GESTURES[line.how]
-	stance = gesture[0]
-	player.model.haste = 16.0
+## The nth element comes into the hand, and those before it stay there, a little smaller.
+func _gather(nth: int) -> void:
+	await _wait(nth * SpellLine.BEAT)
+	if nth == 0:
+		stance = GESTURES[line.how][0]
+		player.model.haste = 16.0
 	player.model.stir = 0.35
-	var gathered := Flecks.burst("gather " + beat.element, _hand(), BIG[beat.strong])
-	world.add_child(gathered)
-	_gathering.append(gathered)
-	await _wait(GATHERS - THRUSTS)
-	stance = gesture[1]
-	player.model.haste = 26.0
-	await _wait(THRUSTS)
-	_leave(beat)
+	for n in nth + 1:
+		var beat := line.beats[n]
+		var gathered := Flecks.burst("gather " + beat.element, _hand(), Acts.BIG[beat.strong] * (1.0 if n == nth else WAITS_AS))
+		world.add_child(gathered)
+		_gathering.append(gathered)
 
 
-func _leave(beat: SpellLine.Beat) -> void:
-	var from := _hand()
-	world.add_child(Shapes.flash(from, LineMarks.color(beat.element), 1.1, 3.0, 0.2))
-	if not _looked and line.how != "throw":
+## How many times stronger the strongest of its elements is.
+func _strongest() -> int:
+	var most := 0
+	for beat in line.beats:
+		most = maxi(most, beat.strong)
+	return most
+
+
+## Everything that has gathered leaves the hand as one.
+func _leave() -> void:
+	world.add_child(Shapes.flash(_hand(), color_of(line), 1.1 + 0.4 * (line.beats.size() - 1), 3.0, 0.2))
+	if line.how != "throw":
 		# Touch and Self go where the detective is and looks now, not where they did when
-		# Cast was pressed. Every element of the line then goes to that same place.
-		_looked = true
+		# Cast was pressed.
 		target = look(line, player, Aim.from(player))
 	match line.how:
 		"self":
-			var spot := _spot(beat, target.lands[0].hit)
-			spot.reach = line.reach()
-			_show_hit(beat, spot, BIG[beat.strong] * (WIDER_ON_SELF if line.how_more.has("wider") else 1.0))
-			OnSelf.begin(beat.element, spot, line.reach(), beat.lasts_on_self(), held)
+			_on_self(_place(target.lands[0].hit, player.facing()))
 		"touch":
-			_touch(beat, from)
+			_touch()
 		"throw":
 			for landing: Dictionary in target.lands:
-				_throw(beat, muzzle(player), landing)
+				_throw(muzzle(player), landing)
 
 
 ## It is there at once, and quietly.
-func _touch(beat: SpellLine.Beat, from: Vector3) -> void:
-	var spot := _spot(beat, target.lands[0].hit)
-	Acts.drawn_to(beat.element, spot)
-	if beat.element == "lightning":
-		world.add_child(Flecks.between("bolt", from, spot.at, BIG[beat.strong]))
-	_land(beat, spot)
+func _touch() -> void:
+	var hit: Dictionary = target.lands[0].hit
+	var spot := _place(hit, _hand().direction_to(hit.position))
+	if line.flies() == "lightning":
+		Acts.drawn_to("lightning", spot)
+	if line.beats.any(func(beat: SpellLine.Beat) -> bool: return beat.element == "lightning"):
+		world.add_child(Flecks.between("bolt", _hand(), spot.at, Acts.BIG[_strongest()]))
+	_land(spot)
 
 
-func _throw(beat: SpellLine.Beat, from: Vector3, landing: Dictionary) -> void:
+func _throw(from: Vector3, landing: Dictionary) -> void:
 	var past: Array[RID] = [player.get_rid()]
 	var to: Vector3 = landing.to
-	if beat.element == "lightning":
+	if line.flies() == "lightning":
 		# Lightning doesn't fly. It is there.
 		var hit := Matter.current.ray(from, to + from.direction_to(to) * 0.3, Flight.SOLID, past)
-		var spot := _spot(beat, hit if hit else {position = to})
-		spot.way = from.direction_to(to) * 40.0
-		Acts.drawn_to(beat.element, spot)
-		world.add_child(Flecks.between("bolt", _hand(), spot.at, BIG[beat.strong]))
-		_land(beat, spot)
-		if line.how_more.has("longer"):
-			_again(beat, spot)
+		var spot := _place(hit if hit else {position = to}, from.direction_to(to) * 40.0)
+		Acts.drawn_to("lightning", spot)
+		world.add_child(Flecks.between("bolt", _hand(), spot.at, Acts.BIG[_strongest()]))
+		_landed(spot)
 		return
 	var flight := Flight.new()
-	flight.going = Flight.thrown(beat.element, from, to, line.how_more.has("stronger"), line.reach(), past)
-	flight.big = BIG[beat.strong]
+	flight.going = Flight.thrown(line.flies(), from, to, line.how_more.has("stronger"), line.reach(), past)
+	flight.big = Acts.BIG[_strongest()]
+	flight.with = line.rides()
 	flight.landed.connect(func(hit: Dictionary, way: Vector3) -> void:
-		var spot := _spot(beat, hit)
-		spot.way = way
-		_land(beat, spot)
-		if line.how_more.has("longer"):
-			_again(beat, spot))
+		var spot := _place(hit, way)
+		if flight.with.has("lightning"):
+			_bolt_down(spot)
+		_landed(spot))
 	world.add_child(flight)
 
 
+func _landed(spot: Acts.Spot) -> void:
+	_land(spot)
+	if line.how_more.has("longer"):
+		_again(spot)
+
+
+## Lightning that rode on another element comes down where that landed.
+func _bolt_down(spot: Acts.Spot) -> void:
+	var from := spot.at + spot.normal * 0.2
+	var roof := Matter.current.ray(from, from + Vector3.UP * FROM_ABOVE, Matter.GROUND)
+	world.add_child(Flecks.between("bolt", roof.position if roof else from + Vector3.UP * FROM_ABOVE, spot.at, Acts.BIG[_strongest()]))
+
+
 ## Thrown longer, it stays where it landed and goes off again, five times in all.
-func _again(beat: SpellLine.Beat, spot: Acts.Spot) -> void:
-	var clock := spot.after(SpellLine.AGAIN * SpellLine.AGAIN_EVERY, beat.element)
+func _again(spot: Acts.Spot) -> void:
+	var clock := spot.after(SpellLine.AGAIN * SpellLine.AGAIN_EVERY, line.flies())
 	for n in SpellLine.AGAIN - 1:
 		await _wait(SpellLine.AGAIN_EVERY - GATHERS)
 		# Whoever taps its dial ends it.
 		if not is_instance_valid(clock):
 			return
-		world.add_child(Flecks.burst("gather " + beat.element, spot.at + spot.normal * 0.35, BIG[beat.strong]))
+		for beat in line.beats:
+			world.add_child(Flecks.burst("gather " + beat.element, spot.at + spot.normal * 0.35, Acts.BIG[beat.strong] * (1.0 if beat == line.beats[-1] else WAITS_AS)))
 		await _wait(GATHERS)
 		# Whatever has come to be there since is what it lands on now.
-		var hit := Matter.current.ray(spot.at + spot.normal * 1.2, spot.at - spot.normal * 0.4, Flight.SOLID)
-		var there := _spot(beat, hit if hit else {position = spot.at, water = spot.is_open_water()})
-		_land(beat, there)
+		var now := spot.again()
+		if line.rides().has("lightning"):
+			_bolt_down(now)
+		_land(now)
 
 
 ## While Cast is held the line lands again and again, wherever the detective looks.
@@ -283,43 +332,134 @@ func _hold_on() -> void:
 	while held and is_instance_valid(player) and not player.busy:
 		stance = GESTURES.touch[1]
 		target = look(line, player, Aim.from(player))
-		for beat in line.beats:
-			var spot := _spot(beat, target.lands[0].hit)
-			Acts.drawn_to(beat.element, spot)
-			var last: Vector3 = _last_at.get(beat.element, Vector3.INF)
-			if not ONCE_A_PLACE.has(beat.element) or spot.at.distance_to(last) > maxf(spot.reach * 1.6, 0.8):
-				if beat.element == "lightning":
-					world.add_child(Flecks.between("bolt", _hand(), spot.at, BIG[beat.strong]))
-				_land(beat, spot)
-			if line.beats.size() > 1:
-				await _wait(SpellLine.BEAT)
+		var hit: Dictionary = target.lands[0].hit
+		var is_new: bool = _last_at.distance_to(hit.position) > maxf(line.steps[0].across() * 0.8, 0.8)
+		if is_new or line.beats.size() == 1 and not ONCE_A_PLACE.has(line.beats[0].element):
+			_touch()
 		await _wait(HELD_EVERY)
 
 
-## It is there: what is seen of it, and what it does, in the same moment.
-func _land(beat: SpellLine.Beat, spot: Acts.Spot) -> void:
-	_last_at[beat.element] = spot.at
-	_show_hit(beat, spot, BIG[beat.strong])
-	Acts.run(Acts.ALONE[beat.element], spot)
+# --- Where it lands -------------------------------------------------------------------------
+
+## The steps of the line happen here, one after the other: quickly enough to be one thing,
+## and far enough apart to see each.
+func _land(spot: Acts.Spot) -> void:
+	_last_at = spot.at
+	for n in line.steps.size():
+		if n > 0:
+			await _wait(STEP_EVERY)
+			spot = spot.again()
+		_do(n, spot)
 
 
-func _show_hit(beat: SpellLine.Beat, spot: Acts.Spot, big: float) -> void:
+func _do(nth: int, spot: Acts.Spot) -> void:
+	var step := line.steps[nth]
+	_take_numbers(step, spot)
+	if step.is_alone():
+		_do_alone(step.element, step.strong, spot)
+		return
+	spot.of.assign(step.of)
+	# What the step before it left is in the step already. Anything else was here first.
+	var was_there := Acts.there(spot)
+	if nth > 0 and not line.steps[nth - 1].is_alone() and was_there == line.steps[nth - 1].rule.leaves:
+		was_there = ""
+	if not Acts.react(step.rule, spot):
+		_do_each_alone(step, spot)
+		return
+	_flash(step.element, step.strong, spot)
+	await _meet_what_was_there(step, spot, was_there)
+
+
+## The numbers of a step are those of the strongest, the widest and the longest of what it
+## is made of. On yourself, how wide it is belongs to the how.
+func _take_numbers(step: SpellLine.Step, spot: Acts.Spot) -> void:
+	spot.reach = line.reach() if line.is_self() else step.across() * 0.5
+	spot.hard = step.strong
+	spot.long = step.lasts()
+
+
+## One element by itself: what is seen of it, and what it does, in the same moment. If
+## something is there that it makes its mix with, that is what happens.
+func _do_alone(element: String, strong: int, spot: Acts.Spot) -> void:
+	if spot.thing() == null and line.flies() != element:
+		Acts.drawn_to(element, spot)
+	_show_hit(element, spot, Acts.BIG[strong])
+	Acts.land(element, spot)
+
+
+## The mix found nothing here that it needs. Then each element does what it does alone, in
+## the order of the line.
+func _do_each_alone(step: SpellLine.Step, spot: Acts.Spot) -> void:
+	for n in step.of.size():
+		if n > 0:
+			await _wait(ALONE_EVERY)
+			spot = spot.again()
+		spot.of.clear()
+		if line.is_self():
+			_begin_on_self(step.of[n], spot, SpellLine.beat_of(step.of[n], step.strong, step.long))
+		else:
+			_do_alone(step.of[n], step.strong, spot)
+
+
+## What the mix left meets what was here before it, if that is still here: a blast over a
+## puddle leaves steam, and lava that comes onto ice melts it.
+func _meet_what_was_there(step: SpellLine.Step, spot: Acts.Spot, was_there: String) -> void:
+	if was_there == "" or not GOES_ON_TO_MEET.has(step.rule.leaves):
+		return
+	await _wait(STEP_EVERY)
+	var now := spot.again()
+	var left := Seven.acts_as(step.rule.leaves)
+	# Water that a fire has dried went up as steam, all the same.
+	if not Acts.is_there(was_there, now) and not (left == "fire" and Seven.acts_as(was_there) == "water"):
+		return
+	var met := Seven.meet(was_there, left)
+	if met.kind in ["mix", "reaction"]:
+		now.of.assign([left])
+		Acts.react(met, now)
+
+
+# --- On yourself ----------------------------------------------------------------------------
+
+## The whole line happens round the detective, who stands in the middle unharmed.
+func _on_self(spot: Acts.Spot) -> void:
+	for n in line.steps.size():
+		if n > 0:
+			await _wait(STEP_EVERY)
+			spot = _place(_under(player.global_position + Vector3.UP * 0.5, 1.6, player.global_position), player.facing())
+		var step := line.steps[n]
+		if step.is_alone():
+			_take_numbers(step, spot)
+			_begin_on_self(step.element, spot, step.beats[-1])
+		else:
+			_do(n, spot)
+
+
+func _begin_on_self(element: String, spot: Acts.Spot, beat: SpellLine.Beat) -> void:
+	_show_hit(element, spot, Acts.BIG[beat.strong] * (WIDER_ON_SELF if line.how_more.has("wider") else 1.0))
+	OnSelf.begin(element, spot, line.reach(), beat.lasts_on_self(), held)
+
+
+# --- What is seen where it lands ------------------------------------------------------------
+
+func _show_hit(element: String, spot: Acts.Spot, big: float) -> void:
 	var ahead := Vector3(spot.way.x, 0.0, spot.way.z)
 	if ahead.length() < 0.1:
 		ahead = player.facing()
-	world.add_child(Flecks.burst("hit " + beat.element, spot.at, big, spot.normal, ahead))
-	var flash: Array = FLASHES[beat.element]
-	world.add_child(Shapes.flash(spot.at + spot.normal * 0.4, LineMarks.color(beat.element), (flash[0] as float) * (1.0 + 0.3 * beat.strong), flash[1] as float, 0.3))
-	if beat.strong > 0 and spot.at.distance_to(player.global_position) < 8.0:
-		player.arm().shake(0.025 * beat.strong)
+	world.add_child(Flecks.burst("hit " + element, spot.at, big, spot.normal, ahead))
+	_flash(element, spot.hard, spot)
 
 
-## A place for an element of this casting to land on.
-func _spot(beat: SpellLine.Beat, hit: Dictionary) -> Acts.Spot:
+func _flash(element: String, strong: int, spot: Acts.Spot) -> void:
+	var flash: Array = FLASHES[element]
+	world.add_child(Shapes.flash(spot.at + spot.normal * 0.4, LineMarks.color(element), (flash[0] as float) * (1.0 + 0.3 * strong), flash[1] as float, 0.3))
+	if strong > 0 and spot.at.distance_to(player.global_position) < 8.0:
+		player.arm().shake(0.025 * strong)
+
+
+## A place for this casting to land on, and which way it went there.
+func _place(hit: Dictionary, way: Vector3) -> Acts.Spot:
 	var spot := Acts.Spot.new()
-	spot.reach = beat.across() * 0.5
-	spot.hard = beat.strong
-	spot.long = beat.lasts()
+	spot.way = way
 	spot.caster = player
 	spot.world = world
 	spot.hud = hud
@@ -330,6 +470,7 @@ func _spot(beat: SpellLine.Beat, hit: Dictionary) -> Acts.Spot:
 		spot.put({}, hit.position)
 		if hit.get("water", false):
 			spot.stuff = "water"
+	_take_numbers(line.steps[0], spot)
 	return spot
 
 

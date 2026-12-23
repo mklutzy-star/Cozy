@@ -4,8 +4,6 @@ extends RefCounted
 ## screen, and the thing closest to it. A little to the side still counts,
 ## because a thumb on glass is not exact.
 
-## Leaves are too small to aim a spell at. One on the ground takes them in.
-const TOO_SMALL: Array[String] = ["leaf"]
 ## How far off the crosshair a thing can be, in radians: about 5 degrees.
 const CONE := 0.09
 const FAR := 30.0
@@ -30,6 +28,16 @@ static func from(player: Player) -> Aim:
 	aim.hit = Matter.current.ray(start, start + aim.way * FAR, Matter.GROUND | Matter.BIG)
 	aim.point = aim.hit.position if aim.hit else start + aim.way * FAR
 	return aim
+
+
+## Where the crosshair meets the top of open water, with nothing solid before it. INF if it
+## doesn't: `point` is what lies under the water then.
+func on_water() -> Vector3:
+	var top := Matter.current.water_top(point)
+	if point.y >= top or way.y > -0.001:
+		return Vector3.INF
+	var at := eye + way * ((top - eye.y) / way.y)
+	return at if is_equal_approx(Matter.current.water_top(at), top) else Vector3.INF
 
 
 ## The thing nearest the crosshair that fits and is this close to the detective.

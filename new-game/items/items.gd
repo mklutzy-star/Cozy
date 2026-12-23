@@ -20,7 +20,7 @@ const ITEMS := {
 		about = "A bare flame. Wind and water put it out."},
 	"pail": {name = "Pail", kg = 2.0, stuff = "wood", area = 0.08, drum = Vector2(0.145, 0.28), litres = 10.0, water = [0.03, 0.112, 0.25, 0.14], grip = Vector3(0, 0.44, 0), stance = "hang", big = true,
 		about = "Holds 10 litres to carry and pour."},
-	"jug": {name = "Mended jug", kg = 1.2, stuff = "clay", area = 0.04, drum = Vector2(0.095, 0.26), litres = 1.5, water = [0.02, 0.075, 0.225, 0.043], grip = Vector3(0.12, 0.19, 0), hold = Vector3(0, 1.57, 0),
+	"jug": {name = "Mended jug", kg = 1.2, stuff = "clay", breaks_into = ["shard_1", "shard_2", "shard_3", "shard_4"], area = 0.04, drum = Vector2(0.095, 0.26), litres = 1.5, water = [0.02, 0.075, 0.225, 0.043], grip = Vector3(0.12, 0.19, 0), hold = Vector3(0, 1.57, 0),
 		about = "Holds a litre and a half."},
 	"slip": {name = "Pot of slip", kg = 0.4, stuff = "clay", area = 0.008, drum = Vector2(0.052, 0.104), grip = Vector3(0, 0.05, 0),
 		about = "Wet clay, the kind that a broken jug is mended with."},

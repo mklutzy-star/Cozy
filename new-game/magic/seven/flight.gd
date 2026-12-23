@@ -17,7 +17,12 @@ const SOLID := Matter.GROUND | Matter.BIG | Matter.SMALL
 ## It ends in the air once it has gone this many times as far as it was thrown.
 const OVERSHOOTS := 1.4
 ## What gives light on its way: the colour and how strong.
-const GLOWS := {"fire": 1.3, "ice": 0.5, "nature": 0.3}
+const GLOWS := {"fire": 1.3, "ice": 0.5, "nature": 0.3, "lightning": 1.0}
+## How the other elements of a line show on what flies. Lightning has no way of its own,
+## so it rides along as sparks: thin streaks in its own tones.
+const RIDES := {"lightning": "fly ice, ice as lightning"}
+## How big what rides along is, beside what flies.
+const RIDES_AS := 0.7
 
 
 ## Where it is and how it goes. This is all there is to its way, so that the same steps
@@ -80,8 +85,11 @@ class Going:
 
 var going: Going
 var big := 1.0
+## The other elements of the line, which show on it as it flies.
+var with: Array[String] = []
 
 var _squares: Flecks
+var _riding: Array[Flecks] = []
 var _glow: Glow
 ## The time on the squares' clock up to which it has moved.
 var _clock := 0.0
@@ -136,10 +144,20 @@ func _ready() -> void:
 	_squares = Flecks.lasting("fly " + going.element, going.at, big, going.speed)
 	_squares.going = going.speed
 	add_child(_squares)
+	for element in with:
+		var rides := Flecks.lasting(RIDES.get(element, "fly " + element), going.at, big * RIDES_AS, going.speed)
+		rides.going = going.speed
+		add_child(rides)
+		_riding.append(rides)
 	_clock = Flecks.now
 	_began = Flecks.now
-	if GLOWS.has(going.element):
-		_glow = Glow.new(LineMarks.color(going.element), GLOWS[going.element], 4.0)
+	# The brightest of what is in it lights its way.
+	var lit := going.element
+	for element in with:
+		if (GLOWS.get(element, 0.0) as float) > (GLOWS.get(lit, 0.0) as float):
+			lit = element
+	if GLOWS.has(lit):
+		_glow = Glow.new(LineMarks.color(lit), GLOWS[lit], 4.0)
 		add_child(_glow)
 
 
@@ -158,11 +176,16 @@ func _process(_delta: float) -> void:
 	global_position = going.at
 	_squares.going = going.speed
 	_squares.global_position = going.at
+	for rides in _riding:
+		rides.going = going.speed
+		rides.global_position = going.at
 	if hit:
 		_has_landed = true
 		# What it left on its way lives out its time, and then this is over.
 		_squares.finish()
 		_squares.tree_exited.connect(queue_free)
+		for rides in _riding:
+			rides.finish()
 		if _glow:
 			_glow.queue_free()
 		landed.emit(hit, going.speed)

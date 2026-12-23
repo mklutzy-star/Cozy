@@ -13,6 +13,10 @@ const BURNS_AT := {"bush": [Vector3(0, 0.4, 0)], "tree": [Vector3(0.7, 3.0, 0.1)
 const BURNS_FOR := {"bush": 3.0, "tree": 7.0}
 ## Seconds until fire in one of them has reached the next.
 const FIRE_SPREADS := 0.9
+## It stands over a place that is this much of its reach off.
+const STANDS_OVER := 0.4
+## Seconds between two looks at whether it is warm enough to wake.
+const LOOKS_EVERY := 0.5
 ## The trunk of a tree is in the way, as those of the island are.
 const TRUNK := 0.32
 
@@ -28,8 +32,11 @@ var _fires: Array[Flecks] = []
 var _going := false
 ## Whoever may stand where its trunk comes up. They walk out of it, and then it is solid.
 var rider: Player
+## It stands still under snow, until something warm comes to it.
+var asleep := false
 
 var _passes: Player
+var _since_look := 0.0
 
 
 ## The island's own mesh for one of these, from wherever it has some standing.
@@ -48,6 +55,14 @@ static func mesh_of(what: String) -> Mesh:
 ## How many of this kind stand within reach of a spot.
 static func near(at: Vector3, within: float, what: String) -> int:
 	return all.filter(func(one: Shrub) -> bool: return one.kind == what and not one._going and one.global_position.distance_to(at) < within).size()
+
+
+## Those that stand over a place that reaches this far. With `sleeping`, only those that
+## winter has put to sleep.
+static func around(at: Vector3, near_by: float, sleeping := false) -> Array[Shrub]:
+	return all.filter(func(one: Shrub) -> bool:
+		var off := one.global_position - at
+		return not one._going and (one.asleep or not sleeping) and Vector2(off.x, off.z).length() < one.reach() * STANDS_OVER + near_by and absf(off.y) < 4.0)
 
 
 func _ready() -> void:
@@ -101,7 +116,34 @@ func _step_aside(someone: Player) -> void:
 		_trunk.add_collision_exception_with(someone)
 
 
-func _physics_process(_delta: float) -> void:
+## Snow lies on every leaf of it, and it stands still until it is warm.
+func sleep() -> void:
+	asleep = true
+	var snow := ShaderMaterial.new()
+	snow.shader = load("res://magic/winter.gdshader")
+	_look.material_overlay = snow
+	create_tween().tween_method(func(share: float) -> void: snow.set_shader_parameter("lies", share), 0.0, 1.0, 0.6)
+
+
+func wake() -> void:
+	if not asleep:
+		return
+	asleep = false
+	var snow := _look.material_overlay as ShaderMaterial
+	var melts := create_tween()
+	melts.tween_method(func(share: float) -> void: snow.set_shader_parameter("lies", share), 1.0, 0.0, 1.5)
+	melts.tween_callback(func() -> void:
+		if not asleep:
+			_look.material_overlay = null)
+
+
+func _physics_process(delta: float) -> void:
+	if asleep:
+		_since_look += delta
+		if _since_look > LOOKS_EVERY:
+			_since_look = 0.0
+			if Matter.current.warmth_at(global_position + Vector3.UP * 0.3) > 0.3:
+				wake()
 	if _passes and is_instance_valid(_trunk) and Vector2(_passes.global_position.x - global_position.x, _passes.global_position.z - global_position.z).length() > TRUNK * size + 0.55:
 		_trunk.remove_collision_exception_with(_passes)
 		_passes = null
@@ -109,6 +151,10 @@ func _physics_process(_delta: float) -> void:
 
 func _on_heated(at: Vector3) -> void:
 	if _going or not _fires.is_empty() or not is_inside_tree() or at.distance_to(global_position + Vector3.UP * reach() * 0.5) > reach() + 0.6:
+		return
+	if asleep:
+		# The snow goes first.
+		wake()
 		return
 	for spot: Vector3 in BURNS_AT[kind]:
 		var fire := Flecks.lasting("fire", to_global(spot * size), 1.5 if kind == "tree" else 1.0)
