@@ -576,6 +576,28 @@ const ALL := {
 		{"tones": "crust", "many": 13, "shape": "ball", "reach": 0.1, "way": "any", "life": 0.0834, "wide": [4, 4], "tone": [0.6, 2.4], "picture": "lump", "rim": true, "goes_on": true, "grows": false},
 		{"tones": "fire", "many": 7, "shape": "ball", "reach": 0.13, "way": "any", "life": 0.0834, "wide": [2, 2], "tone": [-0.2, 1.2], "goes_on": true, "grows": false},
 	],
+	# A spark that the wind has: one bright square, and the way that it came.
+	"ember": [
+		{"tones": "fire", "many": 14, "shape": "ball", "reach": 0.03, "way": "any", "speed": [0.0, 0.25], "falls": 1.2, "life": [0.16, 0.5], "wide": [3, 1], "tone": [-0.4, 1.2], "darkens": 2.4, "goes_on": true, "grows": false},
+		{"tones": "fire", "many": 4, "shape": "ball", "reach": 0.03, "way": "any", "life": 0.0834, "wide": [4, 4], "tone": [-1.0, 0.4], "goes_on": true, "grows": false},
+	],
+	# Mud that is all water below: its skin creeps, and fat bubbles come up in it and burst.
+	"bog": [
+		{"tones": "mud", "many": 150, "shape": "disc", "reach": 1.35, "way": "up", "speed": 0.0, "life": [1.4, 3.4], "wide": [7, 6], "tone": [0.4, 3.2], "wears": true, "lies": true, "goes_on": true},
+		{"tones": "mud", "many": 13, "shape": "disc", "reach": 1.05, "low": 0.03, "way": "up", "speed": 0.07, "life": [0.7, 1.7], "wide": [2, 9], "tone": [-0.4, 0.8], "picture": "bubble", "rim": true, "goes_on": true},
+		{"tones": "mud", "many": 16, "shape": "disc", "reach": 1.05, "way": "aside", "speed": [0.1, 0.5], "lift": [0.8, 1.9], "falls": 9.8, "life": [0.3, 0.42], "wide": [2, 1], "tone": [-0.8, 0.8], "goes_on": true},
+	],
+	# Something comes up out of the ground, or rolls over it: crumbs, and a little dust.
+	"clods": [
+		{"tones": "earth", "many": 30, "shape": "disc", "reach": 0.32, "way": "aside", "speed": [0.2, 1.3], "lift": [0.9, 2.8], "falls": 9.8, "springs": 0.22, "life": [0.7, 1.2], "wide": [4, 3], "tone": [0.0, 1.6], "solid": true},
+		{"tones": "sand", "many": 14, "shape": "ring", "reach": 0.26, "way": "aside", "speed": [0.6, 1.6], "drag": 3.0, "life": [0.4, 0.8], "wide": [4, 8], "tone": [0.6, 1.8], "picture": PUFFS, "wears": true},
+	],
+	# A ball of snow flies to pieces.
+	"bursts": [
+		{"tones": "snow", "many": 60, "shape": "ball", "reach": 0.35, "way": "out", "speed": [0.8, 3.6], "lift": [0.4, 2.0], "drag": 1.4, "falls": 8.0, "springs": 0.12, "life": [0.6, 1.1], "wide": [6, 3], "tone": [-0.4, 1.6], "solid": true},
+		{"tones": "snow", "many": 44, "shape": "ball", "reach": 0.4, "way": "out", "speed": [0.6, 2.8], "drag": 3.2, "falls": 0.6, "life": [0.5, 1.1], "wide": [6, 13], "tone": [0.2, 1.8], "picture": PUFFS, "wears": true},
+		{"tones": "snow", "many": 80, "shape": "ball", "reach": 0.4, "way": "out", "speed": [1.0, 5.4], "drag": 2.2, "falls": 4.0, "life": [0.5, 1.2], "wide": [2, 1], "tone": [-0.8, 1.0]},
+	],
 	# What is left of a fire in a hole: a thread of smoke, and now and then a spark.
 	"smoulders": [
 		{"tones": "soot", "many": 14, "shape": "disc", "reach": 0.34, "low": 0.1, "way": "up", "speed": [0.4, 0.8], "life": [1.4, 2.4], "wide": [3, 9], "tone": [0.4, 1.8], "darkens": -0.8, "curl": [0.14, 0.4], "picture": PUFFS, "wears": true, "goes_on": true},

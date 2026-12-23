@@ -20,22 +20,22 @@ const WORDS := {
 	"burn": {"what": ["plants"], "reach": [], "hard": [], "stays": [], "heats": [], "dries": [], "softens": [], "melts": [], "runs": [], "far": [], "way": ["aim", "out"], "at": ["foot"]},
 	"wet": {"litres": [], "soil": [], "reach": [], "lies": [], "every": [], "stays": ["until it dries"]},
 	"push": {"what": ["this", "loose"], "way": ["out", "up", "round", "aim"], "speed": [], "reach": [], "high": [], "kilos": [], "goes": [], "every": [], "stays": ["not at all"]},
-	"freeze": {"hard": [], "tall": [], "reach": [], "stays": []},
+	"freeze": {"hard": [], "tall": [], "deep": [], "reach": [], "stays": []},
 	"strike": {"hard": [], "finds": [], "jumps": [], "reach": [], "stays": [], "stays_in_water": []},
-	"grow": {"what": ["crops", "beanstalk", "great leaves", "mushrooms", "mushroom steps"], "many": [], "at": ["nearest wall"], "bushes": [], "trees": [], "tall": [], "reach": [], "where": ["crops", "soil", "wall", "water"], "to": ["top of the wall"], "each": [], "hard": [], "stays": ["for good"]},
+	"grow": {"what": ["crops", "beanstalk", "great leaves", "mushrooms", "mushroom steps", "frost flowers", "snowdrops"], "many": [], "rows": [], "at": ["nearest wall"], "bushes": [], "trees": [], "tall": [], "reach": [], "where": ["crops", "soil", "wall", "water"], "to": ["top of the wall"], "each": [], "hard": [], "stays": ["for good"]},
 	"raise": {"tall": [], "reach": [], "where": ["plants"], "stays": ["for good"]},
-	"cloud": {"what": ["rain cloud", "storm cloud", "steam", "snow cloud", "sandstorm", "pollen"], "high": [], "tall": [], "reach": [], "way": ["wind"], "far": [], "stays": []},
-	"turn": {"into": ["living wall", "winter sleep", "magnet stone", "brick"], "reach": [], "stays": []},
-	"cover": {"what": ["snow", "ash", "dust"], "thick": [], "reach": [], "over": []},
+	"cloud": {"what": ["rain cloud", "storm cloud", "steam", "snow cloud", "sandstorm", "pollen", "dust", "blizzard"], "high": [], "tall": [], "reach": [], "way": ["wind"], "far": [], "goes": [], "stays": []},
+	"turn": {"into": ["living wall", "winter sleep", "magnet stone", "brick", "black stone", "black glass", "black soil", "bog"], "reach": [], "deep": [], "bigger": [], "stays": ["for good"]},
+	"cover": {"what": ["snow", "ash", "dust", "sand", "nothing"], "thick": [], "reach": [], "over": []},
 	"lift": {"what": ["iron", "this"], "high": [], "reach": [], "stays": [], "glides": ["yes"]},
 	"charge": {"reach": [], "stays": []},
-	"melt": {"over": [], "reach": []},
-	"heat": {"deep": [], "reach": [], "stays": []},
+	"melt": {"what": ["all"], "over": [], "reach": []},
+	"heat": {"at": ["top"], "deep": [], "reach": [], "wider": [], "stays": []},
 	"open": {"what": ["doors", "this"], "reach": [], "wide": [], "when": ["you come near"], "stays": ["for good"]},
 	"break": {"what": ["cracked", "stone"], "reach": [], "quiet": ["yes"]},
-	"throw": {"what": ["lava"], "many": [], "far": [], "then": ["fire"]},
-	"put": {"what": ["print in brick", "glass wall", "gold shell"], "where": ["prints"], "at": ["what it stuck to"], "wide": [], "tall": [], "stays": ["for good"]},
-	"prints": {"how": ["keep", "glow"], "each": [], "stays": []},
+	"throw": {"what": ["lava", "sparks"], "many": [], "far": [], "way": ["wind"], "then": ["fire"], "every": [], "stays": []},
+	"put": {"what": ["print in brick", "glass wall", "gold shell", "glass root", "snow block", "snowball"], "where": ["prints"], "at": ["what it stuck to", "in the ground"], "many": [], "wide": [], "tall": [], "way": ["downhill"], "stays": ["for good"]},
+	"prints": {"how": ["keep", "glow", "wipe"], "each": [], "reach": [], "stays": []},
 	"topple": {"way": ["aim"], "after": [], "stays": []},
 	"show": {"what": ["nearest hidden thing"], "stays": []},
 	"light": {"at": ["every twig"], "reach": [], "stays": []},
@@ -66,8 +66,9 @@ const RISES_AFTER := 0.1
 const THROWS := 0.55
 ## Seconds for water that a spell brought to come down, before it can freeze.
 const WATER_LANDS := 0.55
-## How thick a sheet of ice is at its thinnest, in metres.
+## How thick a sheet of ice is at its thinnest, in metres, and how thick mud is.
 const SHEET := 0.003
+const MUD := 0.012
 ## How big an effect is, as it is, stronger, and stronger twice.
 const BIG: Array[float] = [1.0, 1.5, 2.0]
 ## Effects that lie flat on what they hit, and want to know which way that faces.
@@ -123,6 +124,8 @@ class Spot:
 	var raised: Mound
 	## The effects of the line that an act has shown itself, in its own place and size.
 	var shown: Array[String] = []
+	## How big the fires are that something lights here, as a share of the usual.
+	var fires := 1.0
 
 	func put(its_hit: Dictionary, in_the_air := Vector3.ZERO) -> Spot:
 		hit = its_hit if its_hit else {position = in_the_air}
@@ -412,7 +415,9 @@ static func tags_there(spot: Spot) -> Array:
 		all.append("wet")
 	if Frost.covers(spot.at, 0.3) or Ice.holds(spot.at):
 		all.append("frozen")
-	if Growth.at_spot(spot.at) != null or not Shrub.around(spot.at, spot.reach).is_empty():
+	if Growth.at_spot(spot.at):
+		all.append_array(Growth.at_spot(spot.at).grown_tags())
+	elif not Shrub.around(spot.at, spot.reach).is_empty():
 		all.append("plant")
 	var mound := Mound.at_spot(spot.at)
 	if mound:
@@ -454,7 +459,7 @@ static func is_there(what: String, spot: Spot) -> bool:
 		"snow":
 			return Cover.at_spot(spot.at, "snow") != null
 		"winter sleep":
-			return Growth.at_spot(spot.at) != null and Growth.at_spot(spot.at).asleep or not Shrub.around(spot.at, spot.reach, true).is_empty()
+			return Growth.at_spot(spot.at) != null and Growth.at_spot(spot.at).asleep or not Shrub.around(spot.at, spot.reach, true).is_empty() or Left.at_spot(spot.at, "frost flowers") != null
 	return Seven.is_element(what) and Cards.counts(what, tags_there(spot))
 
 
@@ -539,7 +544,7 @@ static func burn(spot: Spot, with: Dictionary) -> bool:
 			under = matter.ray(from + spot.normal * 0.5, from - spot.normal * 0.8, Matter.GROUND | Matter.BIG)
 		if under.is_empty() or under.collider is Mound:
 			continue
-		var size := clampf(0.8 + 0.35 * hard, 0.7, 1.7)
+		var size := clampf((0.8 + 0.35 * hard) * spot.fires, 0.4, 1.7)
 		var burns := burns_on(matter.tags_on(under), stays)
 		# Fire on a fire is one fire, which burns on as the new one would have.
 		var burning := burning_at(under.position, SAME_FIRE)
@@ -619,6 +624,8 @@ static func wet(spot: Spot, with: Dictionary) -> bool:
 		# Mud is thick: it comes down in a heap, where water splashes off all round.
 		var fast := randf_range(0.0, 0.7) if soil > 0.0 else randf_range(0.2, 1.7)
 		matter.water.add_drop(spot.at + lie * Vector3(out.x * from, 0.08 + randf() * 0.12, out.y * from), lie * Vector3(out.x * fast, randf_range(0.6, 2.4), out.y * fast), left / drops, tint)
+	if soil > 0.0 and spot.is_on_ground():
+		_heap_mud(spot, reach, tint)
 	if with.lies > 1.0:
 		matter.water.keep(spot.at, reach + 2.0 * sqrt(litres / DOUSES), with.lies)
 		for thing in spot.things(reach):
@@ -632,9 +639,22 @@ static func wet(spot: Spot, with: Dictionary) -> bool:
 	return true
 
 
+## Mud doesn't run off as water does. What the spell has brought lies there in one piece.
+static func _heap_mud(spot: Spot, reach: float, tint: Vector2) -> void:
+	await spot.world.get_tree().create_timer(WATER_LANDS, false).timeout
+	if is_instance_valid(spot.world):
+		Matter.current.water.fill_in(spot.at, maxf(reach, 0.5), MUD, tint)
+
+
 ## Takes this many litres away from there again.
 static func _dry(spot: Spot, litres: float) -> bool:
-	var dried := Matter.current.water.drink(spot.at, spot.reach + 1.0, litres)
+	var reach := spot.reach + 1.0
+	if spot.rule.get("on", "") == "mud":
+		# Mud is thick, and all of it that is near enough goes. Of a bog, that is everything.
+		var bog := Left.at_spot(spot.at, "bog")
+		reach = maxf(reach, bog.reach + 0.3 if bog else 0.0)
+		litres = INF
+	var dried := Matter.current.water.drink(spot.at, reach, litres)
 	for thing in spot.things(spot.reach + 0.3):
 		thing.damp = minf(thing.damp, 0.01)
 	return dried > 0.01
@@ -698,8 +718,13 @@ static func _throw_out(spot: Spot, speed: float, reach: float) -> void:
 ## enough to walk on.
 ##
 ## If the act says how hard it is, it is about the water: hard 2 is a sheet of ice with no
-## crystals. If the spell has water in it and none lies there, it brings some.
+## crystals. If the spell has water in it and none lies there, it brings some. If it says how
+## deep, more freezes on to the ice that is there.
 static func freeze(spot: Spot, with: Dictionary) -> bool:
+	if with.has("deep"):
+		return GroundActs.thicken(spot, with)
+	if spot.rule.get("on", "") == "mud":
+		return GroundActs.harden(spot, with)
 	if with.has("hard") and spot.brings("water") and not is_wet(spot):
 		wet(spot, usual("wet", spot))
 		_freeze_after(spot, with, WATER_LANDS)
@@ -891,7 +916,7 @@ static func grow(spot: Spot, with: Dictionary) -> bool:
 			is_tree = false
 		var shrub := Shrub.new()
 		shrub.kind = "tree" if is_tree else "bush"
-		shrub.size = randf_range(0.8, 1.05) if is_tree else randf_range(0.5, 0.75)
+		shrub.size = (randf_range(0.8, 1.05) if is_tree else randf_range(0.5, 0.75)) * minf(Cover.bigger_at(under.position), MoreActs.MOST_BIGGER)
 		shrub.position = under.position + Vector3.DOWN * (0.15 if is_tree else 0.0)
 		shrub.rider = spot.caster
 		spot.world.add_child(shrub)
@@ -917,6 +942,7 @@ static func plant(spot: Spot, reach: float, on: Thing, lush := false) -> void:
 		on.look.add_child(growth)
 		return
 	growth.tags = spot.tags
+	growth.bigger = Cover.bigger_at(spot.at)
 	growth.open_water = spot.is_open_water()
 	growth.reach = clampf(reach, 0.45, Growth.WIDEST)
 	growth.lush = lush or Matter.current.water.depth_at(spot.at) > 0.001
@@ -957,10 +983,13 @@ static func wake(pot: Thing, spot: Spot) -> void:
 ## The ground comes up so many metres, with whoever stands on it. It stays for good. With
 ## less than nothing it goes down, and that is a hole.
 ##
-## With `where` it needs that to be there: where plants are, they go into it.
+## With `where` it needs that to be there: where plants are, they go into it. Lava that is
+## there piles up.
 static func raise(spot: Spot, with: Dictionary) -> bool:
 	if with.tall < 0.0:
 		return Crater.dig(spot, -with.tall, with.get("reach", spot.reach))
+	if spot.rule.get("on", "") == "lava":
+		return Volcano.pile_up(spot, with)
 	if with.get("where", "") == "plants":
 		if not there(spot, false) in ["nature", "winter sleep"]:
 			return false

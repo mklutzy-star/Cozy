@@ -21,6 +21,9 @@ const SAFE := 1.9
 ## A plate melts after this many seconds right beside a fire.
 const STANDS_FIRE := 0.7
 const NEVER := 1.0e6
+## Plates that more has frozen on to come up this much higher, in so many seconds.
+const COMES_UP := 0.13
+const COMES_UP_IN := 0.45
 
 static var current: Ice
 
@@ -29,8 +32,8 @@ var spell: LastingSpell
 ## How far round the detective it forms.
 var round_feet := ROUND_FEET
 
-## Each frozen cell: {n, level, melts, holder, born, touched, warm}. Cells lie in a
-## honeycomb.
+## Each frozen cell: {n, level, melts, holder, born, touched, warm, more}. Cells lie in a
+## honeycomb. `more` is how far a plate has got that something freezes on to, from 0 to 1.
 var _plates: Dictionary[Vector2i, Dictionary] = {}
 var _free: Array[int] = []
 var _many := MultiMesh.new()
@@ -43,6 +46,11 @@ var _began := 0.0
 var _since_look := 0.0
 var _since_warm := 0.0
 var _carrying := false
+## Where more freezes on to it, how far round that and since when, and how thick it is then.
+var _thick_at := Vector3.ZERO
+var _thick_reach := 0.0
+var _thick_since := 0.0
+var _thick := THICK
 
 
 ## True where the ice would hold somebody up.
@@ -109,6 +117,40 @@ func spread(at: Vector3, reach: float) -> void:
 	_began = _time
 
 
+## More freezes on to it round a place, until it is so thick there. And it stays so long.
+func thicken(at: Vector3, reach: float, deep: float, seconds: float) -> void:
+	spread(at, reach)
+	_thick_at = at
+	_thick_reach = reach
+	_thick_since = _time
+	_thick = deep
+	spell.lasts = maxf(spell.lasts, seconds)
+	spell.renew(maxf(seconds - spell.left(), 0.0))
+
+
+## How far it goes from a place, in metres.
+func far_end(at: Vector3) -> float:
+	var far := 0.0
+	for cell: Vector2i in _plates:
+		far = maxf(far, _middle(cell).distance_to(Vector2(at.x, at.z)) + APART)
+	return far
+
+
+## A plate at a time, from the middle outwards.
+func _grow_thick(delta: float) -> void:
+	for cell: Vector2i in _plates:
+		var plate := _plates[cell]
+		var away := _middle(cell).distance_to(Vector2(_thick_at.x, _thick_at.z))
+		if plate.more >= 1.0 or plate.holder < 0 or away > minf(_thick_reach, (_time - _thick_since) * SPREADS) or _time < plate.born + 0.4:
+			continue
+		var before := ease(plate.more as float, 0.4) * COMES_UP
+		plate.more = minf((plate.more as float) + delta / COMES_UP_IN, 1.0)
+		plate.level += ease(plate.more as float, 0.4) * COMES_UP - before
+		var at := Vector3(_middle(cell).x, plate.level, _middle(cell).y)
+		shape_owner_set_transform(plate.holder, Transform3D(Basis.IDENTITY, at))
+		_many.set_instance_transform(plate.n, Transform3D(Basis.from_scale(Vector3(1.0, lerpf(1.0, _thick / THICK, plate.more), 1.0)), at))
+
+
 ## Fire melts the ice round it.
 func melt_near(at: Vector3, reach: float) -> void:
 	for cell: Vector2i in _plates:
@@ -143,6 +185,8 @@ func _physics_process(delta: float) -> void:
 		if going and spell.left() < RIM_GOES:
 			_lose_rim()
 		_since_warm = 0.0
+	if going and _thick_reach > 0.0:
+		_grow_thick(delta)
 	_melt_old()
 	_carry()
 	if not going and _plates.is_empty():
@@ -192,7 +236,7 @@ func _add_plate(cell: Vector2i, level: float) -> void:
 	var holder := create_shape_owner(self)
 	shape_owner_add_shape(holder, _slab)
 	shape_owner_set_transform(holder, Transform3D(Basis.IDENTITY, at))
-	_plates[cell] = {n = n, level = level + 0.05, melts = NEVER, holder = holder, born = _time, touched = _time, warm = 0.0}
+	_plates[cell] = {n = n, level = level + 0.05, melts = NEVER, holder = holder, born = _time, touched = _time, warm = 0.0, more = 0.0}
 	_many.set_instance_transform(n, Transform3D(Basis.IDENTITY, at))
 	_many.set_instance_custom_data(n, Color(_time, NEVER, 0, 0))
 	if n % 3 == 0:

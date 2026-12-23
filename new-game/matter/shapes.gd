@@ -286,6 +286,21 @@ static func drape(at: Vector3, normal: Vector3, reach: float, cells := 8, past: 
 	return mesh
 
 
+## A small block that lies there turned any way: a clod, a crumb, a lump that has stuck.
+static func lump(tool: SurfaceTool, at: Vector3, size: float, dice: RandomNumberGenerator, squash := Vector3(1.3, 0.8, 1.0)) -> void:
+	var turned := Basis.from_euler(Vector3(dice.randf() * 0.7, dice.randf() * TAU, dice.randf() * 0.7)).scaled_local(squash * size)
+	for way in 3:
+		for side: float in [-1.0, 1.0]:
+			var out := Vector3.ZERO
+			out[way] = side
+			var one := Vector3.ZERO
+			one[(way + 1) % 3] = 1.0
+			var two := out.cross(one)
+			# The outside of a face is where its corners go round clockwise.
+			for corner: Vector2 in [Vector2(-1, -1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+				tool.add_vertex(at + turned * (out + one * corner.x + two * corner.y) * 0.5)
+
+
 static func _fan(points: PackedVector2Array, place: Callable, normal: Vector3) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)

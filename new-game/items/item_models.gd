@@ -52,6 +52,8 @@ static func mesh(id: String) -> ArrayMesh:
 			arrays = _open_book().surface_get_arrays(0)
 		elif id == "fire_basket":
 			arrays = _fire_basket().surface_get_arrays(0)
+		elif MagicModels.has(id):
+			arrays = MagicModels.make(id).surface_get_arrays(0)
 		else:
 			var scene: Node = (load("res://items/models/%s.glb" % id) as PackedScene).instantiate()
 			var part: MeshInstance3D = scene.find_children("*", "MeshInstance3D", true, false)[0]

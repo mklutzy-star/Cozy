@@ -287,6 +287,11 @@ func _makes(element: String, hit: Dictionary) -> String:
 	return line.get("name", "")
 
 
+## The same for the place on the ground that is under this one, without the second.
+func _lands(element: String, at: Vector3) -> String:
+	return Acts.land(element, _spot(_hit(at + Vector3.UP * 1.5, at + Vector3.DOWN * 1.5))).get("name", "")
+
+
 func _nodes_of(kind: Script) -> Array[Node]:
 	return _town.get_children().filter(func(node: Node) -> bool: return is_instance_of(node, kind))
 

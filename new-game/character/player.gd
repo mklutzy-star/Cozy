@@ -140,10 +140,10 @@ func _physics_process(delta: float) -> void:
 	if _swims:
 		speed *= SWIMS
 	elif is_on_floor() and Matter.current.water.is_mud(global_position):
-		speed *= WADES
+		speed *= Bog.WADES if Left.at_spot(global_position, "bog") else WADES
 	var direction := way_of(stick)
 
-	var sliding := is_on_floor() and (Ice.holds(global_position) or Frost.slippery(global_position))
+	var sliding := is_on_floor() and Cover.at_spot(global_position, "sand") == null and (Ice.holds(global_position) or Frost.slippery(global_position))
 	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(direction * speed, (GRIP_ON_ICE if sliding else ACCELERATION) * delta)
 	flat = _keep_out_of_the_sea(flat)
 	velocity = Vector3(flat.x, maxf(velocity.y - GRAVITY * delta, -0.8 if _sinking else -INF), flat.z)
@@ -173,8 +173,9 @@ func _physics_process(delta: float) -> void:
 	veiled = maxf(veiled - delta, 0.0)
 	_aloft = 0.0 if is_on_floor() else _aloft + delta
 	model.flies = _aloft > ALOFT
-	# The ground carries them over a hole in it, and they are drawn where its bottom is.
-	model.position.y = lerpf(model.position.y, -Crater.depth_at(global_position) if is_on_floor() else 0.0, minf(STEPS_DOWN * delta, 1.0))
+	# The ground carries them over a hole in it, and they are drawn where its bottom is. In a
+	# bog they are drawn as far down as they have sunk.
+	model.position.y = lerpf(model.position.y, -maxf(Crater.depth_at(global_position), Bog.depth_at(global_position)) if is_on_floor() else 0.0, minf(STEPS_DOWN * delta, 1.0))
 	_tread(gone.length() * delta, travelled)
 	# On ice the legs do what the thumb asks, not what the ground does.
 	model.animate(minf(travelled, speed) if sliding else travelled, delta, sliding and travelled > speed + 0.8)

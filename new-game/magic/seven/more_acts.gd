@@ -33,6 +33,8 @@ const STONE := 0.6
 const FOOT := 4.0
 ## Litres that every crop gets with the water of a spell.
 const SOAKS := 0.6
+## What is as tall as a person already gets no more than so many times as big in good soil.
+const MOST_BIGGER := 1.5
 ## Mud this near to the fire is baked with it, in metres.
 const BAKES := 1.5
 
@@ -59,15 +61,18 @@ static func cloud(spot: Acts.Spot, with: Dictionary) -> bool:
 	var made := Cloud.new()
 	made.what = what
 	made.reach = with.get("reach", maxf(spot.reach, 1.0))
-	var there := Cloud.over(spot.at)
+	var there := Cloud.over(spot.at) if Cloud.IS.has(what) else null
 	if there:
 		at = there.global_position
 		made.reach = with.get("reach", there.reach)
 		there.finish()
 	made.seconds = stays(spot, with) if what != "snow cloud" or with.has("stays") else 3.0 * spot.long
 	made.big = spot.big_of(what) * clampf(1.0 + (spot.reach - Cards.REACH) * 0.3, 1.0, 1.8)
+	if what == "blizzard":
+		# It is as wide as what it hides.
+		made.big = maxf(made.big, made.reach / Cloud.STORM_IS_WIDE)
 	if with.get("way", "") == "wind":
-		var speed := (with.far as float) / made.seconds if with.has("far") else Cloud.DRIFTS
+		var speed := (with.far as float) / made.seconds if with.has("far") else with.get("goes", Cloud.DRIFTS) as float
 		made.drift = Cloud.WIND * minf(speed, Cloud.FASTEST)
 	made.hard = spot.hard
 	made.caster = spot.caster
@@ -93,8 +98,11 @@ static func cloud(spot: Acts.Spot, with: Dictionary) -> bool:
 	return true
 
 
-## Lays snow, ash or dust on the ground, which comes from the middle outwards.
+## Lays snow, ash, dust or sand on the ground, which comes from the middle outwards. With
+## "nothing" it takes away what lies there.
 static func cover(spot: Acts.Spot, with: Dictionary) -> bool:
+	if with.what == "nothing":
+		return GroundActs.uncover(spot)
 	var ground := spot.below(6.0)
 	if ground.is_empty() or spot.is_open_water():
 		return false
@@ -126,7 +134,7 @@ static func charge(spot: Acts.Spot, with: Dictionary) -> bool:
 		if not spot.brings("water"):
 			return false
 		Acts.wet(spot, Acts.usual("wet", spot))
-		_later(spot, Acts.WATER_LANDS, func(now: Acts.Spot) -> void: _electrify(now, seconds))
+		later(spot, Acts.WATER_LANDS, func(now: Acts.Spot) -> void: _electrify(now, seconds))
 		return true
 	_electrify(spot, seconds)
 	return true
@@ -140,6 +148,8 @@ static func _electrify(spot: Acts.Spot, seconds: float) -> void:
 static func melt(spot: Acts.Spot, with: Dictionary) -> bool:
 	var matter := Matter.current
 	var reach: float = with.get("reach", maxf(spot.reach, 1.0) + 0.3)
+	if with.get("what", "") == "all":
+		reach = maxf(reach, GroundActs.whole_sheet(spot) + 0.5)
 	var over: float = with.get("over", 0.85)
 	var had := matter.water.is_frozen(spot.at)
 	matter.water.melt(spot.at, reach)
@@ -179,10 +189,23 @@ static func melt(spot: Acts.Spot, with: Dictionary) -> bool:
 	return false
 
 
-## The ground melts, glows, and runs downhill for as long as it is hot. Then it is stone.
+## The ground melts, glows, and runs downhill for as long as it is hot. Then it is stone. On
+## open water it is that at once, and stands out of it.
+##
+## With `wider` the lava that is there already spreads. At the top of a volcano that an act
+## before this has made, it keeps that going.
 static func heat(spot: Acts.Spot, with: Dictionary) -> bool:
+	if with.get("at", "") == "top":
+		var cone := spot.raised as Volcano
+		if cone:
+			cone.spits_for = stays(spot, with)
+		return cone != null
+	if with.has("wider"):
+		return GroundActs.boil_over(spot, with)
+	if spot.is_open_water():
+		return GroundActs.stepping_stone(spot)
 	var ground := spot.below(5.0)
-	if ground.is_empty() or spot.is_open_water():
+	if ground.is_empty():
 		return false
 	var at := spot.moved(ground)
 	var wide := maxf(with.get("reach", 0.9), 0.5)
@@ -228,6 +251,14 @@ static func turn(spot: Acts.Spot, with: Dictionary) -> bool:
 			return _magnet_stone(spot, with)
 		"brick":
 			return BrickSlab.bake(spot, maxf(with.get("reach", spot.reach), BAKES))
+		"black stone":
+			return GroundActs.black_stone(spot)
+		"black glass":
+			return BlackGlass.set_hard(spot)
+		"black soil":
+			return GroundActs.black_soil(spot, with)
+		"bog":
+			return Bog.open(spot, with)
 	return false
 
 
@@ -316,7 +347,7 @@ static func _winter_sleep(spot: Acts.Spot, with: Dictionary) -> bool:
 		return false
 	# The spell has the plants in it.
 	Acts.plant(spot, maxf(reach, 0.6), null)
-	_later(spot, COME_UP * 1.6, func(now: Acts.Spot) -> void:
+	later(spot, COME_UP * 1.6, func(now: Acts.Spot) -> void:
 		for growth in Growth.around(now.at, 0.4):
 			growth.sleep())
 	return true
@@ -454,7 +485,11 @@ static func raised_near(spot: Acts.Spot, near: float) -> Array[Mound]:
 static func grow_what(spot: Acts.Spot, with: Dictionary) -> bool:
 	match with.what:
 		"crops":
-			return _ripen(spot)
+			return GroundActs.field(spot, with) if with.has("rows") else _ripen(spot)
+		"frost flowers":
+			return FrostFlowers.open_on(spot, with)
+		"snowdrops":
+			return GroundActs.snowdrops(spot, with)
 		"beanstalk":
 			return _beanstalk(spot, with)
 		"great leaves":
@@ -485,7 +520,7 @@ static func _beanstalk(spot: Acts.Spot, with: Dictionary) -> bool:
 		if not on_wall:
 			there.drink((with.get("tall", Beanstalk.TALL) as float) * 1.5)
 		return not on_wall
-	var tall := minf(with.get("tall", Beanstalk.TALL), Beanstalk.TALLEST)
+	var tall := minf((with.get("tall", Beanstalk.TALL) as float) * minf(Cover.bigger_at(spot.at), MOST_BIGGER), Beanstalk.TALLEST)
 	var foot := spot.at
 	if on_wall:
 		var under := _foot_of(spot, 12.0)
@@ -545,7 +580,7 @@ static func _mushrooms(spot: Acts.Spot, with: Dictionary) -> bool:
 	var those := Mushrooms.new()
 	var many: Variant = with.get("many", 5)
 	those.many = randi_range(int(many[0] as float), int(many[1] as float)) if many is Array else int(many as float)
-	those.tall = with.get("tall", 1.4)
+	those.tall = (with.get("tall", 1.4) as float) * minf(Cover.bigger_at(spot.at), MOST_BIGGER)
 	those.reach = with.get("reach", 1.2)
 	those.each = with.get("each", 0.11)
 	those.hard = spot.hard
@@ -619,7 +654,7 @@ static func fire_wave(spot: Acts.Spot, with: Dictionary) -> bool:
 
 
 ## Calls this for the place as it is so many seconds from now.
-static func _later(spot: Acts.Spot, seconds: float, what: Callable) -> void:
+static func later(spot: Acts.Spot, seconds: float, what: Callable) -> void:
 	await spot.world.get_tree().create_timer(seconds, false).timeout
 	if is_instance_valid(spot.world):
 		what.call(spot.again())

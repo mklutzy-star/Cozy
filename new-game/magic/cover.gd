@@ -1,13 +1,14 @@
 class_name Cover
 extends Node3D
-## Something that lies on the ground and on what stands there: snow, ash or dust. It comes
-## from the middle outwards, every foot leaves its print in it, and it thins out in the end.
-## Snow goes to water, sooner beside a fire.
+## Something that lies on the ground and on what stands there: snow, ash, dust, sand, or the
+## black soil that lava leaves. It comes from the middle outwards, every foot leaves its print
+## in it, and it thins out in the end. Snow goes to water, sooner beside a fire. Black soil
+## stays, and is ground of its own: snow and the others lie on top of it.
 
 ## Seconds that each stays, before Longer.
-const STAYS := {"snow": 120.0, "ash": 90.0, "dust": 60.0}
+const STAYS := {"snow": 120.0, "ash": 90.0, "dust": 60.0, "sand": 120.0, "black soil": INF}
 ## The three tones that each is drawn in, as FleckRecipes has them: light, middle and dark.
-const TONES := {"snow": ["snow", 1, 2, 4], "ash": ["soot", 2, 3, 5], "dust": ["sand", 2, 3, 5]}
+const TONES := {"snow": ["snow", 1, 2, 4], "ash": ["soot", 2, 3, 5], "dust": ["sand", 2, 3, 5], "sand": ["sand", 1, 2, 4], "black soil": ["mud", 3, 4, 5]}
 ## It is worked out in this many squares across.
 const SIDE := 128
 ## It looks at what is underneath in this many places across.
@@ -46,6 +47,8 @@ var reach := 1.5
 ## Seconds that it takes to come, and that it stays.
 var comes_in := 1.5
 var stays := 120.0
+## How many times as big what is sown in it grows.
+var bigger := 1.0
 
 var _skin := ShaderMaterial.new()
 ## How high the snow is in each square, and whether it glows.
@@ -76,7 +79,7 @@ static func lay(at: Vector3, its_what: String, its_thick: float, its_reach: floa
 		return there
 	# One kind lies on a place at a time, and the newest wins.
 	for other: Cover in all.duplicate():
-		if other.global_position.distance_to(at) < maxf(other.reach, its_reach) * 0.7:
+		if not other.is_ground() and its_what != "black soil" and other.global_position.distance_to(at) < maxf(other.reach, its_reach) * 0.7:
 			other.go()
 	var cover := Cover.new()
 	cover.what = its_what
@@ -102,6 +105,17 @@ static func hides(at: Vector3) -> bool:
 	return TONES.keys().any(func(its: String) -> bool: return at_spot(at, its) != null)
 
 
+## How many times as big things grow at a place, for the soil that lies there.
+static func bigger_at(at: Vector3) -> float:
+	var soil := at_spot(at, "black soil")
+	return soil.bigger if soil else 1.0
+
+
+## Soil is what things grow in, and not something that lies on it.
+func is_ground() -> bool:
+	return what == "black soil"
+
+
 ## A foot has come down here. Every cover that lies there keeps its print.
 static func tread(at: Vector3, turned: Basis) -> void:
 	for cover in all:
@@ -113,7 +127,7 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	all.append(self)
 	if all.size() > MOST:
-		all[0].go()
+		(all.filter(func(one: Cover) -> bool: return not one.is_ground()) + all)[0].go()
 	_picture.fill(BARE)
 	_texture = ImageTexture.create_from_image(_picture)
 	var tones: Array = TONES[what]
@@ -161,6 +175,13 @@ func melt(seconds: float) -> void:
 	_wears = (1.0 - _worn) / maxf(seconds, 0.1)
 	if what == "snow":
 		_drops_left = MELTS_IN
+
+
+## The wind has it, or somebody has made something of it. No water comes of it.
+func blow_away(seconds: float) -> void:
+	if not _going:
+		_going = true
+		_wears = (1.0 - _worn) / maxf(seconds, 0.1)
 
 
 ## Its prints light up for so many seconds, one after the other as they were made. Returns how

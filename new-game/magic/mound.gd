@@ -13,6 +13,10 @@ const COOLS := 10.0
 const BURNS := 6.0
 ## It bubbles for this much of the time that it is hot.
 const BUBBLES := 0.7
+## Seconds that it takes to spread.
+const SPREADS := 1.3
+## Seconds until nothing glows on it any more, once water or ice has stopped it.
+const GOES_DARK := 0.5
 
 static var all: Array[Mound] = []
 
@@ -29,6 +33,8 @@ var wide := WIDE
 var pillar := false
 ## Seconds that it takes to come up.
 var rises_in := 0.7
+## It begins at this share of how wide it is, and spreads from there.
+var spreads_from := 1.0
 var is_molten := false
 ## Seconds for it to go dark, if it is melted.
 var cools_in := COOLS
@@ -56,6 +62,9 @@ func _ready() -> void:
 	_shape(part, hull)
 	part.material_override = skin
 	add_child(part)
+	if spreads_from < 1.0:
+		part.scale = Vector3(spreads_from, 1.0, spreads_from)
+		create_tween().tween_property(part, "scale", Vector3.ONE, SPREADS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	var shape := CollisionShape3D.new()
 	shape.shape = hull
 	add_child(shape)
@@ -216,7 +225,7 @@ func quench() -> void:
 	if is_molten:
 		_age = cools_in
 		if bubbles:
-			bubbles.finish()
+			bubbles.finish(GOES_DARK)
 			bubbles = null
 		Matter.current.puff(global_position + Vector3.UP * (tall + 0.2), Color("eef3f6"), 0.3)
 

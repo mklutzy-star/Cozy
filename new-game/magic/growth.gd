@@ -5,7 +5,7 @@ extends Node3D
 ## wall, lilies on water. Wood that was cut long ago puts out blossom again.
 
 ## Cells of plants.png.
-enum {GRASS, DAISY, BLUEBELL, FOXGLOVE, FIREWEED, FERN, PARSLEY, THRIFT, TRAIL, BEAN_LEAF, BEAN_FLOWER, PAD, LILY, MUSHROOM, PODS, TENDRIL, STEM, MOSS, YELLOW_WING, RED_WING, BLUE_WING, TWIG, SNOWDROP, PETALS}
+enum {GRASS, DAISY, BLUEBELL, FOXGLOVE, FIREWEED, FERN, PARSLEY, THRIFT, TRAIL, BEAN_LEAF, BEAN_FLOWER, PAD, LILY, MUSHROOM, PODS, TENDRIL, STEM, MOSS, YELLOW_WING, RED_WING, BLUE_WING, TWIG, SNOWDROP, PETALS, WHEAT, LEEK, REED, BEACH_GRASS, DAFFODIL, CABBAGE = 32, CROCUS, HOLLY}
 
 ## For each kind of ground: [plant, how many, how tall in metres].
 const MEADOWS := [
@@ -25,7 +25,6 @@ const NIGHT := [[GRASS, 20, 0.5], [BLUEBELL, 26, 0.56], [SNOWDROP, 18, 0.42], [M
 const ON_WOOD := [[TWIG, 22, 0.5]]
 const ON_SCRAP := [[DAISY, 5, 0.6], [GRASS, 5, 0.6]]
 const ON_REST := [[TRAIL, 10, 0.55], [FERN, 5, 0.5], [THRIFT, 4, 0.45]]
-const TALL_CELLS := 8
 const MOST := 14
 ## How fast it runs outwards, in metres a second.
 const RUNS := 2.4
@@ -39,6 +38,11 @@ const FULL := 1.7
 ## And no patch reaches further than this.
 const WIDEST := 3.4
 const NIGHT_LIGHT := Color("a9b8ff")
+## Rows of crops stand this far apart, in heaped soil of this height and this width, and in a
+## row each kind needs so much room, in metres. The first of a row comes up first.
+const ROWS_APART := 0.72
+const HEAPED := Vector2(0.27, 0.085)
+const NEEDS := {WHEAT: 0.17, LEEK: 0.24, CABBAGE: 0.42}
 
 static var _all: Array[Growth] = []
 static var _cards: Array[ArrayMesh] = []
@@ -68,9 +72,20 @@ var by_night := false
 var asleep := false
 ## Its roots hold the wall that it grows on.
 var holds_wall := false
+## What a spell has said that comes up, as [plant, how many, how tall], and nothing else does.
+var own: Array = []
+## Those of `own` stand in so many rows that go this way, one kind to a row. Each plant comes
+## up so many seconds after the one before it.
+var rows := 0
+var along := Vector3.FORWARD
+var each := 0.1
+## How many times as big all of it is, in good soil.
+var bigger := 1.0
+var has_butterflies := true
 
 var _skin := ShaderMaterial.new()
 var _moss: ShaderMaterial
+var _soil := ShaderMaterial.new()
 var _sprouts_at := 0
 var _is_up := false
 var _now := 0.0
@@ -142,10 +157,12 @@ func _ready() -> void:
 
 func _sprout() -> void:
 	_is_up = true
-	var many := clampf(pow(reach / FULL, 2.0), 0.3, 3.0) if host == null else 1.0
+	var many := clampf(pow(reach / FULL, 2.0), 0.3, 3.0) if host == null and own.is_empty() else 1.0
 	var places: Array[Transform3D] = []
 	var customs: Array[Color] = []
-	for kind: Array in _what_grows():
+	if rows > 0:
+		_plant_in_rows(places, customs)
+	for kind: Array in _what_grows() if rows == 0 else []:
 		for n: int in ceili(int(kind[1]) * many):
 			if host:
 				_place_on_host(kind[0], float(kind[2]) * reach, places, customs)
@@ -161,7 +178,7 @@ func _sprout() -> void:
 			var part := cards(some.map(func(n: int) -> Transform3D: return places[n]), some.map(func(n: int) -> Color: return customs[n]), _skin, crossed)
 			part.top_level = host == null
 			add_child(part)
-	if host == null and _ground() == "paving":
+	if host == null and _ground() == "paving" and own.is_empty():
 		_add_moss()
 	if by_night:
 		_skin.set_shader_parameter("glow", 1.0)
@@ -171,7 +188,7 @@ func _sprout() -> void:
 	Matter.current.heated.connect(_on_heated)
 	Matter.current.doused.connect(_on_doused)
 	Matter.current.blown.connect(_on_blown)
-	if host == null and _ground() == "meadow" and normal.y > 0.7 and not Frost.slippery(global_position):
+	if has_butterflies and host == null and _ground() == "meadow" and normal.y > 0.7 and not Frost.slippery(global_position):
 		for n in 2 + int(lush or ash):
 			var butterfly := Butterfly.new()
 			butterfly.garden = self
@@ -235,7 +252,14 @@ func die_back(seconds := 3.0) -> void:
 	fade.tween_callback(queue_free)
 
 
+## What it counts as. Crops can be eaten.
+func grown_tags() -> Array:
+	return Reactions.tags("crops") if rows > 0 else ["plant"]
+
+
 func _what_grows() -> Array:
+	if own:
+		return own
 	if host:
 		match Tags.mostly(tags):
 			"wood":
@@ -299,7 +323,7 @@ func _place(cell: int, tall: float, places: Array[Transform3D], customs: Array[C
 				continue
 			at = hit.position - hit.normal * 0.01
 		# Tallest in the middle.
-		var size := tall * randf_range(0.75, 1.2) * (1.15 - 0.4 * far) * (1.25 if lush else 1.0)
+		var size := tall * bigger * randf_range(0.75, 1.2) * (1.15 - 0.4 * far) * (1.25 if lush else 1.0)
 		var turn := Basis(Vector3.UP, randf() * TAU)
 		var lies := 0.0
 		if cell == PAD:
@@ -315,11 +339,71 @@ func _place(cell: int, tall: float, places: Array[Transform3D], customs: Array[C
 				lies = 0.7
 			else:
 				turn = flat * Basis(Vector3.RIGHT, 0.55)
-		# The sheet's tall cells are half as wide as they are high.
-		var wide := size * (0.5 if cell < TALL_CELLS else 1.0)
+		var wide := size * shape_of(cell)
 		places.append(Transform3D(turn.scaled_local(Vector3(wide, size, wide)), at))
 		customs.append(Color(cell, (0.0 if at_once else on.length() / RUNS) + randf() * 0.15, lies, randf()))
 		return
+
+
+## How wide a cell of the sheet is for its height.
+static func shape_of(cell: int) -> float:
+	return 0.5 if cell < TRAIL or cell >= WHEAT and cell < CABBAGE else 1.0
+
+
+## Each in its place, on soil that is heaped up along the rows.
+func _plant_in_rows(places: Array[Transform3D], customs: Array[Color]) -> void:
+	var side := along.cross(Vector3.UP).normalized()
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_smooth_group(-1)
+	for row in rows:
+		var kind: Array = own[row % own.size()]
+		var middle := global_position + side * (row - (rows - 1) * 0.5) * ROWS_APART * sqrt(bigger)
+		_heap_up(tool, middle, side)
+		var apart := (NEEDS[kind[0]] as float) * sqrt(bigger)
+		var many := maxi(roundi(reach * 2.0 / apart), 1)
+		for n in many:
+			var at := middle + along * (n - (many - 1) * 0.5) * apart + side * randf_range(-0.03, 0.03)
+			var hit := Matter.current.ray(at + Vector3.UP * 0.7, at + Vector3.DOWN * 0.7, Matter.GROUND | Matter.BIG)
+			if hit.is_empty():
+				continue
+			var size := (kind[2] as float) * bigger * randf_range(0.88, 1.12)
+			var turn := Basis(Vector3.UP, randf() * TAU)
+			places.append(Transform3D(turn.scaled_local(Vector3(size * shape_of(kind[0]), size, size * shape_of(kind[0]))), hit.position + Vector3.UP * HEAPED.y * 0.7))
+			customs.append(Color(kind[0], (n * apart / (NEEDS[LEEK] as float)) * each + 0.12 + randf() * 0.08, 0.0, randf()))
+	tool.generate_normals()
+	var soil := MeshInstance3D.new()
+	soil.mesh = tool.commit()
+	_soil.shader = load("res://magic/tilled.gdshader")
+	_soil.set_shader_parameter("seed", randf() * 40.0)
+	soil.material_override = _soil
+	soil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(soil)
+
+
+## One row of heaped soil, which lies on the ground as that goes up and down. UV is in metres,
+## and UV2 says how far up the heap a corner is, and how far along the row.
+func _heap_up(tool: SurfaceTool, middle: Vector3, side: Vector3) -> void:
+	var steps := maxi(roundi(reach * 2.0 / 0.16), 2)
+	var before: Array[Vector3] = []
+	for n in steps + 1:
+		var here := middle + along * ((float(n) / steps) * 2.0 - 1.0) * (reach + 0.12)
+		# It thins out at both ends.
+		var full := clampf(minf(n, steps - n) * 0.5, 0.0, 1.0)
+		var row: Array[Vector3] = []
+		for across: Vector2 in [Vector2(-1.0, -0.2), Vector2(-0.5, 0.72), Vector2(0.0, 1.0), Vector2(0.5, 0.72), Vector2(1.0, -0.2)]:
+			var at := here + side * across.x * HEAPED.x * (0.55 + 0.45 * full) * randf_range(0.88, 1.12)
+			var hit := Matter.current.ray(at + Vector3.UP * 0.7, at + Vector3.DOWN * 0.7, Matter.GROUND | Matter.BIG)
+			var ground: float = hit.position.y if hit else at.y
+			row.append(Vector3(at.x, ground + across.y * HEAPED.y * full * randf_range(0.8, 1.2), at.z) - global_position)
+		if before:
+			for k in 4:
+				for corner: Array in [[before[k], k], [row[k], k], [before[k + 1], k + 1], [row[k], k], [row[k + 1], k + 1], [before[k + 1], k + 1]]:
+					var at: Vector3 = corner[0]
+					tool.set_uv(Vector2(at.x, at.z))
+					tool.set_uv2(Vector2(1.0 - absf((corner[1] as int) - 2.0) * 0.5, float(n) / steps))
+					tool.add_vertex(at)
+		before = row
 
 
 ## Finds a spot for one plant on the thing it grows from, pointing out of it.
@@ -342,7 +426,7 @@ func _place_on_host(cell: int, tall: float, places: Array[Transform3D], customs:
 	# It leans out of the face it grows from, but reaches for the light.
 	var up := (out * 0.9 + Vector3.UP * 0.8 + Vector3(randf(), randf(), randf()) * 0.3).normalized()
 	var size := tall * randf_range(0.7, 1.25) * (1.3 if lush else 1.0)
-	var wide := size * (0.5 if cell < TALL_CELLS else 1.0)
+	var wide := size * shape_of(cell)
 	var turn := Shapes.upright_on(up) * Basis(Vector3.UP, randf() * TAU)
 	places.append(Transform3D(turn.scaled_local(Vector3(wide, size, wide)), best))
 	customs.append(Color(cell, randf() * (0.1 if at_once else 0.7), 0.0, randf()))
@@ -414,6 +498,8 @@ func _physics_process(delta: float) -> void:
 	elif _frost > 0.0:
 		_frost -= delta / FROST_STAYS * (1.0 + Matter.FIRE_THAWS * Matter.current.warmth_at(global_position))
 		_skin.set_shader_parameter("frost", maxf(_frost, 0.0))
+	if rows > 0:
+		_soil.set_shader_parameter("grown", clampf(_now / 0.8, 0.0, 1.0) * minf(_size, 1.0))
 	if _moss:
 		_moss.set_shader_parameter("grown", clampf(_now / 1.1, 0.0, 1.0) * minf(_size, 1.0))
 		_moss.set_shader_parameter("wither", _wither)

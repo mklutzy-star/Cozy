@@ -1,6 +1,6 @@
 # What a spell leaves behind: research notes
 
-From 23 December 2026. Jullien asked that what a spell has left "reacts to new things aswell like lighting might cause lava puddle to explode that kind of thing think of more reactions", and then "Not just lava ok the other left over aswell". The magic thread wrote 112 of them (`magic-system/seven/leftovers.md` in the shared folder) and marked the best 16. These notes are what was looked up for building those 16. What the game does in the end is in `STATUS.md`, under "Magic".
+From 23 December 2026. Jullien asked that what a spell has left "reacts to new things aswell like lighting might cause lava puddle to explode that kind of thing think of more reactions", and then "Not just lava ok the other left over aswell". The magic thread wrote 112 of them (`magic-system/seven/leftovers.md` in the shared folder) and marked the best 16. These notes are what was looked up for building those 16, and then the rest of the 112. What the game does in the end is in `STATUS.md`, under "Magic".
 
 ## Fire on what is left
 
@@ -26,6 +26,18 @@ From 23 December 2026. Jullien asked that what a spell has left "reacts to new t
 - **Carts with sails** are real, and the record is 202.9 km an hour ([Wikipedia](https://en.wikipedia.org/wiki/Wind-powered_vehicle)). Ours is at 6 m a second, a run.
 - **A door of leaves.** Plants can be quick: a Venus flytrap shuts in about 0.1 seconds, and a mimosa folds more slowly, by the pressure of the water in it ([Wikipedia](https://en.wikipedia.org/wiki/Rapid_plant_movement)).
 - **Steps of mushrooms.** Bracket fungi grow out of a trunk in tiers. Dryad's saddle is up to 70 cm wide, in overlapping tiers of creamy ochre, and chicken of the woods is 10 to 40 cm, yellow and orange ([NHBS](https://www.nhbs.com/blog/the-nhbs-guide-to-uk-bracket-fungi)). A shelf of 60 cm to stand on is no bigger than the real thing.
+
+## The other lines on lava, mud, ice and snow
+
+- **A little volcano.** Where lava spatters out of an opening it piles up in lumps that stick to each other while they are hot. Such a cone, a hornito, has steep sides and can grow past 10 m ([Wikipedia](https://en.wikipedia.org/wiki/Hornito), [USGS picture](https://www.usgs.gov/media/images/steep-sided-spatter-cone)). So ours is built of flat lumps with dark seams, and what it spits out glues more on.
+- **Black glass.** Lava that cools too fast for crystals is obsidian: mostly black, smooth, with fresh faces that show reflections. People made mirrors of it, and it breaks in curved, sharp faces ([Geology.com](https://geology.com/rocks/obsidian.shtml)). A mirror that lies flat on the ground can't show what is round a corner, so ours rears up as it sets.
+- **Black soil.** Charred soil has the name of being rich, but a field study found no more growth from charcoal alone ([PMC](https://pmc.ncbi.nlm.nih.gov/articles/PMC5340941)). "Twice as big" is the game's own.
+- **A bog.** Nobody goes more than half under in quicksand, because a body is lighter than it. Pulling a foot out takes the force that lifts a medium car, and whoever waits floats up again ([Nature](https://www.nature.com/news/2005/050926/full/news050926-9.html)). So the detective sinks to the knees, wades slowly, and drowns never.
+- **A root of glass.** Fulgurites form at over 30,000 K, branch like roots, and go up to 15 m deep. They are smooth or bubbly inside, sandy outside, and white to black, with a brownish green where there is iron ([Wikipedia](https://en.wikipedia.org/wiki/Fulgurite)).
+- **Frost flowers.** Sap freezes, cracks the stem, and comes out as thin curled petals of ice. They are gone when the sun reaches them ([Wikipedia](https://en.wikipedia.org/wiki/Frost_flower)). On young ice there are others: feathery stars of 3 to 4 cm, in patches, in cold still air ([Wikipedia](https://en.wikipedia.org/wiki/Frost_flower_(sea_ice))). Ours have the curled ribbons of the first and stand on ice as the second do.
+- **A blizzard** is a wind of 30 miles an hour or more with less than 200 m of sight, and 10 miles an hour is enough to move snow ([Met Office](https://weather.metoffice.gov.uk/learn-about/weather/types-of-weather/snow/blizzard)).
+- **A snowball that rolls itself.** Snow rollers are real: wet loose snow over ice or powder, and wind or a slope to roll it. They go from a tennis ball to bigger than a car, and are often hollow ([Wikipedia](https://en.wikipedia.org/wiki/Snow_roller)).
+- **Snowdrops** are 7 to 15 cm tall, with two or three grey green leaves and one white bell with a green v ([Woodland Trust](https://woodlandtrust.org.uk/trees-woods-and-wildlife/plants/wild-flowers/snowdrop)). Ours are twice that, so that they are seen from where the camera is.
 
 ## How the pieces are made in Godot
 

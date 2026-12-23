@@ -32,6 +32,10 @@ var _scenes: Array[Array] = [
 	["Ice and lightning on what is left: a rail, footprints, a lamp, gold shells, fairy lights", _ice_and_lightning_on_what_is_left],
 	["The other four on what is left: a geyser, a whirlwind, sails, a compass", _wind_and_water_on_what_is_left],
 	["Nature on what is left: mushroom steps, and a door of leaves through a wall", _nature_on_what_is_left],
+	["Lava meets the other elements: it boils over, sparks, black stone, black glass, black soil, a volcano", _on_lava],
+	["Mud meets the other elements: a bog, dust, hard ground, a root of glass, a field", _on_mud],
+	["A sheet of ice meets the other elements: a flood, thick ice, a sweep, frost flowers, grit", _on_an_ice_sheet],
+	["Snow meets the other elements: a blizzard, blocks, snowdrops, a snowball", _on_snow],
 ]
 
 
@@ -1270,3 +1274,193 @@ func _go_through(door: LeafDoor) -> float:
 	_player.velocity = Vector3.ZERO
 	await _walk(door.global_basis.z, 2.6, 0.7)
 	return door.to_local(_player.global_position).z
+
+
+func _on_lava() -> void:
+	var at := await _mix(0, "touch fire earth")
+	await _wait(1.0)
+	var before := Mound.molten_at(at).wide
+	check(_lands("fire", at) == "Boils over", "Lava and fire: it boils over")
+	await _wait(1.6)
+	check(Mound.molten_at(at) != null and Mound.molten_at(at).wide > before * 1.6, "the pool is twice as wide (%.1f m, then %.1f m)" % [before, Mound.molten_at(at).wide if Mound.molten_at(at) else 0.0])
+	at = await _mix(1, "touch fire earth")
+	await _wait(1.0)
+	check(_lands("water", at) == "Black stone", "Lava and water: black stone")
+	await _wait(0.6)
+	check(Mound.molten_at(at) == null and Mound.at_spot(at) != null and Mound.at_spot(at).tags().has("stone"), "nothing of it is melted any more, and it is stone")
+	at = await _mix(2, "touch fire earth")
+	await _wait(1.0)
+	var fires := Matter.current.blazes.size()
+	check(_lands("air", at) == "Sparks", "Lava and air: sparks")
+	await _wait(2.6)
+	var lit := Matter.current.blazes.slice(fires)
+	check(lit.size() >= 3 and lit.all(func(one: Blaze) -> bool: return (one.global_position - at).dot(Cloud.WIND) > 0.0 and one.global_position.distance_to(at) < 9.0), "they light the meadow downwind of it, and nowhere else (%d fires)" % lit.size())
+	for blaze: Blaze in Matter.current.blazes.duplicate():
+		blaze.put_out()
+	at = await _mix(3, "touch fire earth")
+	await _wait(1.0)
+	check(_lands("ice", at) == "Black glass", "Lava and ice: black glass")
+	await _wait(1.0)
+	var glass := Left.at_spot(at, "black glass")
+	check(glass != null and Mound.molten_at(at) == null, "it stands there, and no lava is left")
+	if glass:
+		var face := glass.to_global(Vector3(0.0, 0.9, 0.0))
+		var hit := _hit(face + glass.global_basis.z * 0.6, face - glass.global_basis.z * 0.6)
+		check(not hit.is_empty() and Matter.current.tags_on(hit).has("glass"), "it is solid, and it is glass")
+	at = await _mix(4, "touch fire earth")
+	await _wait(1.0)
+	check(_lands("nature", at) == "Black soil", "Lava and nature: black soil")
+	await _wait(3.6)
+	check(Mound.molten_at(at) == null and Cover.bigger_at(at) == 2.0, "the lava has gone into the ground, and what grows there gets twice as big")
+	for blaze: Blaze in Matter.current.blazes.duplicate():
+		blaze.put_out()
+	await _wait(0.4)
+	_lands("nature", at)
+	await _wait(0.4)
+	check(Growth.at_spot(at) != null and Growth.at_spot(at).bigger == 2.0, "flowers that are sown there do")
+	at = await _mix(5, "touch fire earth")
+	await _wait(1.0)
+	fires = Matter.current.blazes.size()
+	check(_lands("earth", at) == "Little volcano", "Lava and earth: a little volcano")
+	await _wait(4.2)
+	var cone: Volcano = null
+	for mound in Mound.all:
+		if mound is Volcano:
+			cone = mound
+	check(cone != null and cone.tall > 0.6 and cone.is_molten, "it stands there, and there is lava in it")
+	check(Matter.current.blazes.size() > fires, "what it spits out lights the grass (%d fires)" % (Matter.current.blazes.size() - fires))
+	if cone:
+		_lands("water", cone.global_position)
+		await _wait(0.6)
+		check(not cone.is_molten, "water puts it out")
+
+
+func _on_mud() -> void:
+	var at := await _mix(6, "touch water earth")
+	await _wait(1.6)
+	check(_wet_at(at, true) >= 20, "Mud lies in one piece (in %d of 24 places)" % _wet_at(at, true))
+	var jug := _put("jug", at + Vector3(0.5, 0.0, -0.4))
+	await _wait(0.4)
+	var lay := jug.global_position.y
+	check(_lands("water", at) == "Bog", "Mud and water: a bog")
+	await _wait(3.4)
+	check(Left.at_spot(at, "bog") != null and jug.global_position.y < lay - 0.1, "a jug goes down in it (%.2f m)" % (lay - jug.global_position.y))
+	_player.global_position = at + Vector3(-0.4, 0.1, 0.4)
+	_player.velocity = Vector3.ZERO
+	await _wait(2.8)
+	check(Bog.depth_at(_player.global_position) > 0.35, "and so does whoever stands in it (%.2f m)" % Bog.depth_at(_player.global_position))
+	var stood := _player.global_position
+	await _walk(Vector3(0, 0, 1), 0.7)
+	var went := stood.distance_to(_player.global_position)
+	check(went > 0.05 and went < 0.9, "who gets on slowly (%.2f m)" % went)
+	check(_lands("earth", at) == "Firm ground", "Bog and earth: firm ground")
+	await _wait(1.6)
+	check(Left.at_spot(at, "bog") == null and jug.global_position.y > lay - 0.06 and not jug.freeze, "everything is up again (%.2f m)" % (jug.global_position.y - lay))
+	Matter.current.remove(jug)
+	at = await _mix(7, "touch water earth")
+	await _wait(1.6)
+	check(_lands("air", at) == "Dry dust", "Mud and air: dry dust")
+	await _wait(1.0)
+	check(_wet_at(at, true) == 0, "nothing of the mud is left (in %d of 24 places)" % _wet_at(at, true))
+	at = await _mix(8, "touch water earth")
+	await _wait(1.6)
+	check(_lands("ice", at) == "Hard ground", "Mud and ice: hard ground")
+	await _wait(1.0)
+	check(Matter.current.water.is_hard_mud(at) and not Frost.slippery(at), "it has frozen, and nobody slips on it")
+	at = await _mix(9, "touch water earth")
+	await _wait(1.6)
+	check(_lands("lightning", at) == "Glass root", "Mud and lightning: a root of glass")
+	await _wait(0.6)
+	var roots := Matter.current.things.filter(func(thing: Thing) -> bool: return thing.id == "glass_root")
+	check(roots.size() == 1 and (roots[0] as Thing).freeze and (roots[0] as Thing).facts.tags.has("glass"), "it is in the ground")
+	if roots:
+		var its: Thing = roots[0]
+		Inventory.current.take(its)
+		check(Inventory.current.slots.has(its) and not its.freeze, "and comes out when it is taken")
+		Inventory.current.lose(its)
+	at = await _mix(10, "touch water earth")
+	await _wait(1.6)
+	check(_lands("nature", at) == "Field", "Mud and nature: a field")
+	await _wait(1.0)
+	var field := Growth.at_spot(at)
+	check(field != null and field.rows == 3 and field.grown_tags().has("food") and _wet_at(at, true) == 0, "three rows of what can be eaten stand where the mud was")
+
+
+func _on_an_ice_sheet() -> void:
+	var at := await _mix(0, "touch water ice")
+	await _wait(1.4)
+	check(_lands("fire", at) == "Flood", "Ice sheet and fire: a flood")
+	await _wait(1.4)
+	check(_hard_at(at) == 0 and _wet_at(at) > 4, "all of it is water (%d hard, %d wet)" % [_hard_at(at), _wet_at(at)])
+	at = await _mix(1, "touch water ice")
+	await _wait(1.4)
+	check(_lands("water", at) == "Thick ice", "Ice sheet and water: thick ice")
+	await _wait(0.8)
+	check(_hard_at(at) == 24, "it is hard all over (in %d of 24 places)" % _hard_at(at))
+	at = await _mix(2, "touch water ice")
+	await _wait(1.4)
+	var jug := _put("jug", at + Vector3(0.1, 0.0, -0.3))
+	await _wait(0.4)
+	var lay := jug.global_position
+	check(_lands("air", at) == "Swept clean", "Ice sheet and air: swept clean")
+	await _wait(1.6)
+	check(not GroundActs.is_over_ice(jug.global_position) and lay.distance_to(jug.global_position) > 0.6, "a jug slides off it (%.1f m)" % lay.distance_to(jug.global_position))
+	check(jug.physics_material_override.friction > 0.1, "and lies on the grass as before")
+	Matter.current.remove(jug)
+	at = await _mix(3, "touch water ice")
+	await _wait(1.4)
+	check(_lands("nature", at) == "Frost flowers", "Ice sheet and nature: frost flowers")
+	await _wait(1.0)
+	check(Left.at_spot(at, "frost flowers") != null, "they are open")
+	at = await _mix(4, "touch water ice")
+	await _wait(1.4)
+	check(_lands("earth", at) == "Grit", "Ice sheet and earth: grit")
+	await _wait(1.4)
+	_player.global_position = at + Vector3(0.0, 0.1, 0.5)
+	_player.velocity = Vector3.ZERO
+	await _wait(0.3)
+	await _walk(Vector3(0, 0, -1), 0.3)
+	check(Cover.at_spot(at, "sand") != null and _hard_at(at) > 12 and _player.velocity.length() < 0.3, "sand lies on it, and who walks there stops at once (%.1f m a second)" % _player.velocity.length())
+
+
+func _on_snow() -> void:
+	var at := await _mix(5, "touch air ice")
+	await _wait(3.4)
+	_player.global_position = at + Vector3(0.0, 0.2, 0.9)
+	await _walk(Vector3(0, 0, -1), 0.8, 0.5)
+	var snow := Cover.at_spot(at, "snow")
+	check(snow != null and not snow._steps.is_empty(), "Snow keeps footprints")
+	check(_lands("air", at) == "Blizzard", "Snow and air: a blizzard")
+	await _wait(0.4)
+	check(Cloud.all.any(func(cloud: Cloud) -> bool: return cloud.what == "blizzard"), "it blows")
+	snow = Cover.at_spot(at, "snow")
+	check(snow != null and snow._steps.is_empty(), "the snow stays, and the footprints are gone")
+	at = await _mix(6, "touch air ice")
+	await _wait(3.4)
+	check(_lands("ice", at) == "Snow blocks", "Snow and ice: snow blocks")
+	await _wait(2.4)
+	var blocks := Matter.current.things.filter(func(thing: Thing) -> bool: return thing.id == "snow_block")
+	var high := 0.0
+	for block: Thing in blocks:
+		high = maxf(high, block.global_position.y - at.y)
+	check(blocks.size() == 6 and high > 0.4 and Cover.at_spot(at, "snow") == null, "six of them, three high, out of the snow that lay there (%d, %.2f m)" % [blocks.size(), high])
+	Matter.current.heat(blocks[0])
+	await _wait(2.4)
+	check(not is_instance_valid(blocks[0]) or not (blocks[0] as Thing).is_inside_tree(), "one melts by a fire")
+	at = await _mix(7, "touch air ice")
+	await _wait(3.4)
+	check(_lands("nature", at) == "Snowdrops", "Snow and nature: snowdrops")
+	await _wait(1.0)
+	check(Growth.at_spot(at) != null and Cover.at_spot(at, "snow") != null, "they stand in the snow")
+	at = await _mix(8, "touch air ice")
+	await _wait(3.4)
+	var jug := _put("jug", at + Vector3(0.0, 0.0, -1.7))
+	await _wait(0.3)
+	var lay := jug.global_position
+	check(_lands("earth", at) == "Snowball", "Snow and earth: a snowball")
+	await _wait(0.5)
+	var balls := _town.find_children("*", "Snowball", true, false)
+	check(balls.size() == 1 and Cover.at_spot(at, "snow") == null, "it has taken all the snow")
+	await _wait(2.5)
+	check(balls.size() == 1 and is_instance_valid(balls[0]) and (balls[0] as Node3D).global_position.distance_to(at) > 2.0, "it rolls off (%.1f m)" % ((balls[0] as Node3D).global_position.distance_to(at) if balls and is_instance_valid(balls[0]) else 0.0))
+	check(lay.distance_to(jug.global_position) > 0.3 or not jug.is_inside_tree(), "and the jug that was in its way went with it, or was pushed off")

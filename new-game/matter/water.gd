@@ -226,6 +226,12 @@ func is_frozen(at: Vector3) -> bool:
 	return _frozen.has(_square_at(at))
 
 
+## Mud that has frozen: it bears whoever walks on it, isn't slippery, and keeps its prints.
+func is_hard_mud(at: Vector3) -> bool:
+	var n := _square_at(at)
+	return _is_mixed and _frozen.has(n) and _soil[n] > _depth[n] * MUDDY
+
+
 ## How much of the water here is ink, and how much is soil.
 func tint_at(at: Vector3) -> Vector2:
 	var n := _square_at(at)
@@ -306,8 +312,9 @@ func freeze(at: Vector3, reach: float, seconds: float, only_new := false) -> int
 
 
 ## Fills up a round patch of ground until water lies so deep everywhere in it, whether it is
-## a hump or a hollow. It is for a sheet of ice, which freezes before anything can run off.
-func fill_in(at: Vector3, reach: float, deep: float) -> void:
+## a hump or a hollow. It is for a sheet of ice, which freezes before anything can run off, and
+## for mud, which is too thick to run.
+func fill_in(at: Vector3, reach: float, deep: float, tint := Vector2.ZERO) -> void:
 	var out := ceili(reach / SIDE)
 	var middle := Vector2i(floori(at.x / SIDE), floori(at.z / SIDE))
 	for x in range(-out, out + 1):
@@ -320,7 +327,7 @@ func fill_in(at: Vector3, reach: float, deep: float) -> void:
 				continue
 			var lies := depth_at(hit.position)
 			if lies < deep:
-				_add_to_ground(hit.position, (deep - lies) * AREA * 1000.0, not (hit.collider.collision_layer & Matter.GROUND))
+				_add_to_ground(hit.position, (deep - lies) * AREA * 1000.0, not (hit.collider.collision_layer & Matter.GROUND), tint)
 
 
 ## Where there is ice this near to a place.
@@ -365,13 +372,18 @@ func _thaw(seconds: float) -> void:
 		if _frozen[n] < THAWS_OVER:
 			_stir(n)
 		if _frozen[n] <= 0.0:
-			_frozen.erase(n)
-			for way in 4:
-				_links[way][n] = UNKNOWN
-				var other: int = _index.get(_where[n] + Vector3i(WAYS[way].x, 0, WAYS[way].y), -1)
-				if other >= 0:
-					_links[way ^ 1][other] = UNKNOWN
-					_stir(other)
+			_let_go(n)
+
+
+## It is ice no more, and can run again.
+func _let_go(n: int) -> void:
+	_frozen.erase(n)
+	for way in 4:
+		_links[way][n] = UNKNOWN
+		var other: int = _index.get(_where[n] + Vector3i(WAYS[way].x, 0, WAYS[way].y), -1)
+		if other >= 0:
+			_links[way ^ 1][other] = UNKNOWN
+			_stir(other)
 
 
 ## What comes to lie here now lies so many times as long as it would by itself.
@@ -417,7 +429,7 @@ func push_drops(centre: Vector3, reach: float, wind: Vector3) -> void:
 			_drop_speed[n] += wind
 
 
-## Litres of water, of mud and of ice that lie within reach of a spot.
+## Litres of water, of mud and of ice that lie within reach of a spot. Mud is mud, hard or not.
 func lies_near(at: Vector3, reach: float) -> Vector3:
 	var sum := Vector3.ZERO
 	var out := ceili(reach / SIDE)
@@ -429,10 +441,10 @@ func lies_near(at: Vector3, reach: float) -> Vector3:
 			if n < 0 or _depth[n] < SEEN:
 				continue
 			var litres := _depth[n] * AREA * 1000.0
-			if _frozen.has(n):
-				sum.z += litres
-			elif _is_mixed and _soil[n] > _depth[n] * MUDDY:
+			if _is_mixed and _soil[n] > _depth[n] * MUDDY:
 				sum.y += litres
+			elif _frozen.has(n):
+				sum.z += litres
 			else:
 				sum.x += litres
 	return sum
@@ -455,7 +467,9 @@ func take_mud(at: Vector3, reach: float) -> Dictionary[Vector2i, Vector2]:
 	var taken: Dictionary[Vector2i, Vector2] = {}
 	for where: Vector3i in _index:
 		var n := _index[where]
-		if _depth[n] > SEEN and not _frozen.has(n) and _soil[n] > _depth[n] * MUDDY and _middle(n).distance_to(at) < reach:
+		if _depth[n] > SEEN and _soil[n] > _depth[n] * MUDDY and _middle(n).distance_to(at) < reach:
+			if _frozen.has(n):
+				_let_go(n)
 			taken[Vector2i(where.x, where.z)] = Vector2(_ground[n], _depth[n])
 			soaked += _depth[n] * AREA * 1000.0
 			_depth[n] = 0.0

@@ -488,7 +488,7 @@ func _keep_in_world(thing: Thing, delta: float) -> void:
 	if _island == null:
 		return
 	var ground := _island.height_at(at.x, at.z)
-	if at.y < ground - 0.3 and at.y > -20.0 and ground > 0.0:
+	if not thing.freeze and at.y < ground - 0.3 and at.y > -20.0 and ground > 0.0:
 		thing.global_position.y = ground + 0.05
 		thing.linear_velocity = Vector3.ZERO
 	# The tide brings lost things back to where they came from.

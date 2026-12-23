@@ -27,7 +27,9 @@ void fragment() {
 	float beat = 0.5 + 0.5 * sin(stepped(TIME, 8.0) * 1.6 + noise(at * 0.8) * 9.0);
 	float glow = hot * (0.34 + 0.07 * beat) - crack;
 	float lumps = noise(at * 3.1);
-	vec3 crust = lumps > 0.62 ? vec3(0.33, 0.29, 0.28) : (lumps > 0.35 ? vec3(0.25, 0.215, 0.21) : vec3(0.18, 0.15, 0.155));
+	// The plates of its crust: black, a little lighter in the middle, with a dark seam between.
+	vec3 crust = lumps > 0.64 ? vec3(0.235, 0.225, 0.235) : (lumps > 0.38 ? vec3(0.175, 0.165, 0.175) : vec3(0.125, 0.115, 0.125));
+	crust = crack < 0.07 ? vec3(0.07, 0.062, 0.07) : (crack > 0.42 && lumps > 0.5 ? vec3(0.30, 0.29, 0.295) : crust);
 	vec3 shine = vec3(0.0);
 	if (glow > 0.0) {
 		float heat = glow * 3.2 + hot * 0.35;

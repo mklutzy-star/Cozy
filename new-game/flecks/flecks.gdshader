@@ -17,6 +17,9 @@ render_mode unshaded, cull_disabled, shadows_disabled, skip_vertex_transform;
 const float PIXEL = 0.04;
 /// Flecks this far apart in depth are on the same grid.
 const float SLAB = 2.0;
+/// Nearer to the eye than this they get smaller, so that none is ever seen bigger than from
+/// here, and nothing that flies past the camera hides what is going on.
+const float NEAR = 2.4;
 
 const int PICTURE = 15;
 /// A square that is lit from above. The pictures come after it.
@@ -45,6 +48,8 @@ instance uniform vec3 going = vec3(0.0);
 instance uniform vec3 far_end = vec3(0.0, 0.0, 1.0);
 instance uniform float born = 0.0;
 instance uniform float ends = 1000000.0;
+/// By then the last of it is gone, however long it would have lived.
+instance uniform float all_gone = 1000000.0;
 
 /// How many pixels wide, its picture, its tone and its row.
 varying flat vec4 look;
@@ -186,7 +191,12 @@ void vertex() {
 	// What it leaves behind stays where it was, while the effect itself moves on.
 	at -= going * max(now - born - begins - turn * lives, 0.0) * step(0.0001, dot(going, going));
 
-	float wide = floor(mix(COLOR.x, COLOR.y, age) + 0.5);
+	vec3 world = middle + at;
+	float small = clamp((all_gone - now) * 3.0, 0.0, 1.0);
+	if ((kind & LIES) == 0) {
+		small *= clamp(-(VIEW_MATRIX * vec4(world, 1.0)).z / NEAR, 0.0, 1.0);
+	}
+	float wide = floor(mix(COLOR.x, COLOR.y, age) * small + 0.5);
 	if ((kind & BOLT) != 0 && int(clock * drawings + 0.01) % 2 == 1) {
 		wide = max(wide - 1.0, 1.0);
 	}
@@ -209,7 +219,6 @@ void vertex() {
 	float size = wide * PIXEL;
 	spot = VERTEX.xy + 0.5;
 	spot.y = 1.0 - spot.y;
-	vec3 world = middle + at;
 	if (is_solid) {
 		float tumble = min(t, lands) * (4.0 + own * 9.0) + own * 40.0;
 		vec3 axis = normalize(dice3(id, 7.7) + vec3(0.001));

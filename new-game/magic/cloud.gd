@@ -4,8 +4,11 @@ extends Node3D
 ## of sand or pollen. It stands over a place on the ground, the wind takes it along, and
 ## it does its one thing to whatever is under it or in it.
 
-## What each counts as for the next element, by its name in elements.json.
-const IS := {"rain cloud": "rain cloud", "storm cloud": "storm cloud", "steam": "steam", "snow cloud": "snow", "sandstorm": "sandstorm", "pollen": "pollen"}
+## What each counts as for the next element, by its name in elements.json. One that isn't in
+## here is only seen, and nothing meets it.
+const IS := {"rain cloud": "rain cloud", "storm cloud": "storm cloud", "steam": "steam", "snow cloud": "snow", "blizzard": "snow", "sandstorm": "sandstorm", "pollen": "pollen"}
+## Those that are drawn as something else than their name.
+const LOOKS := {"dust": "steam, steam as sand"}
 const MOST := 12
 ## Which way the wind blows, as the trees of the island lean, and how fast it takes a cloud
 ## along, in metres a second. A gust adds this much of its own speed.
@@ -14,7 +17,9 @@ const DRIFTS := 0.35
 const BLOWN := 0.14
 const FASTEST := 3.0
 ## Nobody sees who stands in one of these.
-const HIDES: Array[String] = ["steam", "sandstorm"]
+const HIDES: Array[String] = ["steam", "sandstorm", "blizzard"]
+## How far a blizzard of the usual size reaches from its middle, in metres.
+const STORM_IS_WIDE := 2.0
 ## Litres a second that rain brings, in so many drops.
 const RAINS := 1.0
 const DROPS := 14
@@ -72,7 +77,7 @@ static func over(at: Vector3) -> Cloud:
 	for cloud in all:
 		var off := at - cloud.global_position
 		var away := Vector2(off.x, off.z).length()
-		if not cloud._going and away < cloud.reach and off.y > -1.0 and off.y < 4.0 and away < nearest:
+		if IS.has(cloud.what) and not cloud._going and away < cloud.reach and off.y > -1.0 and off.y < 4.0 and away < nearest:
 			nearest = away
 			found = cloud
 	return found
@@ -84,7 +89,7 @@ func _ready() -> void:
 	if all.size() > MOST:
 		all[0].finish()
 	_by_itself = drift
-	_shown = Flecks.lasting(what, global_position, big)
+	_shown = Flecks.lasting(LOOKS.get(what, what) as String, global_position, big, WIND)
 	add_child(_shown)
 	if what == "storm cloud":
 		_glow = Glow.new(LineMarks.color("lightning"), 0.0, 7.0)
@@ -144,6 +149,8 @@ func _physics_process(delta: float) -> void:
 			_stick()
 		"steam":
 			_open_letters()
+		"blizzard":
+			_snow_under()
 	if HIDES.has(what) and caster and _is_in(caster.global_position):
 		caster.veiled = 0.2
 
@@ -247,3 +254,13 @@ func _open_letters() -> void:
 	for thing in Matter.current.things:
 		if thing.is_inside_tree() and (thing.facts.tags as Array).has("paper") and _is_in(thing.middle()):
 			thing.damp = maxf(thing.damp, 5.0)
+
+
+## New snow falls into every print that somebody makes in the meantime.
+func _snow_under() -> void:
+	if _since < SOAKS_EVERY:
+		return
+	_since = 0.0
+	for cover in Cover.all:
+		if cover.what == "snow" and cover.global_position.distance_to(global_position) < cover.reach + reach:
+			cover.refresh(cover.stays)

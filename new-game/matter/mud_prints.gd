@@ -1,7 +1,7 @@
 class_name MudPrints
 extends MultiMeshInstance3D
 ## The footprints in mud. Each of them stays until the mud is gone from there, or water has
-## come to it and washed it away.
+## come to it and washed it away. While the mud is frozen, nothing changes them.
 
 const MOST := 160
 ## Seconds between two looks at whether there is still mud, and to fade.
@@ -85,7 +85,8 @@ func _physics_process(delta: float) -> void:
 	if _places.is_empty() or _since < LOOKS:
 		return
 	for n in range(_places.size() - 1, -1, -1):
-		_left[n] = 1.0 if _water.is_mud(_places[n].origin) else _left[n] - _since
+		var at := _places[n].origin
+		_left[n] = 1.0 if _water.is_mud(at) or _water.is_hard_mud(at) else _left[n] - _since
 		if _left[n] <= 0.0:
 			_places.remove_at(n)
 			_sides.remove_at(n)

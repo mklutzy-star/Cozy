@@ -384,7 +384,7 @@ func _add_crown(places: Array[Transform3D], customs: Array[Color], dice: RandomN
 		var tall: float = {Growth.GRASS: 0.4, Growth.FERN: 0.48, Growth.BLUEBELL: 0.46, Growth.DAISY: 0.38, Growth.THRIFT: 0.34}[cell] * dice.randf_range(0.85, 1.15)
 		var at := Vector3(on.x, on.y, dice.randf_range(-0.36, 0.36) * ARCH.z)
 		var leans := Basis(Vector3.BACK, (turn - PI / 2.0) * 0.45) * Basis(Vector3.UP, dice.randf_range(-0.9, 0.9))
-		places.append(Transform3D(leans.scaled_local(Vector3(tall * (0.5 if cell < Growth.TALL_CELLS else 1.0), tall, 1.0)), at))
+		places.append(Transform3D(leans.scaled_local(Vector3(tall * Growth.shape_of(cell), tall, 1.0)), at))
 		customs.append(Color(cell, 0.0, 0.0, dice.randf()))
 	for side: float in [-1.0, 1.0]:
 		# Ivy hangs down over its shoulders.
@@ -409,7 +409,7 @@ func _add_leaf(cell: int, at: Vector3, tall: float, roll: float, out: float, dow
 
 ## One that stands there.
 func _add_plant(cell: int, at: Vector3, tall: float, roll: float, down: float, places: Array[Transform3D], customs: Array[Color], dice: RandomNumberGenerator) -> void:
-	var across := tall * (0.5 if cell < Growth.TALL_CELLS else 1.0)
+	var across := tall * Growth.shape_of(cell)
 	places.append(Transform3D(Basis(Vector3.BACK, roll).scaled_local(Vector3(across, tall, 1.0)), at))
 	customs.append(Color(cell, down, 0.0, dice.randf()))
 

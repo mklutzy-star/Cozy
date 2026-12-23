@@ -5,17 +5,20 @@ extends RefCounted
 ## Each takes a place and an act with its numbers worked out, as in Acts, and gives back
 ## whether it found anything to do.
 
-## What is thrown is seen as this.
-const LOOKS := {"lava": "lava lump"}
+## What can be thrown: how each of it looks, how big the hit is drawn, how far round it lights
+## what it lands on, for what share of the usual time, and how big those fires are.
+const LUMPS := {
+	"lava": {looks = "lava lump", hits = 0.75, reach = 0.25, lasts = 0.4, fires = 1.0},
+	"sparks": {looks = "ember", hits = 0.4, reach = 0.12, lasts = 0.25, fires = 0.5},
+}
+## What the wind takes flies no further to either side of its way than this.
+const BESIDE := 0.6
 ## A lump that goes only a little way is in the air for the first of these, and one that goes
 ## seven metres for the last, in seconds.
 const IN_THE_AIR := Vector2(0.7, 1.5)
 const FAR := 7.0
 ## No lump comes nearer to the detective than this, in metres.
 const CLEAR := 0.75
-## A lump lights what it lands on as Fire does, but it is small and burns this much shorter.
-const LUMP := 0.25
-const LUMP_LASTS := 0.4
 ## Seconds that a fire takes to get through the foot of a beanstalk.
 const BURNS_THROUGH := 0.7
 ## Ground this much higher or lower than where they start from is another floor, or a roof.
@@ -25,7 +28,13 @@ const LEVEL := 2.5
 # --- Thrown ---------------------------------------------------------------------------------
 
 ## So many lumps fly off all round, no further than `far`. Where one lands, `then` happens.
+## With `every` it is a volcano that throws them, again and again.
 static func throw_it(spot: Acts.Spot, with: Dictionary) -> bool:
+	if with.has("every"):
+		var cone := spot.raised as Volcano
+		if cone:
+			cone.keep_throwing(spot, with)
+		return cone != null
 	var many: Variant = with.many
 	var count := randi_range(roundi(many[0] as float), roundi(many[1] as float)) if many is Array else roundi(many as float)
 	if with.what == "lava":
@@ -33,6 +42,8 @@ static func throw_it(spot: Acts.Spot, with: Dictionary) -> bool:
 	var turned := randf() * TAU
 	for n in count:
 		var way := turned + TAU * (n + randf_range(-0.3, 0.3)) / count
+		if with.get("way", "") == "wind":
+			way = Vector2(Cloud.WIND.x, Cloud.WIND.z).angle() + randf_range(-BESIDE, BESIDE)
 		var far := (with.far as float) * sqrt(randf_range(0.2, 1.0))
 		_throw_one(spot, with, _past_the_caster(spot, way, far), far)
 	return true
@@ -81,7 +92,7 @@ static func _throw_one(spot: Acts.Spot, with: Dictionary, way: float, far: float
 		going.past = [spot.caster.get_rid()]
 	var lump := Flight.new()
 	lump.going = going
-	lump.looks = LOOKS[with.what]
+	lump.looks = LUMPS[with.what].looks
 	lump.landed.connect(func(hit: Dictionary, its_way: Vector3) -> void: _comes_down(spot, with, hit, its_way))
 	spot.world.add_child(lump)
 
@@ -90,15 +101,17 @@ static func _throw_one(spot: Acts.Spot, with: Dictionary, way: float, far: float
 static func _comes_down(spot: Acts.Spot, with: Dictionary, hit: Dictionary, way: Vector3) -> void:
 	if not is_instance_valid(spot.world):
 		return
+	var its: Dictionary = LUMPS[with.what]
 	var there := spot.moved(hit)
 	there.way = way
-	there.reach = LUMP
+	there.reach = its.reach
 	there.hard = 0
-	there.long = spot.long * LUMP_LASTS
+	there.long = spot.long * (its.lasts as float)
+	there.fires = its.fires
 	if there.tags.has("water") or there.tags.has("wet"):
 		there.show(Flecks.burst("hiss", there.at, 0.5))
 	else:
-		there.show(Flecks.burst("hit " + (with.then as String), there.at, 0.75, there.normal))
+		there.show(Flecks.burst("hit " + (with.then as String), there.at, its.hits, there.normal))
 	Acts.then(with.then, there)
 
 
@@ -114,7 +127,7 @@ static func push(spot: Acts.Spot, with: Dictionary) -> bool:
 		"round":
 			return Whirlwind.let_down(spot, with)
 		"aim":
-			return _push_this(spot, with)
+			return GroundActs.sweep(spot, with) if with.get("what", "") == "loose" else _push_this(spot, with)
 	return false
 
 
@@ -156,14 +169,22 @@ static func put(spot: Acts.Spot, with: Dictionary) -> bool:
 			if GoldShell.grow_round(spot):
 				return true
 			spot.say("Nothing is in the pollen", "Whoever stands in it keeps their shape in gold.")
+		"glass root":
+			return GroundActs.glass_root(spot)
+		"snow block":
+			return GroundActs.snow_blocks(spot, with)
+		"snowball":
+			return GroundActs.snowball(spot, with)
 	return false
 
 
 ## What becomes of the footprints there.
 static func prints(spot: Acts.Spot, with: Dictionary) -> bool:
 	if with.how == "keep":
-		# Those in mud that has been baked are in the brick already.
-		return Left.at_spot(spot.at, "brick") != null
+		# Those in mud that has been baked are in the brick already, and frozen mud keeps its own.
+		return Left.at_spot(spot.at, "brick") != null or Matter.current.water.is_hard_mud(spot.at)
+	if with.how == "wipe":
+		return GroundActs.wipe_prints(spot, with.reach)
 	var snow := Cover.at_spot(spot.at, "snow")
 	if snow == null:
 		return false

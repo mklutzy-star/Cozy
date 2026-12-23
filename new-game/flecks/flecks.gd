@@ -161,12 +161,17 @@ func turn(way: Quaternion) -> void:
 		drawn.set_instance_shader_parameter("turned", Vector4(way.x, way.y, way.z, way.w))
 
 
-## No new squares from now on. Those that are there live out their time.
-func finish() -> void:
+## No new squares from now on. Those that are there live out their time, or are gone after
+## so many seconds.
+func finish(within := INF) -> void:
 	if lasts == INF:
 		for drawn in _parts:
 			drawn.set_instance_shader_parameter("ends", now)
 		lasts = now - _born + _longest
+	if now - _born + within < lasts:
+		for drawn in _parts:
+			drawn.set_instance_shader_parameter("all_gone", now + within)
+		lasts = now - _born + within
 
 
 # --- How the squares are made ---------------------------------------------------------------
