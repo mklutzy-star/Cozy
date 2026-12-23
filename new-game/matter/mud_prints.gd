@@ -22,20 +22,6 @@ func _init(water: Water) -> void:
 	multimesh.visible_instance_count = 0
 
 
-## Prints that stay as they are, in something else than mud. `tones` are what they are drawn
-## in: the sole, its nails, the side that catches the sun and the side that doesn't.
-static func kept(places: Array[Transform3D], sides: Array[int], tones: Array[Color]) -> MultiMeshInstance3D:
-	var made := MultiMeshInstance3D.new()
-	_lay_out(made, places.size())
-	var paint := made.material_override as ShaderMaterial
-	for n in 4:
-		paint.set_shader_parameter(["sole_tone", "nail_tone", "lit_tone", "dark_tone"][n], tones[n])
-	for n in places.size():
-		made.multimesh.set_instance_transform(n, places[n])
-		made.multimesh.set_instance_custom_data(n, Color(sides[n], 1.0, 0, 0))
-	return made
-
-
 static func _lay_out(on: MultiMeshInstance3D, count: int) -> void:
 	on.top_level = true
 	on.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -86,7 +72,7 @@ func _physics_process(delta: float) -> void:
 		return
 	for n in range(_places.size() - 1, -1, -1):
 		var at := _places[n].origin
-		_left[n] = 1.0 if _water.is_mud(at) or _water.is_hard_mud(at) else _left[n] - _since
+		_left[n] = 1.0 if _water.is_mud(at) else _left[n] - _since
 		if _left[n] <= 0.0:
 			_places.remove_at(n)
 			_sides.remove_at(n)

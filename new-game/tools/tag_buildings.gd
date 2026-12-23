@@ -35,7 +35,7 @@ var _boxes: Dictionary[Vector3i, PackedInt32Array] = {}
 func _initialize() -> void:
 	var all := {}
 	var world := (load("res://main.tscn") as PackedScene).instantiate()
-	for building in Matter.BUILDINGS:
+	for building in BuildingTags.BUILDINGS:
 		var model := world.get_node(building) as Node3D
 		for body: StaticBody3D in model.find_children("*_solid", "StaticBody3D", true, false):
 			all[String(body.name)] = _tag(model, body)

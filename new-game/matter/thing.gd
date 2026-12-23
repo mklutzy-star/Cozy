@@ -17,36 +17,22 @@ var skin: ShaderMaterial
 var home := Vector3.ZERO
 
 var count := 1
-var dips := 0
 var litres := 0.0
-## How much of what it holds is ink, and how much is soil, each from 0 to 1.
-var tint := Vector2.ZERO
+## How much of what it holds is soil, from 0 to 1.
+var muddy := 0.0
 var leaking := false
 var lit := false
 var wet_for := 0.0
 var soil_water := 0.0
 ## Water on its way out, until there is enough for a drop.
 var dribble := 0.0
-## Words that replace the usual description.
-var note := ""
 ## Seconds that it burns for, or 0 if it doesn't burn, and seconds beside a flame until it
 ## catches. Both go by what it mostly is, and so does how tall its flame is.
 var burns_for := 0.0
 var catches_after := 1.0
-## Hard frost has gone right through it. While it is frozen, a blast breaks it.
-var brittle := false
-## Clear ice is all round it. See IceCoat.
-var iced := false
-## A picture for its slot, if it isn't one of the usual things.
-var picture: Texture2D
-var bloomed := false
 ## Seconds spent next to a flame, then seconds spent burning.
 var heat := 0.0
 var burning := -1.0
-## How its flame looks, as Flame has it.
-var flame_kind := ""
-## Seconds that neither wind nor water can put its fire out.
-var fire_kept := 0.0
 var adrift := 0.0
 ## Seconds left of being wet, red-hot, or stuck fast.
 var damp := 0.0
@@ -61,9 +47,6 @@ var fire_near := Vector3.ZERO
 var cold_for := Matter.STAYS_FROZEN
 ## Seconds left of looking wet, once the frost has gone.
 var sheen := 0.0
-## Where it was last picked up, and what happened there, for whoever asks its memory.
-var came_from := Vector3.INF
-var story := ""
 
 var _flame: Flame
 var _flame_tall := 0.0
@@ -80,7 +63,6 @@ func set_up(item: String, its_facts: Dictionary) -> void:
 	facts = its_facts.duplicate()
 	name = item.to_pascal_case()
 	count = facts.get("count", 1)
-	dips = facts.get("dips", 0)
 	collision_layer = Matter.BIG if facts.has("big") else Matter.SMALL
 	collision_mask = Matter.GROUND | Matter.SMALL | Matter.BIG | Matter.BARRIER
 	continuous_cd = not facts.has("big")
@@ -97,7 +79,6 @@ func set_up(item: String, its_facts: Dictionary) -> void:
 	if facts.has("soil"):
 		_soil = _disc(0.058, Color("5a4634"))
 		_soil.position.y = 0.103
-		skin.set_shader_parameter("sprout_from", 0.126)
 	_add_shapes()
 	weigh()
 	freeze = facts.has("rooted")
@@ -117,12 +98,8 @@ func tags() -> Array:
 		all.append("burning")
 	if hot > 4.0 or lit and (facts.get("flame", 0.0) as float) >= Tags.BIG_FLAME or burning >= 0.0 and burns_big():
 		all.append("hot")
-	if frozen > 0.0 or cold > 0.0 or iced:
+	if frozen > 0.0 or cold > 0.0:
 		all.append("frozen")
-		if brittle:
-			all.append("cracked")
-	if Charge.is_in(self):
-		all.append("charged")
 	return all
 
 
@@ -141,28 +118,16 @@ func weigh() -> void:
 
 
 func about() -> String:
-	if note:
-		return note
-	if id == "paper":
-		return "%d sheet%s. %s" % [count, "" if count == 1 else "s", facts.about]
-	if id == "ink":
-		return "%s left. %s" % ["No ink" if dips == 0 else "1 dip" if dips == 1 else "%d dips" % dips, facts.about]
-	if id == "plant" and bloomed:
-		return "It is in flower."
 	if facts.has("litres"):
 		return "%.1f of %.1f litres.%s%s" % [litres, facts.litres, " It leaks." if leaking else "", " Frozen solid." if frozen > 0.0 else ""]
 	return facts.get("about", "")
 
 
 func badge() -> String:
-	if id == "paper":
+	if count > 1:
 		return str(count)
-	if id == "ink":
-		return str(dips)
 	if litres > 0.05:
 		return "%.1f L" % litres
-	if facts.has("page"):
-		return "p. %d" % (BookPages.all.find(facts.page) + 1)
 	return "lit" if lit else ""
 
 
@@ -186,22 +151,13 @@ func is_seen() -> bool:
 	return look.is_inside_tree()
 
 
-func add_water(amount: float, its_tint := Vector2.ZERO) -> float:
+func add_water(amount: float, how_muddy := 0.0) -> float:
 	if frozen > 0.0:
 		return 0.0
 	var taken := minf(amount, float(facts.litres) - litres)
-	tint = (tint * litres + its_tint * taken) / maxf(litres + taken, 0.001)
+	muddy = (muddy * litres + how_muddy * taken) / maxf(litres + taken, 0.001)
 	set_water(litres + taken)
 	return taken
-
-
-## Fills a bottle for ink to the brim. False if it isn't one, or is full.
-func fill_up() -> bool:
-	if id != "ink" or dips >= int(facts.dips):
-		return false
-	dips = facts.dips
-	Inventory.current.changed.emit()
-	return true
 
 
 func set_water(amount: float) -> void:
@@ -220,7 +176,7 @@ func set_water(amount: float) -> void:
 
 ## The colour of what is in it.
 func _tone() -> Color:
-	return Water.tone(WATER, tint)
+	return Water.tone(WATER, muddy)
 
 
 func freeze_water() -> void:
@@ -271,7 +227,6 @@ func _thaw_a_little(delta: float) -> void:
 	if cold <= 0.0:
 		sheen = 14.0
 		# A fire dries it as well.
-		brittle = false
 		if burns_for > 0.0 and fire_near.length() < 0.2:
 			damp = maxf(damp, 10.0)
 		if _held_by_ice:
@@ -306,8 +261,6 @@ func light_up() -> void:
 
 
 func put_out() -> void:
-	if fire_kept > 0.0:
-		return
 	lit = false
 	burning = -1.0
 	heat = 0.0
@@ -337,13 +290,6 @@ func heat_up() -> void:
 	skin.set_shader_parameter("heat", 0.8)
 
 
-## Wet clay bakes hard in the heat, and is no wet clay any more.
-func bake() -> void:
-	note = facts.bakes
-	facts.baked = true
-	facts.tags = (facts.tags as Array).filter(func(word: String) -> bool: return word != "water")
-
-
 ## It is held to whatever it stands on.
 func stick() -> void:
 	stuck = Matter.STAYS_STUCK
@@ -352,7 +298,6 @@ func stick() -> void:
 
 ## Drying, cooling and coming loose.
 func settle(delta: float) -> void:
-	fire_kept = maxf(fire_kept - delta, 0.0)
 	if damp > 0.0:
 		damp -= delta
 		skin.set_shader_parameter("damp", clampf(damp / 20.0, 0.0, 1.0))
@@ -368,11 +313,6 @@ func settle(delta: float) -> void:
 		stuck -= delta
 		if stuck <= 0.0 and is_inside_tree():
 			freeze = facts.has("rooted")
-
-
-func bloom() -> void:
-	bloomed = true
-	mesh.mesh = ItemModels.mesh("pot_bloom")
 
 
 ## Draws a bright line round the thing, or takes it away.
@@ -401,7 +341,6 @@ func _show_flame(at: Vector3, tall: float) -> void:
 		_flame.queue_free()
 	_flame = Flame.new()
 	_flame.tall = tall
-	_flame.kind = flame_kind
 	_flame.position = at
 	look.add_child(_flame)
 

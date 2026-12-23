@@ -21,7 +21,6 @@ const OPEN_LEAVES: Array[Vector2] = [Vector2(0, 0.012), Vector2(0.05, 0.03), Vec
 const CALF := Color("5a3626")
 const LEAVES := Color("d9c99c")
 const PAGE := Color("e6d9b2")
-const PRINT := Color("8a7757")
 const BRASS := Color("c7a357")
 const SILK := Color("b0333b")
 
@@ -39,9 +38,6 @@ static func material(paint: Texture2D = null) -> ShaderMaterial:
 
 
 static func mesh(id: String) -> ArrayMesh:
-	if id.begins_with("print_in_brick") and not _meshes.has(id):
-		# It has a picture of its own, so it isn't wrapped in a surface.
-		_meshes[id] = _tile(id.ends_with("right"))
 	if not _meshes.has(id):
 		var arrays: Array
 		if id == "candle":
@@ -52,8 +48,6 @@ static func mesh(id: String) -> ArrayMesh:
 			arrays = _open_book().surface_get_arrays(0)
 		elif id == "fire_basket":
 			arrays = _fire_basket().surface_get_arrays(0)
-		elif MagicModels.has(id):
-			arrays = MagicModels.make(id).surface_get_arrays(0)
 		else:
 			var scene: Node = (load("res://items/models/%s.glb" % id) as PackedScene).instantiate()
 			var part: MeshInstance3D = scene.find_children("*", "MeshInstance3D", true, false)[0]
@@ -121,7 +115,7 @@ static func _candle() -> ArrayMesh:
 	return kit.commit(null, null)
 
 
-## The book of marks, shut: calf over boards, with brass corners and a ribbon.
+## The detective's book, shut: calf over boards, with brass corners and a ribbon.
 static func _book() -> ArrayMesh:
 	var kit := MeshKit.new()
 	_box(kit, Vector3(-0.104, 0, -0.14), Vector3(0.11, 0.005, 0.14), CALF)
@@ -136,51 +130,23 @@ static func _book() -> ArrayMesh:
 	for x: float in [0.082, -0.1]:
 		for z: float in [-0.142, 0.114]:
 			_box(kit, Vector3(x, 0.0445, z), Vector3(x + 0.03, 0.048, z + 0.028), BRASS)
-	# A mark in its ring, in brass, on the front.
-	for n in 16:
-		_bar(kit, Vector2.from_angle(TAU * n / 16) * 0.056, Vector2.from_angle(TAU * (n + 1) / 16) * 0.056)
-	var tip := Vector2(0, -0.034)
-	for n in 3:
-		_bar(kit, tip.rotated(TAU * n / 3), tip.rotated(TAU * (n + 1) / 3))
+	# A plain frame in brass on the front.
+	var frame: Array[Vector2] = [Vector2(-0.06, -0.09), Vector2(0.06, -0.09), Vector2(0.06, 0.09), Vector2(-0.06, 0.09)]
+	for n in 4:
+		_bar(kit, frame[n], frame[(n + 1) % 4])
 	for piece: Array in [[Vector3(-0.012, 0.022, 0.13), Vector3(0.004, 0.024, 0.162)], [Vector3(-0.01, 0.017, 0.16), Vector3(0.006, 0.019, 0.186)]]:
 		_box(kit, piece[0], piece[1], SILK)
 	return kit.commit(null, null)
 
 
-## A flat brick. The print is in the top left of its picture, as big as the tile, and the
-## rest of that is plain brick for its sides. Turned over, it is the other foot.
-static func _tile(turned_over: bool) -> ArrayMesh:
-	var kit := MeshKit.new()
-	_box(kit, Vector3(-0.13, 0.0, -0.22), Vector3(0.13, 0.04, 0.22), Color.WHITE)
-	var arrays := kit.commit(null, null).surface_get_arrays(0)
-	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-	var spots := PackedVector2Array()
-	for n in points.size():
-		var at := points[n]
-		if at.y > 0.03 and absf(normals[n].y) > 0.5:
-			var across := (0.13 - at.x if turned_over else at.x + 0.13) / 0.26
-			spots.append(Vector2(across * 24.0, (at.z + 0.22) / 0.44 * 40.0) / 64.0)
-		else:
-			spots.append(Vector2(40.0 + (at.x + at.z) * 60.0, 50.0 + at.y * 90.0) / 64.0)
-	arrays[Mesh.ARRAY_TEX_UV] = spots
-	var made := ArrayMesh.new()
-	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return made
-
-
 ## The same book lying open. Its leaves swell beside the spine and thin towards
-## the edge, and the left page is printed.
+## the edge.
 static func _open_book() -> ArrayMesh:
 	var kit := MeshKit.new()
 	_box(kit, Vector3(-0.224, 0, -0.142), Vector3(0.224, 0.005, 0.142), CALF)
 	for way: float in [-1.0, 1.0]:
 		for n in OPEN_LEAVES.size() - 1:
 			_across(kit, way, n, Vector2(-0.134, 0.134), 0.005, 0.0, LEAVES, PAGE)
-	for line in 9:
-		var high := -0.108 + 0.026 * line
-		for n in range(1, 4):
-			_across(kit, -1.0, n, Vector2(high, high + (0.007 if line == 0 else 0.004)), 0.02, 0.0007, PRINT, PRINT)
 	_box(kit, Vector3(-0.2, 0.024, 0.1), Vector3(-0.184, 0.027, 0.176), SILK)
 	return kit.commit(null, null)
 

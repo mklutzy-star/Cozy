@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled, depth_draw_never, cull_disabled, blend_mix;
-#include "res://magic/fx.gdshaderinc"
-#include "res://magic/look/sole.gdshaderinc"
+#include "res://flecks/fx.gdshaderinc"
+#include "res://matter/sole.gdshaderinc"
 // Footprints pressed into mud. The wall on the far side of each catches the sun, and the
 // one on the near side is dark. INSTANCE_CUSTOM.x is 1 for a left foot, and .y how much of
 // it the mud has not filled in again.

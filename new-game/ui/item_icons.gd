@@ -14,11 +14,7 @@ func _enter_tree() -> void:
 
 
 func icon(thing: Thing) -> Texture2D:
-	if thing.picture:
-		return thing.picture
-	var model: String = "pot_bloom" if thing.bloomed else thing.facts.get("model", thing.id)
-	if thing.id == "spell_sheet":
-		model = "paper"
+	var model: String = thing.facts.get("model", thing.id)
 	if not _made.has(model):
 		_made[model] = _picture(model, thing.facts.get("paint"))
 	return _made[model]
@@ -35,7 +31,7 @@ func _picture(model: String, paint: Texture2D) -> Texture2D:
 	part.mesh = ItemModels.mesh(model)
 	part.material_override = ItemModels.material(paint)
 	part.rotation = Vector3(0, 0.5, 0)
-	if model == "quill" or model == "besom":
+	if model == "besom":
 		part.rotation = Vector3(0, 0, -0.6)
 	elif model == "book":
 		part.rotation = Vector3(0.95, 0.45, 0)

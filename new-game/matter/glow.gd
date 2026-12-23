@@ -1,6 +1,6 @@
 class_name Glow
 extends Node3D
-## The light of a flame or a spell. There can be any number of these, but only the few
+## The light of a flame or of anything else that glows. There can be any number of these, but only the few
 ## that matter most to whoever is looking are lit, because the Compatibility renderer
 ## allows 8 lights on a mesh. Matter does the lighting.
 

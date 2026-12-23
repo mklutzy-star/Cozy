@@ -84,37 +84,6 @@ class Piece:
 		return wick().distance_to(at) < near or (facts.has("fire") and box.grow(0.1).has_point(place.affine_inverse() * at))
 
 
-## One time in the day that somebody uses a piece.
-class Visit:
-	var who: String
-	var title: String
-	var home: String
-	var doing: String
-	## In minutes since midnight.
-	var from: int
-	var until: int
-	var body: Furnishings
-	var piece: Piece
-	var number: int
-
-	func place() -> Dictionary:
-		return body.spot(piece, number, piece.taken_spots.get(number))
-
-	func time() -> String:
-		@warning_ignore("integer_division")
-		return "%d:%02d" % [from / 60, from % 60]
-
-	func in_a_skirt() -> bool:
-		return home in ["NunsHouse", "MaidsHouse"] or who in ["housekeeper", "matron"] or who.begins_with("girl") or home == "town" and who.right(1).to_int() % 2 == 1 or who in ["older_1", "older_3"]
-
-	## With 1 for a grown-up.
-	func tall() -> float:
-		return 0.72 if who.begins_with("boy") or who.begins_with("girl") else 0.86 if who.begins_with("older") else 1.0
-
-
-## Everything that anybody uses on a working day.
-static var _visits: Array[Visit] = []
-
 var pieces: Array[Piece] = []
 ## The ones that can be lit.
 var _lights: Array[Piece] = []
@@ -139,7 +108,6 @@ static func fit(model: Node3D) -> void:
 		by_building[note.building]._add(note)
 	for made: Furnishings in by_building.values():
 		model.add_child(made)
-	_read_days(by_building.values())
 
 
 ## What the crosshair is on, in the form DoorsAndWindows.pick gives. A door is
@@ -202,46 +170,10 @@ static func find(id: String) -> Dictionary:
 	return {}
 
 
-# --- For spells ------------------------------------------------------------------------
-
-## Every flame that a fire here would light, by where its wick is, or every one that is
-## `lit`. A fire is as big as its reach, so that something as large as a ball doesn't have
-## to hit the wick.
-static func wicks(at: Vector3, reach: float, lit := false) -> Array[Vector3]:
-	var found: Array[Vector3] = []
-	for body in all:
-		if body._around.has_point(at):
-			for piece in body._lights:
-				if piece.lit == lit and piece.feels(at, reach):
-					found.append(piece.wick())
-	return found
-
-
-## Every machine that a spot is on, or this near, turns once.
-static func start_machines(at: Vector3, near := 0.1) -> void:
-	for body in all:
-		if body._around.has_point(at):
-			for piece in body.pieces:
-				if piece.facts.tags.has("machine") and piece.facts.has("moves") and piece.box.grow(near).has_point(piece.place.affine_inverse() * at):
-					body._work(piece)
-
-
-## Everything shut that this act opens flies open, within reach of a spot. Returns how many
-## did.
-static func fly_open(with: Dictionary, at: Vector3, reach: float) -> int:
-	var count := 0
-	for body in all:
-		if not body._around.has_point(at):
-			continue
-		for piece in body.pieces:
-			if piece.facts.act == "open" and not piece.is_open and Reactions.takes(with, piece.facts.tags) and (piece.place * piece.box.get_center()).distance_to(at) < reach:
-				body._open(piece, true)
-				count += 1
-	return count
-
+# --- Things that get knocked about -------------------------------------------------------
 
 ## Whatever small thing stands there to be taken comes off its table, and is loose in the
-## world. It is for a wind that takes things along. Returns how many did.
+## world. Returns how many did.
 static func come_loose(at: Vector3, reach: float, kilos: float) -> int:
 	var count := 0
 	for body in all:
@@ -295,85 +227,6 @@ func spot(piece: Piece, number: int, who: Node = null) -> Dictionary:
 	var at := piece.place * Vector3(note.at[0], 0, note.at[2])
 	var way := piece.place.basis * Vector3(-sin(deg_to_rad(note.face)), 0, cos(deg_to_rad(note.face)))
 	return {"pose": note.pose, "at": at, "facing": atan2(-way.x, -way.z), "high": note.at[1], "doing": piece.doing if piece.doing else note.doing, "number": number}
-
-
-static func _read_days(bodies: Array) -> void:
-	var by_id: Dictionary[String, Array] = {}
-	for body: Furnishings in bodies:
-		for piece in body.pieces:
-			by_id[piece.id] = [body, piece]
-	_visits.clear()
-	for who: String in DATA.data.days:
-		var day: Array = DATA.data.days[who].weekday
-		for n in day.size():
-			# Who is asleep at midnight has gone to bed before it, and is in there already.
-			if not by_id.has(day[n].thing) or n == 0 and day[n].thing == day[-1].thing:
-				continue
-			var visit := Visit.new()
-			visit.who = who
-			visit.title = DATA.data.people[who].title
-			visit.home = DATA.data.people[who].home
-			visit.doing = day[n].doing
-			visit.from = _minutes(day[n].at)
-			visit.until = _minutes(day[n + 1].at) if n + 1 < day.size() else 1440
-			visit.body = by_id[day[n].thing][0]
-			visit.piece = by_id[day[n].thing][1]
-			visit.number = int(day[n].spot)
-			_visits.append(visit)
-
-
-static func _minutes(time: String) -> int:
-	return time.get_slice(":", 0).to_int() * 60 + time.get_slice(":", 1).to_int()
-
-
-## Every time in the day that somebody uses something this near, in the same room or where
-## no wall is between. Those at the nearest piece come first, in the order of the day.
-static func visits(at: Vector3, reach: float) -> Array[Visit]:
-	var found: Array[Visit] = []
-	var room := _room_at(at)
-	var away: Dictionary[String, float] = {}
-	for visit in _visits:
-		var key := "%s %d" % [visit.piece.id, visit.number]
-		if not away.has(key):
-			away[key] = INF
-			if visit.body._around.has_point(at) and visit.piece.place.origin.distance_to(at) < reach + 1.5:
-				var place := visit.place()
-				if place and absf(place.at.y - at.y) < 1.8 and Vector2(place.at.x - at.x, place.at.z - at.z).length() < reach and (visit.body.name + visit.piece.room == room or visit.body._is_clear(at + Vector3.UP * 0.4, place.at + Vector3.UP * 1.2)):
-					away[key] = snappedf(place.at.distance_to(at), 0.01)
-		if away[key] < INF:
-			found.append(visit)
-	found.sort_custom(func(a: Visit, b: Visit) -> bool:
-		var one := away["%s %d" % [a.piece.id, a.number]]
-		var other := away["%s %d" % [b.piece.id, b.number]]
-		return one < other or one == other and a.from < b.from)
-	return found
-
-
-## The house and the room of the nearest piece that no wall hides from here.
-static func _room_at(at: Vector3) -> String:
-	var room := ""
-	var least := 6.0
-	for body in all:
-		if not body._around.has_point(at):
-			continue
-		for piece in body.pieces:
-			var middle := piece.place * piece.box.get_center()
-			var far := middle.distance_to(at)
-			if far < least and absf(piece.place.origin.y - at.y) < 1.8 and body._is_clear(at, middle):
-				least = far
-				room = body.name + piece.room
-	return room
-
-
-## Those who are here all together when the most people are.
-static func gathering(at: Vector3, reach: float) -> Array[Visit]:
-	var all_day := visits(at, reach)
-	var best: Array[Visit] = []
-	for visit in all_day:
-		var now := all_day.filter(func(other: Visit) -> bool: return other.from <= visit.from and other.until > visit.from)
-		if now.size() > best.size():
-			best = now
-	return best
 
 
 ## Takes the free spot nearest to somebody, and holds it until they leave.

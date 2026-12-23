@@ -46,8 +46,6 @@ func take(thing: Thing) -> bool:
 	thing.outline(false)
 	thing.freeze = false
 	thing.stuck = 0.0
-	thing.came_from = thing.global_position
-	thing.story = "This is where you picked it up."
 	thing.get_parent().remove_child(thing)
 	slots[free] = thing
 	changed.emit()
@@ -88,16 +86,3 @@ func lose(thing: Thing) -> void:
 		let_go(slot)
 	Matter.current.remove(thing)
 
-
-## The first bottle that still has ink in it.
-func ink() -> Thing:
-	for thing in slots:
-		if thing and thing.id == "ink" and thing.dips > 0:
-			return thing
-	return null
-
-
-## Making a spell takes a dip of ink. An empty bottle can be filled again.
-func use_dip() -> void:
-	ink().dips -= 1
-	changed.emit()

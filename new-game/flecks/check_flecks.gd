@@ -1,12 +1,10 @@
 extends SceneTree
 ## Plays every effect once and checks that it is sound. Needs no screen:
-##     godot --headless --path . -s res://flecks/check_flecks.gd -- path/to/elements.json
-## With elements.json it also checks that everything in there plays something that exists.
+##     godot --headless --path . -s res://flecks/check_flecks.gd
 
 const WORDS := ["many", "shape", "reach", "low", "tall", "hollow", "flat", "jets", "rays", "above", "tapers", "long", "way", "speed", "cone", "lift", "pinch", "drag", "falls", "springs", "life", "at", "over", "even", "front", "wide", "tones", "tone", "darkens", "outer", "quick", "picture", "curl", "whirl", "winds", "widens", "bands", "tail", "gap", "tail_darkens", "rim", "wears", "goes_on", "lies", "solid", "twin", "groups", "bolt", "crawl", "spikes", "grows", "field", "comets", "arc"]
 const SHAPES := ["ball", "disc", "ring", "jets", "rays", "line", "arc", "wall", "comets"]
 const WAYS := ["up", "out", "aside", "ahead", "down", "in", "any"]
-const BETWEEN := ["bolt", "points to", "vine"]
 
 var _checks := 0
 var _wrong := 0
@@ -42,7 +40,7 @@ func _initialize() -> void:
 	var live: Dictionary[String, Flecks] = {}
 	began = Time.get_ticks_usec()
 	for what in FleckRecipes.names():
-		var one := Flecks.between(what, Vector3.ZERO, Vector3(0, 0, 3)) if what in BETWEEN else Flecks.burst(what, Vector3.ZERO)
+		var one := Flecks.burst(what, Vector3.ZERO)
 		root.add_child(one)
 		live[what] = one
 	var started := (Time.get_ticks_usec() - began) / 1000.0 / live.size()
@@ -63,31 +61,9 @@ func _initialize() -> void:
 		await process_frame
 	for what in live:
 		_check(not is_instance_valid(live[what]), what + " goes when it is told to finish")
-	for path in OS.get_cmdline_user_args():
-		_check_plays(JSON.parse_string(FileAccess.get_file_as_string(path)))
 	print("%d effects, %d squares in all, at most %d in one. Making them all took %.0f ms, starting one %.2f ms." % [live.size(), all_squares, most, made, started])
 	print("%d checks, %d wrong" % [_checks, _wrong])
 	quit(1 if _wrong else 0)
-
-
-func _check_plays(data: Dictionary) -> void:
-	var all: Array[Dictionary] = []
-	all.assign(data.mixes.values())
-	for left: Dictionary in data.leftovers.values():
-		all.append_array(left.meets.values())
-	for one in all:
-		_check(not one.plays.is_empty(), "it plays something: " + str(one))
-		for play: Dictionary in one.plays:
-			if play.has("cover"):
-				_check(FleckRecipes.TONES.has(play.cover), "tones that nobody knows: " + str(play))
-				continue
-			var layers := FleckRecipes.of(play.effect)
-			_check(not layers.is_empty(), "an effect that nobody knows: " + str(play))
-			_check(layers.all(func(layer: Dictionary) -> bool: return FleckRecipes.TONES.has(layer.tones)), "tones that nobody knows: " + str(play))
-			_check(layers[0].has("bolt") == (play.effect.get_slice(", ", 0) in BETWEEN), "only what joins two places is a bolt: " + str(play))
-			for swap: String in play.effect.split(", ").slice(1):
-				var plain := FleckRecipes.of(play.effect.get_slice(", ", 0))
-				_check(plain.any(func(layer: Dictionary) -> bool: return layer.tones == swap.get_slice(" as ", 0)), "it has nothing of that to change: " + str(play))
 
 
 func _check(is_so: bool, what: String) -> void:

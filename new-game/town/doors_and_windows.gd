@@ -11,8 +11,6 @@ const NAMES := {"door": "Door", "window": "Window", "gate": "Gate", "shelf": "Bo
 ## Seconds to swing right open.
 const SWING := {"door": 0.7, "window": 0.5, "gate": 2.4, "shelf": 1.4}
 const REACH := 2.2
-## How near to one steam has to burst to blow it open.
-const BURSTS := 0.8
 const THICK := 0.08
 ## Seconds until somebody has put new glass in, if nobody is this near then, in metres.
 const MENDED_IN := 600.0
@@ -139,38 +137,13 @@ func use(leaf: Leaf, player: Player) -> bool:
 	return true
 
 
-## Whatever is shut nearest to this place flies open. False if nothing there is.
-func burst(at: Vector3) -> bool:
-	var best: Leaf = null
-	var least := BURSTS
-	for leaf in leaves:
-		var away := middle_of(leaf).distance_to(at) - leaf.tall / 2.0
-		if not leaf.is_open and away < least:
-			least = away
-			best = leaf
-	return best != null and use(best, _player)
-
-
-## Everything shut that this act opens flies open, within reach of a place, in any building.
-## Returns how many leaves did.
-static func fly_open(with: Dictionary, at: Vector3, reach: float, player: Player) -> int:
-	var count := 0
-	for those in all:
-		if not those.reaches(at, reach):
-			continue
-		for leaf in those.leaves:
-			if Reactions.takes(with, leaf.tags) and not leaf.is_open and those.middle_of(leaf).distance_to(at) < reach + leaf.tall / 4.0 and those.use(leaf, player):
-				count += 1
-	return count
-
-
-## Every pane within reach of a place that this act breaks, the nearest first.
-static func panes_near(with: Dictionary, at: Vector3, reach: float) -> Array[Leaf]:
+## Every pane of glass within reach of a place, the nearest first.
+static func panes_near(at: Vector3, reach: float) -> Array[Leaf]:
 	var found: Array[Leaf] = []
 	for those in all:
 		if those.reaches(at, reach):
 			found.append_array(those.leaves.filter(func(leaf: Leaf) -> bool:
-				return not leaf.is_broken and those.middle_of(leaf).distance_to(at) < reach + leaf.tall / 2.0 and Reactions.takes(with, leaf.tags)))
+				return not leaf.is_broken and those.middle_of(leaf).distance_to(at) < reach + leaf.tall / 2.0 and leaf.tags.has("glass")))
 	found.sort_custom(func(one: Leaf, other: Leaf) -> bool:
 		return one.building.middle_of(one).distance_squared_to(at) < other.building.middle_of(other).distance_squared_to(at))
 	return found
@@ -310,8 +283,7 @@ func _show_turns() -> void:
 		material.set_shader_parameter("ways", ways)
 
 
-## A leaf blocks the way only when it is shut. The shape is taken out rather than
-## disabled, because a spell that opens the wall disables shapes for itself.
+## A leaf blocks the way only when it is shut.
 func _block(leaf: Leaf) -> void:
 	leaf.blocker.shape = leaf.box if leaf.swung == 0.0 else null
 

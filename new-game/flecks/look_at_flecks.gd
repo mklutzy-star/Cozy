@@ -1,7 +1,7 @@
 extends SceneTree
 ## A bare lawn with a wall, to look at effects without opening the town. Ready in a second.
 ## Saves twelve pictures for each second:
-##     godot --path . --resolution 560x440 -s res://flecks/look_at_flecks.gd -- /tmp/out "hit ice" "fly fire@1.0@1.0@fly"
+##     godot --path . --resolution 560x440 -s res://flecks/look_at_flecks.gd -- /tmp/out "splash" "fire@1.0@1.0@fly"
 ## After the name, with an @ between: seconds, how big, and how: "fly" moves it along, "to"
 ## joins two places, "wall" plays it on the wall, "side" turns it a quarter, "far" and "high"
 ## move the camera.

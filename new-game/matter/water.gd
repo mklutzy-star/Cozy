@@ -10,10 +10,9 @@ extends Node3D
 ## still costs next to nothing either: each square has its turn to soak away and to be
 ## drawn again, once in a while.
 ##
-## Ink and soil can be in it. They go where the water takes them, and thin out where
-## more water comes. With enough soil in it, it is mud: that lies in a heap until the
-## heap is too steep, and keeps the print of any foot. A tint is how much of some water
-## is ink, and how much is soil, each from 0 to 1.
+## Soil can be in it. It goes where the water takes it, and thins out where more water comes.
+## With enough soil in it, it is mud: that lies in a heap until the heap is too steep, and
+## keeps the print of any foot. `muddy` is how much of some water is soil, from 0 to 1.
 
 const SIDE := 0.15
 const AREA := SIDE * SIDE
@@ -23,8 +22,6 @@ const FILM := 0.001
 ## Water this deep can be seen, and is there for whatever comes to it.
 const SEEN := FILM * 0.5
 const SOAK := 1.2e-5
-## A spot where water lies longer is given up once it was dry this many times in a row.
-const DRY_LOOKS := 6
 ## How much of its speed is left to it from one time that it flows to the next.
 const FLOW_KEPT := 0.9526
 const DROP_LITRES := 0.02
@@ -34,8 +31,6 @@ const THAWS_OVER := 9.0
 ## A step down of more than this turns the water into falling drops.
 const FALL := 0.3
 const MOST_SQUARES := 1600
-## A sheet of ice goes over what is this much higher or lower than its middle, in metres.
-const FILLS_UP_TO := 1.0
 ## When there are that many, this many of the thinnest and farthest off give way to new water,
 ## but none that is nearer to it than so many metres. It tries that once a second at most.
 const GIVE_WAY := 300
@@ -47,8 +42,7 @@ const THICK := 0.21
 ## From this much soil in it, it is mud. And how much of it a foot presses aside.
 const MUDDY := 0.4
 const PRESSED := 0.4
-## What ink and mud look like in the air.
-const INK := Color("1d1b2c")
+## What mud looks like in the air.
 const MUD := Color("6a4f32")
 
 const UNKNOWN := -9
@@ -91,8 +85,7 @@ var _where: Array[Vector3i] = []
 var _index: Dictionary[Vector3i, int] = {}
 var _free: Array[int] = []
 var _depth := PackedFloat32Array()
-## Metres of ink and of soil in that depth.
-var _ink := PackedFloat32Array()
+## Metres of soil in that depth.
 var _soil := PackedFloat32Array()
 var _ground := PackedFloat32Array()
 var _flow_e := PackedFloat32Array()
@@ -111,26 +104,20 @@ var _spill: Dictionary[int, float] = {}
 var _frozen: Dictionary[int, float] = {}
 var _ice_from := Vector3.ZERO
 var _ice_to := Vector3.ZERO
-## Where ice was broken, and doesn't set again by itself: [place, how far round it, for how
-## many seconds yet].
-var _open: Array[Array] = []
-## Spots where water lies longer than it would by itself: [middle, reach, how many times as
-## long, how often it was dry]. And how many times as long that is for each square there.
-var _kept: Array[Array] = []
-var _longer: Dictionary[int, float] = {}
 
 var _drop_at := PackedVector3Array()
 var _drop_speed := PackedVector3Array()
 var _drop_litres := PackedFloat32Array()
-var _drop_tint := PackedVector2Array()
-## True while there is ink or soil in any of it.
+var _drop_muddy := PackedFloat32Array()
+## True while there is soil in any of it.
 var _is_mixed := false
 var _prints: MudPrints
 
 ## Four corners for each square, and which squares have to be drawn again.
 var _points := PackedVector3Array()
 var _depths := PackedVector2Array()
-var _tints := PackedVector2Array()
+## How much of it is soil, in x, for its paint.
+var _muddy := PackedVector2Array()
 var _order := PackedInt32Array()
 var _redo := PackedByteArray()
 var _next_drawn := 0
@@ -229,24 +216,13 @@ func is_frozen(at: Vector3) -> bool:
 	return _frozen.has(_square_at(at))
 
 
-## Mud that has frozen: it bears whoever walks on it, isn't slippery, and keeps its prints.
-func is_hard_mud(at: Vector3) -> bool:
-	var n := _square_at(at)
-	return _is_mixed and _frozen.has(n) and _soil[n] > _depth[n] * MUDDY
-
-
-## How much of the water here is ink, and how much is soil.
-func tint_at(at: Vector3) -> Vector2:
-	var n := _square_at(at)
-	return _tint(n) if n >= 0 else Vector2.ZERO
-
-
-func _tint(n: int) -> Vector2:
-	return Vector2(_ink[n], _soil[n]) / maxf(_depth[n], 0.00001) if _is_mixed else Vector2.ZERO
-
-
 func is_mud(at: Vector3) -> bool:
-	return _is_mixed and depth_at(at) > 0.002 and tint_at(at).y > MUDDY
+	var n := _square_at(at)
+	return _is_mixed and n >= 0 and _depth[n] > 0.002 and _soil_share(n) > MUDDY
+
+
+func _soil_share(n: int) -> float:
+	return _soil[n] / maxf(_depth[n], 0.00001) if _is_mixed else 0.0
 
 
 ## How high up what lies here ends.
@@ -279,7 +255,7 @@ func tread(at: Vector3, turn: Basis, left: int) -> void:
 ## Takes this many metres of what is in one square to another.
 func _move(from: int, to: int, deep: float) -> void:
 	var share := clampf(deep / maxf(_depth[from], 0.00001), 0.0, 1.0)
-	for those: PackedFloat32Array in [_depth, _ink, _soil]:
+	for those: PackedFloat32Array in [_depth, _soil]:
 		those[to] += those[from] * share
 		those[from] -= those[from] * share
 	_stir(from)
@@ -287,12 +263,8 @@ func _move(from: int, to: int, deep: float) -> void:
 
 
 ## Sets the water round a spot hard. It keeps its place and its litres. Where it is
-## shallow it thaws first. `only_new` leaves what is hard already as it is, for water
-## that runs onto cold ground.
-func freeze(at: Vector3, reach: float, seconds: float, only_new := false) -> int:
-	var count := 0
-	if only_new and _frozen.size() >= _index.size():
-		return 0
+## shallow it thaws first.
+func freeze(at: Vector3, reach: float, seconds: float) -> void:
 	if _frozen.is_empty():
 		_ice_from = at
 		_ice_to = at
@@ -300,7 +272,7 @@ func freeze(at: Vector3, reach: float, seconds: float, only_new := false) -> int
 	_ice_to = _ice_to.max(at + Vector3.ONE * reach)
 	for where: Vector3i in _index:
 		var n := _index[where]
-		if _depth[n] > SEEN and _middle(n).distance_to(at) < reach and not (only_new and (_frozen.has(n) or _is_open(n))):
+		if _depth[n] > SEEN and _middle(n).distance_to(at) < reach:
 			_frozen[n] = seconds * (0.5 + 0.5 * smoothstep(0.0, 0.01, _depth[n])) * randf_range(0.94, 1.06)
 			for way in 4:
 				var other := _links[way][n]
@@ -310,59 +282,12 @@ func freeze(at: Vector3, reach: float, seconds: float, only_new := false) -> int
 			_flow_e[n] = 0.0
 			_flow_s[n] = 0.0
 			_stir(n)
-			count += 1
-	return count
-
-
-## Fills up a round patch of ground until water lies so deep everywhere in it, whether it is
-## a hump or a hollow. It is for a sheet of ice, which freezes before anything can run off, and
-## for mud, which is too thick to run.
-func fill_in(at: Vector3, reach: float, deep: float, tint := Vector2.ZERO) -> void:
-	var out := ceili(reach / SIDE)
-	var middle := Vector2i(floori(at.x / SIDE), floori(at.z / SIDE))
-	for x in range(-out, out + 1):
-		for z in range(-out, out + 1):
-			var here := (Vector2(middle + Vector2i(x, z)) + Vector2(0.5, 0.5)) * SIDE
-			if here.distance_to(Vector2(at.x, at.z)) > reach:
-				continue
-			var hit := Matter.current.ray(Vector3(here.x, at.y + FILLS_UP_TO, here.y), Vector3(here.x, at.y - FILLS_UP_TO, here.y), Matter.GROUND | Matter.BIG)
-			if hit.is_empty() or hit.normal.y < 0.7:
-				continue
-			var lies := depth_at(hit.position)
-			if lies < deep:
-				_add_to_ground(hit.position, (deep - lies) * AREA * 1000.0, not (hit.collider.collision_layer & Matter.GROUND), tint)
-
-
-## Where there is ice this near to a place.
-func ice_near(at: Vector3, reach: float) -> PackedVector3Array:
-	var places := PackedVector3Array()
-	for n: int in _frozen:
-		if _middle(n).distance_to(at) < reach:
-			places.append(_middle(n))
-	return places
-
-
-## Where ice has been broken the water doesn't set again for so many seconds, unless somebody
-## freezes it anew.
-func keep_open(at: Vector3, reach: float, seconds: float) -> void:
-	_open.append([at, reach, seconds])
-
-
-func _is_open(n: int) -> bool:
-	return _open.any(func(hole: Array) -> bool: return _middle(n).distance_to(hole[0]) < hole[1])
 
 
 func melt(at: Vector3, reach: float) -> void:
 	for n: int in _frozen:
 		if _middle(n).distance_to(at) < reach:
 			_frozen[n] = minf(_frozen[n], randf_range(0.05, 0.6))
-
-
-## Ice that would have lasted for ever goes the usual way from now on.
-func let_thaw(at: Vector3, reach: float) -> void:
-	for n: int in _frozen:
-		if _frozen[n] == INF and _middle(n).distance_to(at) < reach:
-			_frozen[n] = randf_range(0.6, 1.0) * THAWS_OVER
 
 
 ## Fires thaw the ice round them by up to this many seconds.
@@ -380,9 +305,6 @@ func warm(spots: Array[Vector4], seconds: float) -> void:
 
 
 func _thaw(seconds: float) -> void:
-	for hole in _open:
-		hole[2] -= seconds
-	_open = _open.filter(func(hole: Array) -> bool: return hole[2] > 0.0)
 	for n: int in _frozen.keys():
 		_frozen[n] -= seconds
 		if _frozen[n] < THAWS_OVER:
@@ -402,13 +324,6 @@ func _let_go(n: int) -> void:
 			_stir(other)
 
 
-## What comes to lie here now lies so many times as long as it would by itself.
-func keep(at: Vector3, reach: float, times: float) -> void:
-	# A spell that goes off again and again in one place counts once.
-	_kept = _kept.filter(func(spot: Array) -> bool: return at.distance_to(spot[0]) > 1.0 or reach < spot[1] or times < spot[2])
-	_kept.append([at, reach, times, 0])
-
-
 ## Which way the water runs here, in metres a second.
 func current_at(at: Vector3) -> Vector3:
 	var n := _square_at(at)
@@ -417,25 +332,25 @@ func current_at(at: Vector3) -> Vector3:
 	return (Vector3(_flow_e[n], 0, _flow_s[n]) / (SIDE * _depth[n])).limit_length(2.0)
 
 
-func add_drop(at: Vector3, speed: Vector3, litres: float, tint := Vector2.ZERO) -> void:
+func add_drop(at: Vector3, speed: Vector3, litres: float, muddy := 0.0) -> void:
 	if _drop_at.size() >= MOST_DROPS:
 		if litres > 0.0:
-			_land(at, litres, tint)
+			_land(at, litres, muddy)
 		return
 	_drop_at.append(at)
 	_drop_speed.append(speed)
 	_drop_litres.append(litres)
-	_drop_tint.append(tint)
+	_drop_muddy.append(muddy)
 
 
 ## Sends water from one point to another in an arc, as drops.
-func pour(from: Vector3, to: Vector3, litres: float, tint := Vector2.ZERO) -> void:
+func pour(from: Vector3, to: Vector3, litres: float, muddy := 0.0) -> void:
 	var time := sqrt(maxf(from.y - to.y, 0.02) * 2.0 / GRAVITY)
 	var speed := Vector3(to.x - from.x, 0, to.z - from.z) / time
 	var pieces := maxi(roundi(litres / DROP_LITRES), 1)
 	for n in pieces:
 		var wobble := Vector3(randf_range(-1, 1), randf_range(-0.6, 0.2), randf_range(-1, 1)) * 0.05
-		add_drop(from + wobble * 0.2, speed + wobble, litres / pieces, tint)
+		add_drop(from + wobble * 0.2, speed + wobble, litres / pieces, muddy)
 
 
 ## Wind pushes drops about.
@@ -443,27 +358,6 @@ func push_drops(centre: Vector3, reach: float, wind: Vector3) -> void:
 	for n in _drop_at.size():
 		if _drop_at[n].distance_to(centre) < reach:
 			_drop_speed[n] += wind
-
-
-## Litres of water, of mud and of ice that lie within reach of a spot. Mud is mud, hard or not.
-func lies_near(at: Vector3, reach: float) -> Vector3:
-	var sum := Vector3.ZERO
-	var out := ceili(reach / SIDE)
-	for x in range(-out, out + 1):
-		for z in range(-out, out + 1):
-			if Vector2(x, z).length() * SIDE > reach:
-				continue
-			var n := _square_at(at + Vector3(x, 0, z) * SIDE)
-			if n < 0 or _depth[n] < SEEN:
-				continue
-			var litres := _depth[n] * AREA * 1000.0
-			if _is_mixed and _soil[n] > _depth[n] * MUDDY:
-				sum.y += litres
-			elif _frozen.has(n):
-				sum.z += litres
-			else:
-				sum.x += litres
-	return sum
 
 
 ## Stirs soil into the water round a spot, until so much of it is soil. From 0.4 it is mud.
@@ -474,30 +368,6 @@ func stir_soil(at: Vector3, reach: float, share: float) -> void:
 			_soil[n] = maxf(_soil[n], _depth[n] * share)
 			_is_mixed = true
 			_stir(n)
-
-
-## Takes all the mud within reach of a spot, for something to be made of it. Gives back the
-## squares that it lay on, in SIDEs, each with how high the ground is there and how deep the
-## mud was.
-func take_mud(at: Vector3, reach: float) -> Dictionary[Vector2i, Vector2]:
-	var taken: Dictionary[Vector2i, Vector2] = {}
-	for where: Vector3i in _index:
-		var n := _index[where]
-		if _depth[n] > SEEN and _soil[n] > _depth[n] * MUDDY and _middle(n).distance_to(at) < reach:
-			if _frozen.has(n):
-				_let_go(n)
-			taken[Vector2i(where.x, where.z)] = Vector2(_ground[n], _depth[n])
-			soaked += _depth[n] * AREA * 1000.0
-			_depth[n] = 0.0
-			_settle(n)
-			_stir(n)
-	return taken
-
-
-## The footprints there, for what has been made of it. See MudPrints.
-func take_prints(at: Vector3, reach: float, places: Array[Transform3D], sides: Array[int]) -> void:
-	if _prints:
-		_prints.take(at, reach, places, sides)
 
 
 ## The top of every wet square that touches the water at a spot, from there outwards, and
@@ -528,21 +398,6 @@ func pool(at: Vector3, most := 400) -> PackedVector3Array:
 	return found
 
 
-## Roots take up this many litres from round a spot, or whatever there is.
-func drink(at: Vector3, reach: float, most: float) -> float:
-	var drunk := 0.0
-	for where: Vector3i in _index:
-		var n := _index[where]
-		if drunk < most and _depth[n] > SEEN and not _frozen.has(n) and _middle(n).distance_to(at) < reach:
-			var litres := minf(_depth[n] * AREA * 1000.0, most - drunk)
-			_depth[n] -= litres / AREA / 1000.0
-			_settle(n)
-			_stir(n)
-			drunk += litres
-	soaked += drunk
-	return drunk
-
-
 ## Looks again at what is a wall in here, from above, after something solid has come or gone.
 func recheck(box: AABB) -> void:
 	if _index.is_empty():
@@ -567,13 +422,12 @@ func _part(n: int) -> void:
 		_links[way][n] = UNKNOWN
 
 
-## There is never more ink and soil than there is room for.
+## There is never more soil than there is room for.
 func _settle(n: int) -> void:
-	_ink[n] = minf(_ink[n], _depth[n])
 	_soil[n] = minf(_soil[n], _depth[n])
 
 
-func _add_to_ground(at: Vector3, litres: float, deck: bool, tint := Vector2.ZERO) -> void:
+func _add_to_ground(at: Vector3, litres: float, deck: bool, muddy := 0.0) -> void:
 	if at.y < 0.0:
 		soaked += litres
 		return
@@ -589,10 +443,9 @@ func _add_to_ground(at: Vector3, litres: float, deck: bool, tint := Vector2.ZERO
 	var deep := litres / 1000.0 / AREA
 	_depth[n] += deep
 	_stir(n)
-	if tint != Vector2.ZERO:
+	if muddy > 0.0:
 		_is_mixed = true
-		_ink[n] += deep * tint.x
-		_soil[n] += deep * tint.y
+		_soil[n] += deep * muddy
 
 
 # --- Drops -----------------------------------------------------------------------
@@ -605,35 +458,35 @@ func _move_drops(delta: float) -> void:
 		var from := _drop_at[n]
 		_drop_speed[n] += Vector3.DOWN * GRAVITY * delta
 		var to := from + _drop_speed[n] * delta
-		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Matter.GROUND | Matter.SMALL | Matter.BIG | Matter.BARRIER | Matter.SHELL))
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Matter.GROUND | Matter.SMALL | Matter.BIG | Matter.BARRIER))
 		if hit.is_empty() and to.y > -1.0:
 			_drop_at[n] = to
 			n += 1
 			continue
 		var litres := _drop_litres[n]
 		var speed := _drop_speed[n]
-		var tint := _drop_tint[n]
+		var muddy := _drop_muddy[n]
 		_remove_drop(n)
 		if hit and hit.normal.y < 0.3 and to.y > -1.0:
 			# It struck a wall, so it runs down it.
-			add_drop(hit.position + hit.normal * 0.02, Vector3(0, speed.y * 0.3, 0), litres, tint)
+			add_drop(hit.position + hit.normal * 0.02, Vector3(0, speed.y * 0.3, 0), litres, muddy)
 			if _drop_at.size() >= MOST_DROPS:
 				n += 1
 		elif litres > 0.0:
 			if hit:
-				_land_on(hit.collider, hit.position, litres, tint)
+				_land_on(hit.collider, hit.position, litres, muddy)
 			else:
 				soaked += litres
 	many.visible_instance_count = mini(_drop_at.size(), MOST_DROPS)
 	for k in many.visible_instance_count:
 		var stretch := clampf(_drop_speed[k].length() * 0.35, 0.8, 2.2) if _drop_litres[k] > 0.0 else 0.6
 		many.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3(1, stretch, 1)), _drop_at[k]))
-		many.set_instance_color(k, tone(Color("8fd8f0") if _drop_litres[k] > 0.0 and k % 4 else Color("e4f6ff"), _drop_tint[k]))
+		many.set_instance_color(k, tone(Color("8fd8f0") if _drop_litres[k] > 0.0 and k % 4 else Color("e4f6ff"), _drop_muddy[k]))
 
 
-## The colour of water with this much ink and soil in it.
-static func tone(clear: Color, tint: Vector2) -> Color:
-	return clear.lerp(MUD, clampf(tint.y * 2.0, 0.0, 1.0)).lerp(INK, clampf(tint.x * 2.5, 0.0, 1.0)) if tint != Vector2.ZERO else clear
+## The colour of water with this much soil in it.
+static func tone(clear: Color, muddy: float) -> Color:
+	return clear.lerp(MUD, clampf(muddy * 2.0, 0.0, 1.0))
 
 
 func _remove_drop(n: int) -> void:
@@ -641,37 +494,37 @@ func _remove_drop(n: int) -> void:
 	_drop_at[n] = _drop_at[last]
 	_drop_speed[n] = _drop_speed[last]
 	_drop_litres[n] = _drop_litres[last]
-	_drop_tint[n] = _drop_tint[last]
-	_drop_tint.resize(last)
+	_drop_muddy[n] = _drop_muddy[last]
+	_drop_muddy.resize(last)
 	_drop_at.resize(last)
 	_drop_speed.resize(last)
 	_drop_litres.resize(last)
 
 
-func _land(at: Vector3, litres: float, tint: Vector2) -> void:
+func _land(at: Vector3, litres: float, muddy: float) -> void:
 	var hit := Matter.current.ray(at, at + Vector3.DOWN * 20.0, Matter.GROUND | Matter.BIG)
 	if hit:
-		_add_to_ground(hit.position, litres, not (hit.collider.collision_layer & Matter.GROUND), tint)
+		_add_to_ground(hit.position, litres, not (hit.collider.collision_layer & Matter.GROUND), muddy)
 	else:
 		soaked += litres
 
 
-func _land_on(body: Object, at: Vector3, litres: float, tint: Vector2) -> void:
+func _land_on(body: Object, at: Vector3, litres: float, muddy: float) -> void:
 	if body is Thing:
-		var left := Matter.current.catch_water(body, litres, tint)
+		var left := Matter.current.catch_water(body, litres, muddy)
 		if left > 0.0:
 			# It runs off the thing, onto whatever is below.
 			var under := Matter.current.ray(at + Vector3.UP * 0.01, at + Vector3.DOWN * 3.0, Matter.GROUND)
 			for thing_free: Dictionary in [_below(body, at), under]:
 				if thing_free:
-					_add_to_ground(thing_free.position, left, not (thing_free.collider.collision_layer & Matter.GROUND), tint)
+					_add_to_ground(thing_free.position, left, not (thing_free.collider.collision_layer & Matter.GROUND), muddy)
 					return
 			soaked += left
 		return
-	_add_to_ground(at, litres, not (body.collision_layer & Matter.GROUND), tint)
-	if depth_at(at) > 0.004 and tint.y < MUDDY and randf() < 0.6:
+	_add_to_ground(at, litres, not (body.collision_layer & Matter.GROUND), muddy)
+	if depth_at(at) > 0.004 and muddy < MUDDY and randf() < 0.6:
 		var out := Vector2.from_angle(randf() * TAU) * randf_range(0.3, 0.8)
-		add_drop(at + Vector3.UP * (depth_at(at) + 0.01), Vector3(out.x, randf_range(1.0, 1.7), out.y), 0.0, tint)
+		add_drop(at + Vector3.UP * (depth_at(at) + 0.01), Vector3(out.x, randf_range(1.0, 1.7), out.y), 0.0, muddy)
 
 
 func _below(body: Thing, at: Vector3) -> Dictionary:
@@ -743,11 +596,9 @@ func _flow(delta: float) -> void:
 			if u >= 0 and _flow_s[u] < 0.0:
 				_flow_s[u] *= share
 	if _is_mixed:
-		var ink := _ink.duplicate()
 		var soil := _soil.duplicate()
-		_carry_along(_ran_e, east, _flow_e, ink, soil, delta)
-		_carry_along(_ran_s, south, _flow_s, ink, soil, delta)
-		_ink = ink
+		_carry_along(_ran_e, east, _flow_e, soil, delta)
+		_carry_along(_ran_s, south, _flow_s, soil, delta)
 		_soil = soil
 	# 4. Water leaves, and arrives.
 	_run(_ran_e, east, _flow_e, delta)
@@ -797,7 +648,7 @@ func _run(pipes: PackedInt32Array, links: PackedInt32Array, flows: PackedFloat32
 ## One square has its turn to soak away.
 func _soak(n: int, seconds: float) -> void:
 	if _depth[n] > 0.0 and not _frozen.has(n):
-		var gone := minf(_depth[n], SOAK * seconds / (_longer.get(n, 1.0) as float))
+		var gone := minf(_depth[n], SOAK * seconds)
 		soaked += gone * AREA * 1000.0
 		_depth[n] -= gone
 		if _is_mixed:
@@ -825,37 +676,33 @@ func _thicken(pipes: PackedInt32Array, links: PackedInt32Array, flows: PackedFlo
 		flows[n] = 0.0 if drop < STANDS * thick else flow * lerpf(1.0, THICK, thick)
 
 
-## Ink and soil go where the water takes them.
-func _carry_along(pipes: PackedInt32Array, links: PackedInt32Array, flows: PackedFloat32Array, ink: PackedFloat32Array, soil: PackedFloat32Array, delta: float) -> void:
+## Soil goes where the water takes it.
+func _carry_along(pipes: PackedInt32Array, links: PackedInt32Array, flows: PackedFloat32Array, soil: PackedFloat32Array, delta: float) -> void:
 	for n in pipes:
 		var flow := flows[n]
 		var other := links[n]
 		var giver := n if flow > 0.0 else other
-		if flow == 0.0 or (_ink[giver] <= 0.0 and _soil[giver] <= 0.0):
+		if flow == 0.0 or _soil[giver] <= 0.0:
 			continue
 		var taker := other if flow > 0.0 else n
 		var share := clampf(absf(flow) * delta / AREA / maxf(_depth[giver], 0.00001), 0.0, 1.0)
-		ink[giver] -= _ink[giver] * share
-		ink[taker] += _ink[giver] * share
 		soil[giver] -= _soil[giver] * share
 		soil[taker] += _soil[giver] * share
 
 
 ## Water runs over an edge and leaves as drops.
 func _fall(n: int, delta: float) -> void:
-	var tint := _tint(n)
-	var lost := minf(_depth[n] - FILM, _depth[n] * sqrt(2.0 * GRAVITY * _depth[n]) * delta / SIDE) * (1.0 - 0.9 * minf(tint.y, 1.0))
+	var muddy := _soil_share(n)
+	var lost := minf(_depth[n] - FILM, _depth[n] * sqrt(2.0 * GRAVITY * _depth[n]) * delta / SIDE) * (1.0 - 0.9 * minf(muddy, 1.0))
 	_depth[n] -= lost
 	_stir(n)
-	if tint != Vector2.ZERO:
-		_ink[n] -= lost * tint.x
-		_soil[n] -= lost * tint.y
+	_soil[n] -= lost * muddy
 	var spill: float = _spill.get(n, 0.0) + lost * AREA * 1000.0
 	if spill >= DROP_LITRES * 0.5:
 		for way in 4:
 			if _links[way][n] == FALLS:
 				var out := Vector3(WAYS[way].x, 0, WAYS[way].y)
-				add_drop(_middle(n) + out * SIDE * 0.6 + Vector3.UP * 0.01, out * 0.35, spill, tint)
+				add_drop(_middle(n) + out * SIDE * 0.6 + Vector3.UP * 0.01, out * 0.35, spill, muddy)
 				break
 		spill = 0.0
 	_spill[n] = spill
@@ -902,7 +749,6 @@ func _new_square(where: Vector3i, ground: float) -> int:
 		n = _depth.size()
 		_where.append(where)
 		_depth.append(0.0)
-		_ink.append(0.0)
 		_soil.append(0.0)
 		_ground.append(ground)
 		_flow_e.append(0.0)
@@ -912,7 +758,7 @@ func _new_square(where: Vector3i, ground: float) -> int:
 		_round.resize(n * 8 + 8)
 		_redo.append(0)
 		_calm.append(0)
-		for those: Variant in [_points, _depths, _tints]:
+		for those: Variant in [_points, _depths, _muddy]:
 			those.resize(n * 4 + 4)
 		_order.append_array([n * 4, n * 4 + 1, n * 4 + 2, n * 4, n * 4 + 2, n * 4 + 3])
 	else:
@@ -956,8 +802,6 @@ func _make_room(at: Vector3) -> void:
 
 
 func _tidy() -> void:
-	if _kept:
-		_look_at_kept(_kept.pop_front() as Array)
 	for where: Vector3i in _index.keys():
 		var n := _index[where]
 		if _depth[n] > 0.0:
@@ -976,39 +820,23 @@ func _tidy() -> void:
 			_round[n * 8 + k] = -1
 		_flow_e[n] = 0.0
 		_flow_s[n] = 0.0
-		_ink[n] = 0.0
 		_soil[n] = 0.0
 		_fold_up(n)
 		_index.erase(where)
-		_longer.erase(n)
 		_free.append(n)
 	if _index.is_empty():
 		_forget_all()
 	elif _is_mixed:
-		_is_mixed = _index.values().any(func(n: int) -> bool: return _ink[n] > 0.0 or _soil[n] > 0.0)
+		_is_mixed = _index.values().any(func(n: int) -> bool: return _soil[n] > 0.0)
 		if not _is_mixed:
-			_tints.fill(Vector2.ZERO)
-
-
-## Water has come to one of the spots where it lies longer, or it has gone from there. They
-## are looked at one by one, because there can be many squares.
-func _look_at_kept(spot: Array) -> void:
-	spot[3] += 1
-	for where: Vector3i in _index:
-		var n := _index[where]
-		if _depth[n] > 0.0 and _middle(n).distance_to(spot[0]) < float(spot[1]):
-			_longer[n] = maxf(_longer.get(n, 1.0), spot[2])
-			spot[3] = 0
-	if spot[3] < DRY_LOOKS:
-		_kept.append(spot)
+			_muddy.fill(Vector2.ZERO)
 
 
 ## It is dry everywhere.
 func _forget_all() -> void:
 	_surface_mesh.clear_surfaces()
 	_is_mixed = false
-	_longer.clear()
-	for those: Variant in [_where, _free, _depth, _ink, _soil, _ground, _flow_e, _flow_s, _round, _ran_e, _ran_s, _spill, _points, _depths, _tints, _order, _redo, _calm]:
+	for those: Variant in [_where, _free, _depth, _soil, _ground, _flow_e, _flow_s, _round, _ran_e, _ran_s, _spill, _points, _depths, _muddy, _order, _redo, _calm]:
 		those.clear()
 	for way in 4:
 		_links[way].clear()
@@ -1025,13 +853,13 @@ func _square_at(at: Vector3) -> int:
 
 
 ## What is in the wettest square here and round here. Its dry edge has the same colour.
-func _stain(n: int) -> Vector2:
+func _stain(n: int) -> float:
 	var wettest := n
 	for way in 4:
 		var other := _links[way][n]
 		if other >= 0 and _depth[other] > _depth[wettest]:
 			wettest = other
-	return _tint(wettest)
+	return _soil_share(wettest)
 
 
 func _middle(n: int) -> Vector3:
@@ -1072,7 +900,7 @@ func _draw_surface() -> void:
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = _points
 	arrays[Mesh.ARRAY_TEX_UV] = _depths
-	arrays[Mesh.ARRAY_TEX_UV2] = _tints
+	arrays[Mesh.ARRAY_TEX_UV2] = _muddy
 	arrays[Mesh.ARRAY_INDEX] = _order
 	_surface_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 
@@ -1161,7 +989,7 @@ func _draw_square(n: int) -> void:
 	if _frozen:
 		_ice_over(n)
 	if _is_mixed:
-		_tint_square(n)
+		_muddy_square(n)
 
 
 ## A dry square at the edge of some water is drawn too, for the edge to run out in.
@@ -1185,16 +1013,16 @@ func _ice_over(n: int) -> void:
 		_depths[n * 4 + corner].y = ice / met
 
 
-func _tint_square(n: int) -> void:
+func _muddy_square(n: int) -> void:
 	var stain := _stain(n)
 	for corner in 4:
 		var depth := _depths[n * 4 + corner].x * 4.0
-		var tint := Vector2(_ink[n], _soil[n])
+		var soil := _soil[n]
 		for k: int in MEET[corner]:
 			var other := _round[n * 8 + k]
 			if other >= 0:
-				tint += Vector2(_ink[other], _soil[other])
-		_tints[n * 4 + corner] = tint / depth if depth > 0.0001 else stain
+				soil += _soil[other]
+		_muddy[n * 4 + corner].x = soil / depth if depth > 0.0001 else stain
 
 
 ## 1 for firm ice. In its last seconds it goes to 0.

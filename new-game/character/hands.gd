@@ -1,11 +1,11 @@
 class_name Hands
 extends Node
-## Picking up, holding, pouring, putting down and aiming spells, all by the crosshair.
+## Picking up, holding, pouring, putting down and opening the book, all by the crosshair.
 
 @export var player: Player
 @export var hud: Hud
 @export var market: Market
-@export var pages: PageCaster
+@export var book: BookInHand
 
 const ARM := 2.5
 ## Things further than an arm's length are named up to here.
@@ -20,9 +20,7 @@ var _shown: Thing
 var _near: Thing
 ## The door or window in reach, from DoorsAndWindows.pick.
 var _fixture := {}
-var _outlined: Array[Thing] = []
-## What the page in hand would do where they aim, from PageCaster.aim_at.
-var _target := {}
+var _outlined: Thing
 var _pouring := false
 var _stream: MeshInstance3D
 
@@ -31,10 +29,6 @@ func _ready() -> void:
 	Inventory.current.changed.connect(_show_held)
 	hud.act_pressed.connect(_on_act)
 	hud.act_released.connect(_on_act_released)
-	hud.act.slid.connect(func(by: Vector2) -> void:
-		if player.aiming and not player.busy:
-			player.look(by))
-	hud.cancel.pressed.connect(_stop_aiming)
 	hud.take_pressed.connect(_on_take)
 	hud.put_down.connect(_put_down)
 	_stream = MeshInstance3D.new()
@@ -45,164 +39,91 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	var held := Inventory.current.held()
-	player.pointing = pages.is_holding()
-	_point(held)
+	_point()
 	hud.act.text = _act_name(held)
 	hud.act.visible = hud.act.text != ""
 	_pour(held, delta)
-	player.model.right_hand.visible = player.stalk == null
 	if not player.busy:
 		player.model.stance = _stance(held)
 
 
 func _stance(held: Thing) -> String:
-	if held == null or player.stalk:
+	if held == null:
 		return ""
-	# A line that is being cast moves the arms itself.
-	if pages.stance() != "":
-		return pages.stance()
-	if player.aiming or player.pointing:
-		return "point"
 	return "pour" if _pouring else held.facts.get("stance", "carry")
 
 
 func _act_name(held: Thing) -> String:
-	if player.busy or player.stalk or held == null:
+	if player.busy or held == null:
 		return ""
-	if held.facts.has("page"):
-		return "Cast"
-	if held.id == "quill" or held.id == "book":
-		return "Draw"
+	if held.id == "book":
+		return "Open"
 	if held.facts.has("litres") and (held.litres > 0.02 or _pouring) and held.frozen <= 0.0:
 		return "Pour"
-	if held.id == "ink" and held.dips < int(held.facts.dips) and _is_by_water():
-		return "Fill"
 	return "Put down"
-
-
-## True with a pool of water at their feet, deeper than a film. That is what fills a bottle
-## of ink for now: nothing in the game makes a pool of ink any more.
-func _is_by_water() -> bool:
-	var feet := player.global_position
-	for spot: Vector3 in [feet + player.facing() * AHEAD, feet]:
-		if Matter.current.water.depth_at(spot) > Water.FILM:
-			return true
-	return false
 
 
 func _on_act() -> void:
 	if player.seat and player.seat.pose == "lie":
 		player.get_up()
 	match hud.act.text:
-		"Cast":
-			# A thrown one is aimed until the button is let go. The others go at once.
-			if pages.aims(Inventory.current.held()):
-				player.aiming = true
-				hud.cancel.visible = true
-			else:
-				pages.cast(Inventory.current.held(), Aim.from(player))
-		"Draw":
-			pages.begin()
+		"Open":
+			book.open()
 		"Pour":
 			_pouring = true
-		"Fill":
-			Inventory.current.held().fill_up()
-			hud.say("The bottle is full", "Waking ink is made with water, and a pool of it is enough.")
 		"Put down":
 			_put_down(Inventory.current.selected)
 
 
 func _on_act_released() -> void:
 	_pouring = false
-	pages.let_go()
-	if not player.aiming:
-		return
-	var kept := hud.cancel.get_global_rect().has_point(hud.act.finger())
-	_stop_aiming()
-	var held := Inventory.current.held()
-	if not kept and not player.busy and held and held.facts.has("page"):
-		pages.cast(held, Aim.from(player))
-
-
-func _stop_aiming() -> void:
-	player.aiming = false
-	hud.cancel.visible = false
 
 
 # --- The crosshair -----------------------------------------------------------------
 
-## Works out what the crosshair is on, for the hand and for a page of the book.
-func _point(held: Thing) -> void:
+## Works out what the crosshair is on, for the hand.
+func _point() -> void:
 	_near = null
 	_fixture = {}
-	_target = {}
-	var marked: Array[Thing] = []
-	hud.crosshair.visible = not player.casting and not hud.panel_open()
-	if player.busy or player.stalk or hud.panel_open():
+	hud.crosshair.visible = not hud.panel_open()
+	if player.busy or hud.panel_open():
 		hud.crosshair.show_target("", false)
 	else:
 		var aim := Aim.from(player)
 		var seen := aim.pick(SEEN, func(t: Thing) -> bool: return not t.facts.has("fixed") and t.burning < 0.0)
-		if seen and aim.away(seen.middle()) < ARM and not player.aiming:
+		if seen and aim.away(seen.middle()) < ARM:
 			_near = seen
-		elif not player.aiming:
+		else:
 			_fixture = Furnishings.pick(aim, DoorsAndWindows.pick(aim))
-		if player.aiming and held and held.facts.has("page"):
-			_target = pages.aim_at(held, aim)
-			marked.assign(_target.things)
-			hud.crosshair.show_target(_target.label, true, _target.color)
-		elif _near:
-			marked.append(_near)
+		if _near:
 			hud.crosshair.show_target(_near.facts.name, true)
 		elif _fixture:
 			hud.crosshair.show_target(_fixture.name, true)
 		else:
 			hud.crosshair.show_target(seen.facts.name + ", too far to reach" if seen else "", false)
-	pages.show_aim(_target)
-	for thing in _outlined:
-		if is_instance_valid(thing) and not marked.has(thing):
-			thing.outline(false)
-	for thing in marked:
-		if not _outlined.has(thing):
-			thing.outline(true)
-	_outlined = marked
-	var way_off := ""
-	if player.stalk:
-		way_off = "Let go"
-	elif player.seat and _near == null and (_fixture.is_empty() or _fixture.action in ["Sit", "Lie down", "Kneel"]):
-		way_off = "Get up"
-	elif _near == null and _fixture.is_empty() and Beanstalk.under(player.global_position):
-		way_off = "Down"
-	hud.take.visible = _near != null or not _fixture.is_empty() or way_off != ""
-	hud.take.text = way_off if way_off else _fixture.get("action", "Take")
+	if is_instance_valid(_outlined) and _outlined != _near:
+		_outlined.outline(false)
+	if _near and _outlined != _near:
+		_near.outline(true)
+	_outlined = _near
+	var gets_up: bool = not player.seat.is_empty() and _near == null and (_fixture.is_empty() or _fixture.action in ["Sit", "Lie down", "Kneel"])
+	hud.take.visible = _near != null or not _fixture.is_empty() or gets_up
+	hud.take.text = "Get up" if gets_up else _fixture.get("action", "Take")
 
 
 # --- Picking up ------------------------------------------------------------------
 
 func _on_take() -> void:
-	match hud.take.text:
-		"Let go":
-			player.let_go()
-			return
-		"Get up":
-			player.get_up()
-			return
-		"Down":
-			var stalk := Beanstalk.under(player.global_position)
-			if stalk:
-				player.take_hold(stalk, true)
-			return
+	if hud.take.text == "Get up":
+		player.get_up()
+		return
 	if _fixture and not _fixture.body.use(_fixture.leaf, player):
 		hud.say("You're in the doorway", "Step out of the way first.")
 	if _near == null:
 		return
 	var thing := _near
 	_near = null
-	_outlined.erase(thing)
 	thing.outline(false)
-	if thing.facts.has("rooted"):
-		hud.say("Roots hold it fast", "Nobody pulls it out of there. Fire would let it go.")
-		return
 	var title: String = thing.facts.name
 	var words := thing.about()
 	if Inventory.current.take(thing):
@@ -221,16 +142,12 @@ func _show_held() -> void:
 		_shown.return_look()
 	_shown = held
 	_pouring = false
-	_stop_aiming()
 	if held:
-		held.lend_look(player.model.left_hand if held.facts.has("page") else player.model.right_hand)
+		held.lend_look(player.model.right_hand)
 
 
 func _put_down(slot: int) -> void:
 	if player.busy:
-		return
-	if Inventory.current.slots[slot].facts.has("page"):
-		pages.put_back(Inventory.current.slots[slot])
 		return
 	var feet := player.global_position
 	var spot := feet + player.facing() * AHEAD
@@ -245,8 +162,8 @@ func _put_down(slot: int) -> void:
 	thing.return_look()
 	var turn := player.model.global_rotation.y
 	thing.transform = Transform3D(Basis(Vector3.UP, turn), (hit.position if hit else from) + Vector3.UP * 0.02)
-	if thing.id == "quill" or thing.id == "besom" or thing.id == "locket":
-		# These don't stand up by themselves.
+	if thing.id == "besom":
+		# It doesn't stand up by itself.
 		thing.transform.basis *= Basis(Vector3.BACK, PI / 2.0)
 		thing.position.y += 0.05
 	thing.linear_velocity = Vector3.ZERO
@@ -275,7 +192,7 @@ func _pour(held: Thing, delta: float) -> void:
 		goal = thirsty.global_position + Vector3.UP * 0.12
 	held.dribble += amount
 	if held.dribble >= Water.DROP_LITRES or held.litres <= 0.0:
-		Matter.current.water.pour(lip, goal, held.dribble, held.tint)
+		Matter.current.water.pour(lip, goal, held.dribble, held.muddy)
 		held.dribble = 0.0
 	_stream.mesh = _arc(lip, goal)
 	if held.litres <= 0.0:

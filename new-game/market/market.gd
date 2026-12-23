@@ -1,28 +1,22 @@
 class_name Market
 extends Node3D
-## The writing table by the market cross, and everything on it.
+## The table by the market cross with everything on it, and the fire baskets of the town.
 
 const TABLE := Vector2(290, -16.5)
 const TABLE_TOP := 0.762
 ## Things laid on the table: [item, x, z, turn], from the table's middle.
 const LAID_OUT := [
-	["plant", -0.58, -0.05, Vector3.ZERO], ["ink", -0.4, -0.05, Vector3.ZERO], ["book", -0.41, 0.18, Vector3(0, 0.12, 0)],
-	["paper", -0.12, 0.12, Vector3.ZERO], ["quill", -0.035, 0.21, Vector3(0, -1.05, 1.5708)], ["shard_1", -0.18, -0.16, Vector3(0, 0.3, 0)], ["shard_2", -0.02, -0.12, Vector3(0, 2.2, 0)],
-	["shard_3", 0.28, -0.16, Vector3(0, 2.6, 0)], ["shard_4", 0.12, 0.12, Vector3(0, 1.2, 0)],
-	["slip", 0.3, 0.16, Vector3.ZERO], ["locket", 0.4, 0.24, Vector3(1.5708, 0, 0)], ["thread", 0.44, 0.06, Vector3.ZERO],
-	["candle", 0.42, -0.2, Vector3.ZERO], ["lantern", 0.6, -0.05, Vector3.ZERO],
+	["plant", -0.55, -0.08, Vector3.ZERO], ["book", -0.2, 0.1, Vector3(0, 0.12, 0)], ["jug", 0.14, -0.12, Vector3(0, 0.6, 0)],
+	["candle", 0.36, 0.12, Vector3.ZERO], ["lantern", 0.58, -0.06, Vector3.ZERO],
 ]
-## How high above the table some start. The quill lies on the paper.
-const LIFTED := {"quill": 0.04, "locket": 0.02}
-## Without these there is no magic, so the table never stays empty of them.
-const RESTOCKED := ["book", "quill", "ink"]
+## The book will be needed, so the table never stays empty of it.
+const RESTOCKED := ["book"]
 ## Things on the ground: [item, place, turn].
 const STOOD_OUT := [
 	["chair", Vector2(290, -15.75), Vector3.ZERO], ["pail", Vector2(291.1, -15.9), Vector3(0, 0.4, 0)],
 	["besom", Vector2(289.42, -15.72), Vector3(-0.42, 0, 0)],
 ]
-## Fire baskets round the square and down Harbour Hill. They stand less than ten
-## metres apart, so that a spell with Homing can go from each to the next.
+## Fire baskets round the square and down Harbour Hill.
 const FIRE_BASKETS: Array[Vector2] = [
 	Vector2(297.5, -12.5), Vector2(304, -19.5), Vector2(305, -28.5), Vector2(300, -36.5), Vector2(291.5, -40.5), Vector2(282.5, -38), Vector2(276.5, -31),
 	Vector2(276, -22), Vector2(281.5, -14.5), Vector2(283.6, -5.6), Vector2(288.4, 2.4), Vector2(293.8, 9.4), Vector2(289.0, 17.0), Vector2(295.4, 24.0), Vector2(292.6, 32.0),
@@ -68,8 +62,6 @@ func _physics_process(delta: float) -> void:
 		_since_check = 0.0
 		var away := player.global_position.distance_to(_on_ground(TABLE)) > AWAY
 		for item: Array in LAID_OUT:
-			if item[0].begins_with("shard") and _total("jug") > 0:
-				continue
 			if (item[0] in RESTOCKED or away) and _total(item[0]) == 0:
 				_lay_out(item)
 		for item: Array in STOOD_OUT:
@@ -97,7 +89,7 @@ func _stand_out(item: Array) -> void:
 
 
 func _lay_out(item: Array) -> void:
-	_place(item[0], _on_ground(TABLE) + Vector3(item[1], TABLE_TOP + LIFTED.get(item[0], 0.004), item[2]), item[3])
+	_place(item[0], _on_ground(TABLE) + Vector3(item[1], TABLE_TOP + 0.004, item[2]), item[3])
 
 
 func _place(id: String, at: Vector3, turn: Vector3) -> Thing:
@@ -128,5 +120,3 @@ func _block(body: StaticBody3D, size: Vector3, at: Vector3) -> void:
 	shape.position = at
 	body.add_child(shape)
 
-
-# --- Gaps that a wall can shut -------------------------------------------------------

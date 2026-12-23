@@ -1,5 +1,5 @@
 {
-	"about": "The words that say what everything in the game is made of, what state it is in, and what is special about it: rule 14 in CLAUDE.md. Reactions look at these words and never at a thing's name. The first word of a thing is what it mostly is, and how it burns and floats goes by that one. tests/test_tags.gd fails if anything in the game has no word, or one that is not in here.",
+	"about": "The words that say what everything in the game is made of, what state it is in, and what is special about it: rule 14 in CLAUDE.md. Whatever acts on things looks at these words and never at a thing's name. The first word of a thing is what it mostly is, and how it burns and floats goes by that one. tests/test_tags.gd fails if anything in the game has no word, or one that is not in here.",
 	"numbers": {
 		"weighs": "Kilograms in a cubic metre, for floating. A lantern and a kettle are mostly air, so iron counts as 3000.",
 		"burns": "Seconds that a loose thing of it burns until it is gone. Without a number here it doesn't burn.",
@@ -10,8 +10,8 @@
 	},
 	"made of": {
 		"wood": {"weighs": 600, "burns": 25, "catches": 6, "flame": 0.4, "feeds": 14},
-		"iron": {"weighs": 3000, "about": "Also tin and steel. It carries lightning, glows when it is hot, and a magnet pulls it."},
-		"brass": {"weighs": 8500, "about": "Also copper, bronze, gold and silver. It carries lightning and glows when it is hot. No magnet pulls it."},
+		"iron": {"weighs": 3000, "about": "Also tin and steel. It glows when it is hot."},
+		"brass": {"weighs": 8500, "about": "Also copper, bronze, gold and silver. It glows when it is hot."},
 		"stone": {"weighs": 2600, "about": "Also slate, plaster and limewash."},
 		"clay": {"weighs": 1900, "about": "Also brick, roof tiles and china."},
 		"glass": {"weighs": 2500},
@@ -19,28 +19,26 @@
 		"leather": {"weighs": 850, "burns": 12, "catches": 4, "flame": 0.12, "feeds": 8},
 		"paper": {"weighs": 800, "burns": 3, "catches": 1, "flame": 0.12, "feeds": 4},
 		"straw": {"weighs": 250, "burns": 5, "catches": 1, "flame": 0.12, "feeds": 6, "about": "Also thatch, rushes and twigs."},
-		"plant": {"weighs": 500, "burns": 3, "catches": 1, "flame": 0.12, "feeds": 5, "about": "What grows, and leaves and fruit. On something that stands fast it counts as Nature."},
+		"plant": {"weighs": 500, "burns": 3, "catches": 1, "flame": 0.12, "feeds": 5, "about": "What grows, and leaves and fruit."},
 		"soil": {"weighs": 1500, "feeds": 7, "creeps": 1, "about": "Also sand. Out of doors it has grass on it, and that is what burns."},
-		"water": {"weighs": 1000, "about": "Also in a tub, a font or a kettle. It counts as Water."},
-		"ice": {"weighs": 917, "about": "Also snow. It counts as Ice."},
+		"water": {"weighs": 1000, "about": "Also in a tub, a font or a kettle."},
+		"ice": {"weighs": 917, "about": "Also snow."},
 		"tallow": {"weighs": 900, "about": "Also beeswax. It burns by its wick."},
 		"feather": {"weighs": 300, "burns": 3, "catches": 1, "flame": 0.12, "feeds": 3}
 	},
 	"state": {
 		"wet": {"about": "Water, rain or mud has been on it. Only a hotter fire lights it."},
-		"burning": {"about": "It has a flame. On something that stands fast it counts as Fire."},
+		"burning": {"about": "It has a flame."},
 		"hot": {"about": "It glows, or the fire on it is big enough to cook on."},
-		"frozen": {"about": "There is frost on it, or what it holds is ice."},
-		"charged": {"about": "Lightning is still in it."}
+		"frozen": {"about": "There is frost on it, or what it holds is ice."}
 	},
 	"special": {
-		"cracked": {"about": "A blast breaks it. Iron that hard frost has made brittle is this for as long as it is frozen."},
-		"opens": {"about": "A door, a window, a chest, a letter. A blast opens what is shut."},
-		"machine": {"about": "It has wheels, and lightning makes them turn."},
+		"cracked": {"about": "It has a crack in it, so it breaks sooner than another."},
+		"opens": {"about": "A door, a window, a chest, a letter."},
+		"machine": {"about": "It has wheels that turn."},
 		"food": {"weighs": 1000, "about": "Bread, meat and cheese are this and nothing else, so it has a weight of its own."},
 		"hidden": {"about": "Nobody sees it at first: a loose panel, a bookcase that turns."},
-		"living": {"weighs": 1000, "about": "A living body: the detective, a cat, a bird. No reaction looks for it, so magic leaves it alone."},
-		"heap": {"about": "Ground that stands up by itself: what Earth has raised, or a heap of soil or sand. Stone, soil and clay count as Earth only with this word or when they are cracked, so that the ground, the paving and the walls of houses don't. A boulder gets it once it can split."}
+		"living": {"weighs": 1000, "about": "A living body: the detective, a cat, a bird."}
 	},
 	"paints": {
 		"about": "What each paint on the models of the buildings means. tools/tag_buildings.gd gives every wall, floor, roof, door and window its words by the paint on it.",

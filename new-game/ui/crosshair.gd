@@ -1,7 +1,7 @@
 class_name Crosshair
 extends Control
 ## The mark in the middle of the screen. It opens into a ring round whatever
-## would be taken or cast on, and names it.
+## would be taken, and names it.
 
 var color := Hud.CREAM
 var words := ""

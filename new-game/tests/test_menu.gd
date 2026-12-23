@@ -6,7 +6,7 @@ extends SceneTree
 ## comes up without the game having been read in.
 
 ## Scripts in the middle of the game. Whatever reads one of them in reads most of the rest.
-const OF_THE_GAME := ["res://ui/hud.gd", "res://magic/book_print.gd", "res://magic/warm_up.gd", "res://magic/seven/line_cast.gd", "res://flecks/flecks.gd", "res://character/player.gd", "res://main.tscn"]
+const OF_THE_GAME := ["res://ui/hud.gd", "res://book/book_print.gd", "res://flecks/warm_up.gd", "res://character/hands.gd", "res://flecks/flecks.gd", "res://character/player.gd", "res://main.tscn"]
 
 var _bad := 0
 var _checks := 0
@@ -74,7 +74,7 @@ func _initialize() -> void:
 		check(_bag_is_open() != was, "after that the game hears touches again")
 	# The menu has its own names for these, so that it need not read the game in.
 	var hud := (load("res://ui/hud.gd") as Script).get_script_constant_map()
-	var book := (load("res://magic/book_print.gd") as Script).get_script_constant_map()
+	var book := (load("res://book/book_print.gd") as Script).get_script_constant_map()
 	check(MenuView.CREAM == hud.CREAM and MenuView.INK == hud.INK and MenuView.NIGHT == hud.NIGHT and MenuView.SEA == hud.SEA, "the menu's colours are those of the game's buttons")
 	check(MenuView.TYPE == book.TYPE and MenuView.HAND == book.HAND, "and its letters are the book's")
 	print("%d checks, %d failed" % [_checks, _bad])

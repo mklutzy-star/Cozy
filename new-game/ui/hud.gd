@@ -20,12 +20,10 @@ signal put_down(slot: int)
 var act := RoundButton.new("", 52.0)
 var take := RoundButton.new("Take", 42.0)
 var bag := RoundButton.new("Bag", 38.0)
-## Shown while aiming. Letting go on it, or tapping it, keeps the spell.
-var cancel := RoundButton.new("Cancel", 44.0)
 var crosshair := Crosshair.new()
 var slots: Array[ItemSlot] = []
 ## The open book, while it covers the game. Only it gets touches then.
-var page: SpellPage: set = _set_page
+var book: OpenBook: set = _set_book
 
 var _root := Control.new()
 var _bag_panel := Control.new()
@@ -35,11 +33,8 @@ var _title := Label.new()
 var _body := Label.new()
 var _say_for := 0.0
 var _fingers: Dictionary[int, TouchZone] = {}
-var _dials: Array[SpellDial] = []
 ## Covers the screen for a moment, under the words.
 var _cover := ColorRect.new()
-## The stars that they go through in a door in space.
-var _stars := ColorRect.new()
 
 
 static func font() -> Font:
@@ -62,13 +57,6 @@ func _ready() -> void:
 	_cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_cover.color = Color(SEA, 0.0)
 	_root.add_child(_cover)
-	_stars.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_stars.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_stars.material = ShaderMaterial.new()
-	(_stars.material as ShaderMaterial).shader = load("res://ui/star_wipe.gdshader")
-	_root.add_child(_stars)
-	# Drawn once at the start, so that the first door doesn't stutter.
-	get_tree().create_timer(0.4).timeout.connect(_stars.hide)
 	_root.draw.connect(_draw_panel)
 	_bag_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bag_panel.visible = false
@@ -82,8 +70,7 @@ func _ready() -> void:
 	_root.add_child(crosshair)
 	_root.move_child(crosshair, 0)
 	_root.add_child(_bag_panel)
-	cancel.visible = false
-	for button: RoundButton in [act, take, bag, cancel]:
+	for button: RoundButton in [act, take, bag]:
 		_root.add_child(button)
 	act.pressed.connect(act_pressed.emit)
 	act.released.connect(act_released.emit)
@@ -113,22 +100,6 @@ func _process(delta: float) -> void:
 	_say_for -= delta
 	_title.modulate.a = clampf(_say_for * 2.0, 0.0, 1.0)
 	_body.modulate.a = _title.modulate.a
-	_show_dials()
-
-
-## One dial for each spell that is still going, along the top.
-func _show_dials() -> void:
-	for dial in _dials.duplicate():
-		if not is_instance_valid(dial.spell):
-			_dials.erase(dial)
-			dial.queue_free()
-	for spell in LastingSpell.all:
-		if not _dials.any(func(dial: SpellDial) -> bool: return dial.spell == spell):
-			var dial := SpellDial.new(spell)
-			_dials.append(dial)
-			_root.add_child(dial)
-	for n in _dials.size():
-		_dials[n].position = Vector2(104.0 + (SpellDial.RADIUS * 2.0 + 10.0) * n, 28.0)
 
 
 ## The screen goes dark as the water closes over them, and clears on dry land.
@@ -142,42 +113,11 @@ func _bring_ashore() -> void:
 	fade.tween_property(_cover, "color:a", 0.0, 0.7)
 
 
-## Stars fill the screen from here. Behind them `then` is done, and they clear again.
-func star_wipe(from: Vector2, then: Callable) -> void:
-	var skin: ShaderMaterial = _stars.material
-	skin.set_shader_parameter("size", _stars.size)
-	skin.set_shader_parameter("middle", from.clamp(Vector2.ZERO, _stars.size))
-	skin.set_shader_parameter("full", 0.0)
-	skin.set_shader_parameter("clear", 0.0)
-	_stars.show()
-	var wipe := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	wipe.tween_property(skin, "shader_parameter/full", 1.0, 0.2).from(0.0)
-	wipe.tween_callback(then)
-	wipe.tween_interval(0.06)
-	wipe.tween_property(skin, "shader_parameter/clear", 1.0, 0.36).from(0.0)
-	wipe.tween_callback(_stars.hide)
-
-
-## Shows a line at the top for a few seconds, or writes it in the open book.
+## Shows a line at the top for a few seconds.
 func say(title: String, body := "") -> void:
 	_title.text = title
 	_body.text = body
 	_say_for = 3.0 + body.length() * 0.045
-	if page:
-		page.say(title, body)
-
-
-## Something flat flies from where it is on the screen into a slot.
-func send_to_slot(flat: Control, slot: int) -> void:
-	var goal: Rect2 = slots[slot].get_global_rect() if slot < Inventory.HOTBAR else bag.get_global_rect()
-	flat.pivot_offset = flat.size / 2.0
-	add_child(flat)
-	var flight := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-	flight.tween_property(flat, "position", goal.get_center() - flat.size / 2.0, 0.55)
-	flight.tween_property(flat, "scale", Vector2.ONE * goal.size.y / flat.size.y, 0.55)
-	flight.tween_property(flat, "rotation", 0.3, 0.22).set_ease(Tween.EASE_OUT)
-	flight.tween_property(flat, "rotation", 0.0, 0.33).set_delay(0.22)
-	flight.chain().tween_callback(flat.queue_free)
 
 
 func refresh() -> void:
@@ -215,14 +155,12 @@ func add_panel(panel: Control, top: float) -> void:
 	centre.call()
 
 
-func _set_page(value: SpellPage) -> void:
-	page = value
+func _set_book(value: OpenBook) -> void:
+	book = value
 	_lift_fingers()
-	_root.visible = page == null
+	_root.visible = book == null
 	if walk_stick:
-		walk_stick.visible = page == null
-	# What was last said was about the page.
-	_say_for = 0.0
+		walk_stick.visible = book == null
 
 
 func _arrange() -> void:
@@ -238,7 +176,6 @@ func _arrange() -> void:
 	act.position = Vector2(wide.x - 134.0, wide.y - 146.0)
 	bag.position = Vector2(wide.x - 226.0, wide.y - 98.0)
 	take.position = Vector2(wide.x - 124.0, wide.y - 244.0)
-	cancel.position = Vector2(wide.x - 124.0, 96.0)
 	crosshair.position = wide / 2.0
 	for text: Label in [_title, _body]:
 		text.size = Vector2(wide.x - 40.0, 40)
@@ -303,7 +240,7 @@ func _input(event: InputEvent) -> void:
 			if zone:
 				_fingers[event.index] = zone
 				zone.touch_down(event.position)
-			if zone or page:
+			if zone or book:
 				get_viewport().set_input_as_handled()
 		elif _fingers.has(event.index):
 			var zone := _fingers[event.index]
@@ -316,10 +253,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _zone_at(at: Vector2) -> TouchZone:
-	# A palm that comes down while a finger drags something does nothing.
-	if page and page.sheet.carrying():
-		return null
-	var zones := (page if page else _root).find_children("*", "TouchZone", true, false)
+	var zones := (book if book else _root).find_children("*", "TouchZone", true, false)
 	zones.reverse()
 	for zone: TouchZone in zones:
 		if zone.is_visible_in_tree() and zone.get_global_rect().grow(4.0).has_point(at) and not _fingers.values().has(zone):

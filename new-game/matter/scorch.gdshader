@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
-#include "res://magic/fx.gdshaderinc"
+#include "res://flecks/fx.gdshaderinc"
 // Burnt ground: black in the middle, brown at a ragged edge, with embers in it
 // while the fire is young.
 

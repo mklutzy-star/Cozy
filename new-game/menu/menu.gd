@@ -7,7 +7,7 @@ extends CanvasLayer
 ## Getting ready has three steps, and the bar shows all of them. The island and the town
 ## are read from storage, which goes on in the background while the church still moves.
 ## Then they are set out, which takes a moment in which nothing can be drawn. Then every
-## effect is drawn once (magic/warm_up.gd), so that the first spell doesn't stutter.
+## effect is drawn once (flecks/warm_up.gd), so that the first one doesn't stutter.
 ##
 ## Neither this script nor MenuView names anything of the game. If they did, the game's
 ## scripts would be read in before the menu could be shown, which is the wait that the

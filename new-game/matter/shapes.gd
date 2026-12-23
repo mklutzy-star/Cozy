@@ -3,11 +3,9 @@ extends RefCounted
 ## Flat, hard-edged shapes shared by the effects.
 
 static var _disc: ArrayMesh
-static var _leaf: ArrayMesh
 static var _outline: ShaderMaterial
 static var _smoke: ShaderMaterial
 static var _square: QuadMesh
-static var _chip: BoxMesh
 
 
 static func flat(color: Color, alpha := 1.0, shaded := false) -> StandardMaterial3D:
@@ -42,14 +40,6 @@ static func disc() -> ArrayMesh:
 	return _disc
 
 
-## An upright pointed leaf, one metre tall, for flames and flecks.
-static func leaf() -> ArrayMesh:
-	if _leaf == null:
-		_leaf = _fan(PackedVector2Array([Vector2(0, 0), Vector2(0.2, 0.14), Vector2(0.24, 0.32), Vector2(0.13, 0.62), Vector2(0.03, 1), Vector2(-0.12, 0.6), Vector2(-0.24, 0.3), Vector2(-0.18, 0.12)]),
-			func(p: Vector2) -> Vector3: return Vector3(p.x, p.y, 0), Vector3.BACK)
-	return _leaf
-
-
 ## Joins pairs of points into a flat strip. UV.x runs from 0 to 1 along it.
 static func strip(lefts: PackedVector3Array, rights: PackedVector3Array, tool: SurfaceTool, start := 0.0, end := 1.0) -> void:
 	var last := lefts.size() - 1
@@ -60,40 +50,6 @@ static func strip(lefts: PackedVector3Array, rights: PackedVector3Array, tool: S
 			tool.set_normal(Vector3.UP)
 			tool.set_uv(Vector2(corner[1], 0))
 			tool.add_vertex(corner[0])
-
-
-## A one-off scatter of flat flecks that frees itself.
-static func burst(at: Vector3, color: Color, amount: int, size: float, rise: float, life: float, spread := 1.0, gravity := 0.0) -> CPUParticles3D:
-	var flecks := CPUParticles3D.new()
-	flecks.position = at
-	flecks.mesh = leaf()
-	flecks.amount = amount
-	flecks.lifetime = life
-	flecks.one_shot = true
-	flecks.explosiveness = 0.85
-	flecks.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	flecks.emission_sphere_radius = size
-	flecks.direction = Vector3.UP
-	flecks.spread = 60.0 * spread
-	flecks.initial_velocity_min = rise * 0.6
-	flecks.initial_velocity_max = rise * 1.3
-	flecks.gravity = Vector3(0, -gravity, 0)
-	flecks.angle_min = -180.0
-	flecks.angle_max = 180.0
-	flecks.scale_amount_min = size * 0.7
-	flecks.scale_amount_max = size * 1.4
-	var shrink := Curve.new()
-	shrink.add_point(Vector2(0, 0.6))
-	shrink.add_point(Vector2(0.3, 1))
-	shrink.add_point(Vector2(1, 0))
-	flecks.scale_amount_curve = shrink
-	var material := flat(color)
-	material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	material.billboard_keep_scale = true
-	flecks.material_override = material
-	flecks.emitting = true
-	flecks.finished.connect(flecks.queue_free)
-	return flecks
 
 
 ## Rolling puffs of smoke, steam or dust. `wide` is the size of one puff.
@@ -118,27 +74,6 @@ static func smoke(at: Vector3, color: Color, amount: int, wide: float, rise: flo
 	return puffs
 
 
-## A ring of dust that rolls out along the ground.
-static func dust_ring(at: Vector3, color: Color, reach: float, amount := 18) -> CPUParticles3D:
-	var dust := smoke(at, color, amount, reach * 0.45, reach * 1.5, 1.0)
-	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
-	dust.emission_ring_axis = Vector3.UP
-	dust.emission_ring_height = 0.05
-	dust.emission_ring_radius = reach * 0.35
-	dust.emission_ring_inner_radius = reach * 0.25
-	dust.direction = Vector3.UP
-	dust.spread = 90.0
-	dust.flatness = 0.0
-	dust.initial_velocity_min = 0.0
-	dust.initial_velocity_max = 0.2
-	dust.radial_accel_min = reach * 3.0
-	dust.radial_accel_max = reach * 5.0
-	dust.damping_min = reach * 1.5
-	dust.damping_max = reach * 2.5
-	dust.explosiveness = 0.95
-	return dust
-
-
 ## Small square sparks that drift up from a fire, for as long as it burns.
 static func embers(tall: float) -> CPUParticles3D:
 	var glows := _scatter(Vector3(0, tall * 0.5, 0), int(clampf(tall * 16.0, 4.0, 14.0)), tall * 0.2, tall * 2.2, 1.3, 0.4)
@@ -153,55 +88,6 @@ static func embers(tall: float) -> CPUParticles3D:
 	glows.tangential_accel_max = 1.5
 	glows.gravity = Vector3(0, 0.6, 0)
 	return glows
-
-
-## Square sparks thrown out in every direction from a blow.
-static func sparks(at: Vector3, color: Color, amount: int, speed: float, life: float, size := 0.03, gravity := 6.0) -> CPUParticles3D:
-	var bits := _scatter(at, amount, 0.04, speed, life, 1.0)
-	bits.spread = 180.0
-	bits.mesh = _square_mesh()
-	bits.material_override = _glint(color)
-	bits.scale_amount_min = size * 0.5
-	bits.scale_amount_max = size * 1.2
-	bits.scale_amount_curve = _curve([Vector2(0, 1), Vector2(0.6, 0.8), Vector2(1, 0)])
-	bits.gravity = Vector3(0, -gravity, 0)
-	bits.damping_min = speed * 0.3
-	bits.damping_max = speed * 0.9
-	return bits
-
-
-## A burst of light that is gone in a moment.
-static func flash(at: Vector3, color: Color, strength: float, reach: float, life: float) -> OmniLight3D:
-	var light := OmniLight3D.new()
-	light.position = at
-	light.light_color = color
-	light.light_energy = strength
-	light.omni_range = reach
-	light.ready.connect(func() -> void:
-		var fade := light.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		fade.tween_property(light, "light_energy", 0.0, life)
-		fade.tween_callback(light.queue_free))
-	return light
-
-
-## Bits of the ground thrown up, which tumble and fall back.
-static func clods(at: Vector3, color: Color, amount: int, size: float, speed: float) -> CPUParticles3D:
-	if _chip == null:
-		_chip = BoxMesh.new()
-		_chip.size = Vector3(1.0, 0.7, 0.85)
-	var bits := _scatter(at, amount, 0.25, speed, 0.95, 0.7)
-	bits.mesh = _chip
-	bits.material_override = flat(color, 1.0, true)
-	bits.particle_flag_rotate_y = true
-	bits.angle_min = -180.0
-	bits.angle_max = 180.0
-	bits.angular_velocity_min = -400.0
-	bits.angular_velocity_max = 400.0
-	bits.scale_amount_min = size * 0.4
-	bits.scale_amount_max = size * 1.2
-	bits.scale_amount_curve = _curve([Vector2(0, 1), Vector2(0.8, 1), Vector2(1, 0)])
-	bits.gravity = Vector3(0, -9.8, 0)
-	return bits
 
 
 static func _scatter(at: Vector3, amount: int, wide: float, speed: float, life: float, spread: float) -> CPUParticles3D:
@@ -284,21 +170,6 @@ static func drape(at: Vector3, normal: Vector3, reach: float, cells := 8, past: 
 	if not order.is_empty():
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
-
-
-## A small block that lies there turned any way: a clod, a crumb, a lump that has stuck.
-static func lump(tool: SurfaceTool, at: Vector3, size: float, dice: RandomNumberGenerator, squash := Vector3(1.3, 0.8, 1.0)) -> void:
-	var turned := Basis.from_euler(Vector3(dice.randf() * 0.7, dice.randf() * TAU, dice.randf() * 0.7)).scaled_local(squash * size)
-	for way in 3:
-		for side: float in [-1.0, 1.0]:
-			var out := Vector3.ZERO
-			out[way] = side
-			var one := Vector3.ZERO
-			one[(way + 1) % 3] = 1.0
-			var two := out.cross(one)
-			# The outside of a face is where its corners go round clockwise.
-			for corner: Vector2 in [Vector2(-1, -1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-				tool.add_vertex(at + turned * (out + one * corner.x + two * corner.y) * 0.5)
 
 
 static func _fan(points: PackedVector2Array, place: Callable, normal: Vector3) -> ArrayMesh:

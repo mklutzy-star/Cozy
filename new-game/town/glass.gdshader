@@ -4,7 +4,7 @@ render_mode cull_disabled;
 // off, where the rooms behind are not drawn, the glass turns solid.
 
 #include "res://town/turning.gdshaderinc"
-#include "res://magic/noise.gdshaderinc"
+#include "res://flecks/noise.gdshaderinc"
 
 uniform float clear_until = 26.0;
 uniform float solid_from = 38.0;

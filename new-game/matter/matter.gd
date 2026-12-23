@@ -13,10 +13,6 @@ const SMALL := 2
 const BIG := 4
 const BARRIER := 8
 const PLAYER := 16
-## Something that only stops drops and wind. Nothing is on it at the moment.
-const SHELL := 32
-## Metres a second from which a loose thing is `quick`.
-const QUICK := 1.5
 
 const AIR_DENSITY := 1.21
 ## A flat plate facing the wind.
@@ -37,8 +33,6 @@ const STAYS_STUCK := 60.0
 const STAYS_FROZEN := 30.0
 ## How many times as fast ice goes in the heart of a fire.
 const FIRE_THAWS := 14.0
-## Everything that has walls and floors, beside this in the game.
-const BUILDINGS: Array[String] = ["Town", "ChurchGrounds", "Castle", "DetectivesHouse", "Guildhall", "Inn", "WatchHouse"]
 
 ## Something hot has touched this spot.
 signal heated(at: Vector3)
@@ -50,8 +44,6 @@ signal blown(centre: Vector3, reach: float, wind: Vector3)
 static var current: Matter
 
 var things: Array[Thing] = []
-## The loose ones that go so fast that whoever looks round four times a second can miss them.
-var quick: Array[Thing] = []
 ## True while the book is open: everything waits.
 var paused := false: set = _set_paused
 
@@ -62,7 +54,7 @@ var warm_spots: Array[Vector4] = []
 ## Where something hot has just been: [spot, how far round, seconds that it goes on].
 var _struck: Array[Array] = []
 var _since_fire := 0.0
-## The few lamps that flames and spells share, and how long ago they were shared out.
+## The few lamps that everything that glows shares, and how long ago they were shared out.
 var _lamps := Glow.lamps()
 var _since_shared := 1.0
 @onready var _island: Island = get_node_or_null("../Island")
@@ -104,7 +96,6 @@ func add(thing: Thing) -> void:
 
 func remove(thing: Thing) -> void:
 	things.erase(thing)
-	quick.erase(thing)
 	thing.return_look()
 	thing.queue_free()
 
@@ -117,7 +108,6 @@ func _set_paused(value: bool) -> void:
 func _physics_process(delta: float) -> void:
 	if paused:
 		return
-	quick.clear()
 	for thing in things.duplicate():
 		thing.settle(delta)
 		if thing.wet_for > 0.0:
@@ -129,8 +119,6 @@ func _physics_process(delta: float) -> void:
 			_water_rules(thing, delta)
 		if thing.is_inside_tree():
 			_keep_in_world(thing, delta)
-			if not thing.freeze and thing.linear_velocity.length() > QUICK:
-				quick.append(thing)
 	_since_fire += delta
 	if _since_fire >= 0.1:
 		_fire_rules(_since_fire)
@@ -199,11 +187,6 @@ func _nearest_fire(at: Vector3, half: float) -> Vector3:
 	return best
 
 
-## How warm it is at a spot, from 0 to 1.
-func warmth_at(at: Vector3) -> float:
-	return _nearest_fire(at, 0.0).length()
-
-
 ## Beside a flame for long enough, a dry thing catches and a candle lights. What burns with
 ## a big flame needs a big one to light it.
 func _warm(thing: Thing, small: Array[Vector3], big: Array[Vector3], delta: float) -> void:
@@ -264,14 +247,11 @@ func heat(thing: Thing) -> void:
 		thing.heat_up()
 	else:
 		puff(top, Color("c9ccd0"))
-		if thing.facts.has("bakes"):
-			thing.bake()
 
 
-## Puts heat on a place that a ray has hit. Loose things there feel it too. `kind` is how
-## its flames look, as Flame has it. `burns_for` is in seconds, for a fire that doesn't go
-## by what is under it.
-func heat_spot(hit: Dictionary, size := 1.0, kind := "", burns_for := 0.0) -> Blaze:
+## Puts heat on a place that a ray has hit. Loose things there feel it too. `burns_for` is in
+## seconds, for a fire that doesn't go by what is under it.
+func heat_spot(hit: Dictionary, size := 1.0, burns_for := 0.0) -> Blaze:
 	var at: Vector3 = hit.position
 	for thing in things.duplicate():
 		if thing.is_inside_tree() and thing.middle().distance_to(at) < 0.35:
@@ -282,8 +262,8 @@ func heat_spot(hit: Dictionary, size := 1.0, kind := "", burns_for := 0.0) -> Bl
 		puff(at, Color("eef3f6"), 0.3)
 		water.melt(at, 0.8)
 		return null
-	if tags.has("burning") or hit.get("collider") is Object and (hit.collider as Object).has_meta("burns_by_itself"):
-		# It has felt it already: a lamp, or something that a spell has grown.
+	if tags.has("burning"):
+		# It has felt it already: a lamp, or something that burns.
 		return null
 	if tags.has("water") or tags.has("wet"):
 		puff(at, Color("e8eef2"))
@@ -295,7 +275,6 @@ func heat_spot(hit: Dictionary, size := 1.0, kind := "", burns_for := 0.0) -> Bl
 	blaze.tags = tags
 	blaze.normal = hit.normal
 	blaze.size = size
-	blaze.kind = kind
 	blaze.burns_for = burns_for
 	blaze.position = at
 	add_child(blaze)
@@ -332,7 +311,7 @@ func _water_rules(thing: Thing, delta: float) -> void:
 	if thing.leaking:
 		thing.dribble += _draw_off(thing, LEAK_RATE * delta)
 		if thing.dribble >= Water.DROP_LITRES:
-			water.add_drop(from + thing.look.global_basis.x * (float(thing.facts.drum.x) + 0.03) + Vector3.UP * 0.05, Vector3.ZERO, thing.dribble, thing.tint)
+			water.add_drop(from + thing.look.global_basis.x * (float(thing.facts.drum.x) + 0.03) + Vector3.UP * 0.05, Vector3.ZERO, thing.dribble, thing.muddy)
 			thing.dribble = 0.0
 	# Tipped past 60 degrees, it runs out over the rim.
 	if thing.is_inside_tree() and thing.global_basis.y.normalized().y < 0.5:
@@ -340,7 +319,7 @@ func _water_rules(thing: Thing, delta: float) -> void:
 		thing.sleeping = false
 		thing.dribble += _draw_off(thing, SPILL_RATE * delta)
 		if thing.dribble >= Water.DROP_LITRES:
-			water.add_drop(from + spout * (float(thing.facts.drum.y) + 0.03) + Vector3.UP * 0.05, spout * 0.8, thing.dribble, thing.tint)
+			water.add_drop(from + spout * (float(thing.facts.drum.y) + 0.03) + Vector3.UP * 0.05, spout * 0.8, thing.dribble, thing.muddy)
 			thing.dribble = 0.0
 
 
@@ -369,9 +348,9 @@ func _flood_rules(thing: Thing) -> void:
 
 
 ## Water lands on a thing. Returns what it couldn't hold.
-func catch_water(thing: Thing, litres: float, tint := Vector2.ZERO) -> float:
+func catch_water(thing: Thing, litres: float, muddy := 0.0) -> float:
 	if thing.facts.has("litres") and thing.global_basis.y.y > 0.6:
-		return litres - thing.add_water(litres, tint)
+		return litres - thing.add_water(litres, muddy)
 	if thing.facts.has("soil"):
 		# The soil drinks what it can hold, and the rest runs off.
 		var room := maxf(float(thing.facts.soil) - thing.soil_water, 0.0)
@@ -415,20 +394,10 @@ func freeze_near(at: Vector3, reach: float, seconds := STAYS_FROZEN) -> void:
 
 # --- Wind -------------------------------------------------------------------
 
-## One moment of wind blowing towards `heap` over everything near `centre`.
-func blow(centre: Vector3, reach: float, heap: Vector3, speed: float) -> void:
-	water.push_drops(centre, reach, (heap - centre).normalized() * speed * 0.03)
-	blown.emit(centre, reach, (heap - centre).normalized() * speed)
-	for thing in things:
-		if thing.is_inside_tree() and thing.global_position.distance_to(centre) <= reach and not _is_sheltered(centre, thing.global_position):
-			var way := heap - thing.global_position
-			way.y = 0.0
-			_feel_wind(thing, way.normalized() * speed * clampf(way.length() / 0.9, 0.0, 1.0))
-
-
 ## One moment of wind that goes outwards from a spot, and is weaker further off.
 func blow_out(centre: Vector3, reach: float, speed: float, pushes := 1.0) -> void:
 	water.push_drops(centre, reach, Vector3.UP * speed * 0.02)
+	blown.emit(centre, reach, Vector3.ZERO)
 	for thing in things:
 		if not thing.is_inside_tree():
 			continue
@@ -443,27 +412,16 @@ func blow_out(centre: Vector3, reach: float, speed: float, pushes := 1.0) -> voi
 func blow_along(from: Vector3, to: Vector3, wide: float, speed: float, pushes := 1.0) -> void:
 	var way := from.direction_to(to)
 	water.push_drops((from + to) / 2.0, from.distance_to(to) / 2.0, way * speed * 0.03)
+	blown.emit((from + to) / 2.0, from.distance_to(to) / 2.0 + wide, way * speed)
 	for thing in things:
 		if thing.is_inside_tree() and thing.middle().distance_to(Geometry3D.get_closest_point_to_segment(thing.middle(), from, to)) < wide + thing.half_size() * 0.5:
 			_feel_wind(thing, way * speed, pushes)
 
 
-## One moment of wind that goes round a spot, and keeps what it takes along near it.
-func blow_round(centre: Vector3, reach: float, speed: float) -> void:
-	for thing in things:
-		if not thing.is_inside_tree():
-			continue
-		var out := thing.global_position - centre
-		if Vector2(out.x, out.z).length() > reach or out.y < -1.0 or out.y > 2.5 or _is_sheltered(centre, thing.global_position):
-			continue
-		out.y = 0.0
-		_feel_wind(thing, (Vector3(-out.z, 0, out.x).normalized() - out * 0.6 / reach) * speed)
-
-
 ## Whether something moves depends on its weight and the face it shows.
 func _feel_wind(thing: Thing, wind: Vector3, pushes := 1.0) -> void:
 	thing.damp = minf(thing.damp, 3.0)
-	if thing.lit and not thing.facts.has("sheltered") and thing.fire_kept <= 0.0:
+	if thing.lit and not thing.facts.has("sheltered"):
 		puff(thing.flame_point() + Vector3.UP * 0.05, Color("c9ccd0"))
 		thing.put_out()
 	if thing.freeze:
@@ -476,7 +434,7 @@ func _feel_wind(thing: Thing, wind: Vector3, pushes := 1.0) -> void:
 
 
 func _is_sheltered(from: Vector3, at: Vector3) -> bool:
-	return not ray(from + Vector3.UP * 0.4, at + Vector3.UP * 0.1, BARRIER | SHELL).is_empty()
+	return not ray(from + Vector3.UP * 0.4, at + Vector3.UP * 0.1, BARRIER).is_empty()
 
 
 # --- The sea and the ground ---------------------------------------------------
@@ -532,13 +490,10 @@ func tags_on(hit: Dictionary) -> Array:
 	return its
 
 
-## Things and what spells have raised know what they are. Whatever is made of many shapes
-## has its tags on each of them, and a finished building has them by the face that was hit.
+## Things know what they are. Whatever is made of many shapes has its tags on each of them, and a finished building has them by the face that was hit.
 func _tags_of(body: CollisionObject3D, hit: Dictionary) -> Array:
 	if body is Thing:
 		return (body as Thing).tags()
-	if body is Mound:
-		return (body as Mound).tags()
 	if body.has_meta("tags"):
 		return body.get_meta("tags")
 	if _island and body == ground_body():
@@ -549,10 +504,6 @@ func _tags_of(body: CollisionObject3D, hit: Dictionary) -> Array:
 			return (shape.get_meta("piece") as Furnishings.Piece).tags()
 		if shape.has_meta("tags"):
 			return shape.get_meta("tags")
-		if shape.has_meta("faces"):
-			# A wall with a way cut through it: every face still knows which it was.
-			var faces: PackedInt32Array = shape.get_meta("faces")
-			return BuildingTags.of_face(body.name, faces[clampi(hit.get("face_index", 0) as int, 0, faces.size() - 1)])
 	return BuildingTags.of_face(body.name, hit.get("face_index", 0))
 
 
@@ -565,50 +516,8 @@ func ground_body() -> Node:
 	return _island.get_node("GroundBody")
 
 
-func raised_ground() -> ShaderMaterial:
-	return _island.raised_ground()
-
-
-## How high up the ground of the island is here, under whatever stands on it.
-func ground_height(at: Vector3) -> float:
-	return _island.height_at(at.x, at.z) if _island else at.y
-
-
-## Holes in the ground, {x, z, how wide}. See Island.
-func leave_open(holes: PackedVector3Array) -> void:
-	if _island:
-		_island.leave_open(holes)
-
-
-## Paint to match whatever is underfoot, indoors or out.
-func floor_skin(at: Vector3) -> Material:
-	var under := ray(at + Vector3.UP * 0.3, at + Vector3.DOWN * 0.5, GROUND)
-	if under and under.collider != ground_body():
-		var skin := Surface.matching(buildings(), PackedVector3Array([at]), Vector3.UP)
-		if skin:
-			return skin
-	return raised_ground()
-
-
-func buildings() -> Array[Node]:
-	var all: Array[Node] = []
-	for part: String in BUILDINGS:
-		if has_node("../" + part):
-			all.append(get_node("../" + part))
-	return all
-
-
 func at_top(thing: Thing) -> Vector3:
 	return thing.middle() + Vector3.UP * thing.half_size() * 0.5
-
-
-## The bodies of all loose things this near to a place, for a ray that has to go past them.
-func loose_near(at: Vector3, near: float) -> Array[RID]:
-	var found: Array[RID] = []
-	for thing in things:
-		if thing.is_inside_tree() and not thing.facts.has("rooted") and thing.global_position.distance_to(at) < near + thing.half_size():
-			found.append(thing.get_rid())
-	return found
 
 
 func ray(from: Vector3, to: Vector3, mask: int, past: Array[RID] = []) -> Dictionary:

@@ -1,8 +1,8 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
-#include "res://magic/fx.gdshaderinc"
+#include "res://flecks/fx.gdshaderinc"
 // Water on the ground in flat bands of colour, with a pale rim. Where it is only
-// a film, the stones look darker instead. UV2 is how much of it is ink, and how much soil.
+// a film, the stones look darker instead. UV2.x is how much of it is soil.
 
 varying vec3 world;
 
@@ -37,20 +37,13 @@ void fragment() {
 		color = vec3(0.23, 0.44, 0.66);
 		alpha = 0.82;
 	}
-	// Ink: black, with a violet sheen that wanders.
-	if (UV2.x > 0.04 && depth >= 0.0005) {
-		float inky = smoothstep(0.03, 0.3, UV2.x);
-		vec3 ink = ripple > 0.9 ? vec3(0.42, 0.38, 0.62) : (ripple > 0.62 ? vec3(0.14, 0.12, 0.24) : vec3(0.055, 0.05, 0.10));
-		color = mix(color, ink, inky);
-		alpha = mix(alpha, 0.94, inky);
-	}
 	// Mud: thick and dull, lit by the way it slopes, wet where it is thin. It ends in a lip.
-	float lip = UV2.y > 0.3 ? 0.0032 + 0.0022 * noise(world.xz * 9.0) : 0.0;
+	float lip = UV2.x > 0.3 ? 0.0032 + 0.0022 * noise(world.xz * 9.0) : 0.0;
 	if (depth < lip) {
 		discard;
 	}
-	float much = smoothstep(0.1, 0.4, UV2.y);
-	if (UV2.y > 0.12 && depth >= 0.0005) {
+	float much = smoothstep(0.1, 0.4, UV2.x);
+	if (UV2.x > 0.12 && depth >= 0.0005) {
 		vec3 up = normalize(cross(dFdy(world), dFdx(world)));
 		up = up.y < 0.0 ? -up : up;
 		float lit = dot(up, normalize(vec3(0.55, 0.7, 0.35)));

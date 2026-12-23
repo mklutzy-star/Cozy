@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
-#include "res://magic/fx.gdshaderinc"
+#include "res://flecks/fx.gdshaderinc"
 // A flame in four flat colours that licks upward. Its picture is only 20 by 28
 // pixels. A wisp has eyes.
 

@@ -12,8 +12,6 @@ const MOST := 12
 var tags: Array = []
 var normal := Vector3.UP
 var size := 1.0
-## How its flames look, as Flame has it.
-var kind := ""
 ## How many more times it can creep to dry ground beside it.
 var creeps := 2
 ## Seconds that it burns, if what is under it doesn't say.
@@ -41,7 +39,6 @@ func _ready() -> void:
 	spread.tween_method(func(grown: float) -> void: _burnt.set_shader_parameter("grown", grown), 0.25, 1.0, 2.5)
 	spread.tween_method(func(embers: float) -> void: _burnt.set_shader_parameter("embers", embers), 1.0, 0.45, 5.0)
 	_flame.tall = maxf(Tags.most(tags, "flame"), 0.34)
-	_flame.kind = kind
 	_flame.position = normal * 0.04
 	add_child(_flame)
 	_flame.flare(0.45, size)
@@ -60,37 +57,6 @@ func is_burning() -> bool:
 ## iron bed has blankets on it.
 static func fed_by(its_tags: Array) -> float:
 	return Tags.most(its_tags, "feeds", ON_NOTHING)
-
-
-## A light wind feeds a fire that has something to burn, and blows out one that
-## hasn't.
-func fan() -> void:
-	if fed_by(tags) <= ON_NOTHING:
-		put_out()
-	elif size < 1.8:
-		size += 0.4
-		_flame.grow_to(size)
-		_left += 4.0
-
-
-## More fire on the same spot: it is no smaller than that, and burns on as long.
-func feed(as_big: float, seconds: float) -> void:
-	if _flame == null:
-		return
-	_left = maxf(_left, seconds)
-	if as_big > size:
-		size = as_big
-		_flame.grow_to(size)
-
-
-## A strong wind blows out a small fire, and drives a big one along.
-func gust(way: Vector3) -> void:
-	if size < 1.3:
-		put_out()
-	else:
-		_left += 3.0
-		for n in range(1, 4):
-			_creep(way * 0.8 * n, 0)
 
 
 ## Starts another fire close by, if what is there can burn.
@@ -115,13 +81,6 @@ func put_out() -> void:
 	fade.tween_method(func(embers: float) -> void: _burnt.set_shader_parameter("embers", embers), 0.45, 0.0, 6.0)
 	fade.tween_interval(MARK_STAYS)
 	fade.tween_method(func(grown: float) -> void: _burnt.set_shader_parameter("grown", grown), 1.0, 0.0, 4.0)
-	fade.tween_callback(queue_free)
-
-
-## Something grows over the mark it left.
-func heal() -> void:
-	var fade := create_tween()
-	fade.tween_method(func(grown: float) -> void: _burnt.set_shader_parameter("grown", grown), 1.0, 0.0, 2.5)
 	fade.tween_callback(queue_free)
 
 

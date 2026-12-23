@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
-#include "res://magic/fx.gdshaderinc"
+#include "res://flecks/fx.gdshaderinc"
 // A puff of smoke, steam or dust in three flat tones that wears away from its
 // edges. For particles: their colour gives the tone and their age the wear.
 

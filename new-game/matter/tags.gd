@@ -1,9 +1,9 @@
 class_name Tags
 extends RefCounted
 ## What everything is made of, the state it is in, and what is special about it, as words.
-## Every reaction looks at these and never at a thing's name, so a new thing works with all
-## of them as soon as it has its words. Every word and its numbers are in tags.json. Which
-## words something has says Matter.tags_on.
+## Whatever acts on things looks at these and never at a thing's name, so a new thing works
+## with all of it as soon as it has its words. Every word and its numbers are in tags.json.
+## Which words something has says Matter.tags_on.
 
 const DATA := preload("res://matter/tags.json")
 ## The kinds of words that there are, by their names in the file.
@@ -49,11 +49,6 @@ static func is_metal(tags: Array) -> bool:
 ## Only the words for what something solid is made of, without its state or the water on it.
 static func solid(tags: Array) -> Array:
 	return tags.filter(func(word: String) -> bool: return kind_of(word) == "made of" and not word in ["water", "ice"])
-
-
-## Whether all of these are there, written as one: "paper opens".
-static func has_all(tags: Array, words: String) -> bool:
-	return Array(words.split(" ")).all(func(word: String) -> bool: return tags.has(word))
 
 
 ## What a paint on the models of the buildings means. Empty if nobody has said.

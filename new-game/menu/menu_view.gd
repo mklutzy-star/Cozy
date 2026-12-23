@@ -14,8 +14,8 @@ const CREAM := Color("f3eee0")
 const INK := Color("1b2236")
 const NIGHT := Color(0.106, 0.133, 0.212, 0.78)
 const SEA := Color("12262b")
-const TYPE: Font = preload("res://magic/book/fell.ttf")
-const HAND: Font = preload("res://magic/book/fell_italic.ttf")
+const TYPE: Font = preload("res://book/fell.ttf")
+const HAND: Font = preload("res://book/fell_italic.ttf")
 ## Where things are in the picture, in its own pixels: the top of the spire, the lantern
 ## of the other tower, and the way in under the lychgate.
 const SPIRE := Vector2(860, 156)
@@ -35,7 +35,7 @@ const BLOCKS := 26
 const WORDS := {
 	Menu.Step.READING: "Loading the island and the town",
 	Menu.Step.SETTING_OUT: "Setting out the town",
-	Menu.Step.WARMING: "Getting the magic ready",
+	Menu.Step.WARMING: "Getting the effects ready",
 	Menu.Step.OPENING: "Ready",
 	Menu.Step.FAILED: "The game could not be loaded. Tap to try again.",
 }
