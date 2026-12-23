@@ -4,6 +4,7 @@ render_mode cull_disabled, specular_disabled;
 // burn off the paper, each in the way of its element, and then they seep back.
 // ink: red is the line, green how near a line is, blue the order it was drawn in.
 // tints: the colour of the nearest mark, and in the alpha which element it is.
+// inks: the colour of the pen that drew the nearest mark, which the line has while it is dry.
 
 const int FIRE = 1;
 const int EARTH = 2;
@@ -15,6 +16,7 @@ const int NIGHT = 7;
 
 uniform sampler2D ink : filter_nearest, hint_default_black, repeat_disable;
 uniform sampler2D tints : source_color, filter_nearest, hint_default_black, repeat_disable;
+uniform sampler2D inks : source_color, filter_nearest, hint_default_black, repeat_disable;
 // From 0 to 1 the lines burn away, and from 1 to 2 they come back.
 uniform float burn = 0.0;
 
@@ -39,7 +41,7 @@ void fragment() {
 		}
 	}
 	float speck = hash(UV * 48.0);
-	vec3 dry = vec3(0.11, 0.13, 0.2);
+	vec3 dry = texture(inks, UV).rgb;
 	vec3 color = dry;
 	float lit = smoothstep(0.0, 0.14, going);
 	bool shown = drawn.r > 0.5;

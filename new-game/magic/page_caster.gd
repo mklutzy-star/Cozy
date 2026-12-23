@@ -159,6 +159,7 @@ static func dress(item: Thing) -> void:
 	var skin: ShaderMaterial = ink.material_override
 	skin.set_shader_parameter("ink", ImageTexture.create_from_image(PageInk.for_shader(page.done)))
 	skin.set_shader_parameter("tints", ImageTexture.create_from_image(PageInk.for_colors(page.done, GOLD)))
+	skin.set_shader_parameter("inks", ImageTexture.create_from_image(PageInk.for_inks(page.done)))
 
 
 ## A page that is dragged off the hotbar goes back into the book.

@@ -523,7 +523,7 @@ func _draw_above() -> void:
 		# It shrinks into the book as it gets there.
 		var gone: float = ease(one.gone as float, -2.0)
 		var at := (one.from as Vector2).lerp(one.to, gone)
-		LineMarks.draw(_above, one.id, at, LineMarks.reach(one.id, _side) * lerpf(1.0, 0.72, gone), 1.0 - smoothstep(0.75, 1.0, gone) * 0.65)
+		LineMarks.draw_inked(_above, one.id, at, LineMarks.reach(_side) * lerpf(1.0, 0.72, gone), 1.0 - smoothstep(0.75, 1.0, gone) * 0.65)
 	if carrying():
 		_draw_tile(_above, _carried, _hand, 1.12, 1.0 if _fits() else 0.45, true)
 	if _quill > 0.0:
@@ -544,7 +544,7 @@ func _draw_tile(on: CanvasItem, id: String, at: Vector2, grown: float, strong: f
 		box.shadow_size = 7
 		box.shadow_offset = Vector2(0, 5)
 	on.draw_style_box(box, Rect2(at - half, half * 2.0))
-	LineMarks.draw(on, id, at, LineMarks.reach(id, _side) * grown, strong, BookPrint.BLACK, PAPER)
+	LineMarks.draw_inked(on, id, at, LineMarks.reach(_side) * grown, strong)
 
 
 ## A square with round corners, in dashes.

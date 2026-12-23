@@ -10,9 +10,8 @@ signal dropped(at: Vector2)
 
 ## A finger that moves this far is dragging.
 const DRAG := 14.0
-## Half the size of the sign of an element, and of the others.
-const ELEMENT := 34.0
-const OTHER := 29.0
+## Half the size of its sign.
+const SIGN := 37.0
 
 var id := ""
 ## It would change nothing on the line as it is, so it is only faint.
@@ -74,7 +73,7 @@ func _middle() -> Vector2:
 func _draw() -> void:
 	var is_element := LineMarks.is_element(id)
 	var clear := 0.36 if is_faint else 1.0
-	LineMarks.draw(self, id, _middle(), (ELEMENT if is_element else OTHER) * (1.15 if _pressed else 1.0), clear)
+	LineMarks.draw_inked(self, id, _middle(), SIGN * (1.15 if _pressed else 1.0), clear)
 	BookPrint.line(self, LineMarks.title(id), Vector2(0, 101.0), size.x, 23, Color(BookPrint.BLACK, clear))
 	if is_element:
 		BookPrint.line(self, Seven.also(id), Vector2(0, 122.0), size.x, 16, Color(BookPrint.BLACK, 0.6 * clear), BookPrint.HAND)

@@ -1,7 +1,7 @@
 class_name PageInk
 extends RefCounted
-## The line on a page as small pictures: one that shaders read, and one for a slot of
-## the hotbar.
+## The line on a page as small pictures: those that the shader of the page in the hand
+## reads, and one for a slot of the hotbar.
 
 const SIDE := 128
 const SLOT := 96
@@ -34,18 +34,35 @@ static func for_shader(marks: Array[String]) -> Image:
 	ink.resize(SIDE * SIDE)
 	order.resize(SIDE * SIDE)
 	var lines: Array[PackedVector2Array] = []
+	# How big each line is as a dot, in pixels across. 2 is the width of a line.
+	var widths := PackedInt32Array()
 	var spots := places(marks.size())
 	for n in marks.size():
-		for outline in LineMarks.outlines(marks[n]):
-			lines.append(Transform2D(0.0, Vector2.ONE * (spots[n][1] as float), 0.0, spots[n][0]) * outline)
+		var size: float = spots[n][1]
+		var outlines := LineMarks.outlines(marks[n])
+		var dots := LineMarks.dots(marks[n])
+		for k in outlines.size():
+			var line := Transform2D(0.0, Vector2.ONE * size, 0.0, spots[n][0]) * outlines[k]
+			if dots[k] > 0.0:
+				# A dot is a line that doesn't go anywhere.
+				line.append(line[0])
+			lines.append(line)
+			widths.append(maxi(roundi(dots[k] * size * SIDE), 2))
 	for n in lines.size():
+		var wide := widths[n]
+		# The pixels of it are laid round where the line is.
+		@warning_ignore("integer_division")
+		var back := Vector2i.ONE * ((wide - 2) / 2)
 		_draw(lines[n], func(at: Vector2i, along: float) -> void:
-			for k in 4:
-				@warning_ignore("integer_division")
-				var dot := at + Vector2i(k % 2, k / 2)
-				if dot.x >= 0 and dot.y >= 0 and dot.x < SIDE and dot.y < SIDE:
-					ink[dot.y * SIDE + dot.x] = 255
-					order[dot.y * SIDE + dot.x] = int(255.0 * (n + along) / lines.size()), SIDE)
+			for y in wide:
+				for x in wide:
+					var dot := at + Vector2i(x, y) - back
+					# A big dot is round.
+					if wide > 3 and Vector2(x + 0.5 - wide / 2.0, y + 0.5 - wide / 2.0).length() > wide / 2.0:
+						continue
+					if dot.x >= 0 and dot.y >= 0 and dot.x < SIDE and dot.y < SIDE:
+						ink[dot.y * SIDE + dot.x] = 255
+						order[dot.y * SIDE + dot.x] = int(255.0 * (n + along) / lines.size()), SIDE)
 	var near := Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_L8, ink)
 	near.resize(22, 22, Image.INTERPOLATE_BILINEAR)
 	near.resize(SIDE, SIDE, Image.INTERPOLATE_CUBIC)
@@ -63,20 +80,30 @@ static func for_shader(marks: Array[String]) -> Image:
 ## ink leaves, from LEAVES, as so many ninths. The marks that aren't elements have the
 ## colour `rest`.
 static func for_colors(marks: Array[String], rest: Color) -> Image:
+	return _of_the_nearest(marks, func(mark: String) -> Color:
+		return Color(LineMarks.color(mark), (LEAVES.get(mark, 0) as int) / 9.0) if LineMarks.is_element(mark) else Color(rest, 0.0))
+
+
+## The colour of the pen that drew the mark nearest to each spot of the page.
+static func for_inks(marks: Array[String]) -> Image:
+	return _of_the_nearest(marks, LineMarks.ink)
+
+
+## A small picture of the page in which every spot has what `pick` says of the mark that
+## is nearest to it.
+static func _of_the_nearest(marks: Array[String], pick: Callable) -> Image:
 	const ACROSS := 32
 	var picture := Image.create_empty(ACROSS, ACROSS, false, Image.FORMAT_RGBA8)
 	var spots := places(marks.size())
 	for y in ACROSS:
 		for x in ACROSS:
 			var at := Vector2(x + 0.5, y + 0.5) / ACROSS * 2.0 - Vector2.ONE
-			var color := Color(rest, 0.0)
-			var least := INF
+			var nearest := -1
 			for n in marks.size():
-				var off := at.distance_to(spots[n][0])
-				if off < least:
-					least = off
-					color = Color(LineMarks.color(marks[n]), (LEAVES.get(marks[n], 0) as int) / 9.0) if LineMarks.is_element(marks[n]) else Color(rest, 0.0)
-			picture.set_pixel(x, y, color)
+				if nearest < 0 or at.distance_to(spots[n][0]) < at.distance_to(spots[nearest][0]):
+					nearest = n
+			if nearest >= 0:
+				picture.set_pixel(x, y, pick.call(marks[nearest]) as Color)
 	return picture
 
 
@@ -88,7 +115,7 @@ static func for_slot(marks: Array[String]) -> Texture2D:
 	var spots := places(marks.size())
 	for n in marks.size():
 		var middle: Vector2 = Vector2(SLOT / 2.0 + 1.0, SLOT / 2.0) + (spots[n][0] as Vector2) * Vector2(40.0, 44.0)
-		LineMarks.paint(page, marks[n], middle, (spots[n][1] as float) * 44.0, Hud.INK)
+		LineMarks.paint(page, marks[n], middle, (spots[n][1] as float) * 44.0)
 	return ImageTexture.create_from_image(page)
 
 
