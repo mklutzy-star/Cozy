@@ -32,7 +32,7 @@ static func loose(facts: Dictionary, from: Vector3, mark: Vector3, strength: flo
 	shot._look.position.z = facts.get("tip", 0.0)
 	shot.add_child(shot._look)
 	shot.position = from
-	shot.basis = Basis.looking_at(shot._going.normalized())
+	shot.basis = _along(shot._going)
 	shot.top_level = true
 	Matter.current.add_child(shot)
 	shot.reset_physics_interpolation()
@@ -49,6 +49,11 @@ static func _aim(from: Vector3, mark: Vector3, speed: float) -> Vector3:
 	var room := v * v - FALLS * (FALLS * away * away + 2.0 * to.y * v)
 	var tilt := atan2(v - sqrt(maxf(room, 0.0)), FALLS * away)
 	return Vector3(to.x / away * cos(tilt), sin(tilt), to.z / away * cos(tilt)) * speed
+
+
+## Which way it points, also when it flies straight up or down.
+static func _along(way: Vector3) -> Basis:
+	return Basis.looking_at(way, Vector3.UP if absf(way.normalized().y) < 0.999 else Vector3.BACK)
 
 
 static func _drawn(facts: Dictionary) -> MeshInstance3D:
@@ -86,7 +91,7 @@ func _physics_process(delta: float) -> void:
 		past.append(hit.rid)
 	_splash(from, to)
 	global_position = to
-	basis = Basis.looking_at(_going.normalized())
+	basis = _along(_going)
 
 
 ## What stands on tables has nothing solid to it until something hits it.

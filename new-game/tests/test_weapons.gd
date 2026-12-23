@@ -379,6 +379,15 @@ func _panes() -> void:
 
 # --- Shots ---------------------------------------------------------------------------------
 
+## If an arrow stays in what is there.
+func _sticks(there: Dictionary) -> bool:
+	Shot._stuck.clear()
+	var at: Vector3 = there.position
+	Shot.loose(Weapons.ALL.bow.shot as Dictionary, at + (there.normal as Vector3) * 1.5, at, 1.0)
+	await _wait(0.3)
+	return not Shot._stuck.is_empty()
+
+
 func _shots() -> void:
 	await _stand(_field(15))
 	var target := _put("target", _ground(_field(15) + Vector2(0, -9)))
@@ -418,6 +427,7 @@ func _shots() -> void:
 	var shown := gun.badge()
 	check(shown == "6", "the bag shows how many are in it (%s)" % shown)
 	Matter.current.remove(target)
+	check(await _sticks(_hit_on("table_long")) and not await _sticks(_hit_on_block("stone")), "an arrow sticks in a wooden table, and breaks on a stone house")
 	await _stand(_field(16))
 	var jug := _put("jug", _ground(_field(16) + Vector2(0, -9)))
 	await _wait(0.4)
