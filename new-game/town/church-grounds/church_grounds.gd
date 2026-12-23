@@ -20,7 +20,7 @@ func _ready() -> void:
 		if part.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON and part.mesh.get_surface_count() > 1:
 			InOne.cast_shadow(part)
 	_clear_the_view()
-	if name == &"ChurchGrounds":
+	if Furnishings.PLACES.has(name):
 		Furnishings.hud = get_node("../Hud")
 		Furnishings.fit(self)
 

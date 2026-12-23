@@ -1,13 +1,20 @@
 class_name Furnishings
 extends StaticBody3D
-## The furniture and belongings in one building of the church grounds. Every piece
-## can be used with the Take button: sat on, opened, lit, read, played, taken.
+## The furniture and belongings in one building of the church grounds or the castle.
+## Every piece can be used with the Take button: sat on, opened, lit, read, played,
+## taken.
 ##
 ## A room is drawn as one mesh, so a house with 200 things in it costs the tablet
 ## a handful of draws. A piece is only drawn by itself while it moves.
 
 const DATA := preload("res://town/church-grounds/interiors/furnishings.json")
 const MODELS := preload("res://town/church-grounds/interiors/furnishings.glb")
+## What stands in each place, by the name of its node in the main scene. DATA has the
+## facts about the models of all of them.
+const PLACES: Dictionary[StringName, JSON] = {
+	&"ChurchGrounds": DATA,
+	&"Castle": preload("res://town/castle/interiors/furnishings.json"),
+}
 const REACH := 2.5
 ## Lamps on chains and the ship in the nave, which are lit and looked at from below.
 const OVERHEAD := 9.0
@@ -17,6 +24,15 @@ const INNER := 1.1
 ## close.
 const SEEN_FROM := 22.0
 const SHADES_FROM := 4.0
+## Whoever uses a thing stands on the floor, which can be a step higher than the foot of
+## it, and this far below what hangs highest.
+const STEP := 0.45
+const HIGHEST := 8.0
+## Out of doors no wall hides them, and the castle's yard is looked down on from its walls.
+const OPEN_SEEN_FROM := 45.0
+const OPEN_SHADES_FROM := 24.0
+## It is drawn there in squares of this many metres, so that what is out of view costs nothing.
+const OPEN_SQUARE := 14.0
 ## How far off the crosshair a small thing can be, in radians.
 const CONE := 0.05
 ## Fire this close to a wick lights it.
@@ -26,7 +42,7 @@ const LIGHTS := 3
 const FLAMES := 10
 const VERBS := {"sit": "Sit", "lie": "Lie down", "kneel": "Kneel", "read": "Read", "look": "Look", "take": "Take", "play": "Play", "ring": "Ring"}
 ## Lit when the game starts. The rest wait for someone to light them.
-const LIT := ["sanctuary_lamp", "votive_stand", "altar_candle"]
+const LIT := ["sanctuary_lamp", "votive_stand", "altar_candle", "passage_lamp"]
 
 static var all: Array[Furnishings] = []
 static var hud: Hud
@@ -108,11 +124,12 @@ var _lamps: Array[OmniLight3D] = []
 var _wait := 0.0
 
 
-## Furnishes every building of the finished model.
+## Furnishes every building of a finished model that is in PLACES.
 static func fit(model: Node3D) -> void:
 	_prepare()
+	var place: Dictionary = PLACES[model.name].data
 	var by_building: Dictionary[String, Furnishings] = {}
-	for note: Dictionary in DATA.data.things:
+	for note: Dictionary in place.things:
 		if not by_building.has(note.building):
 			var made := Furnishings.new()
 			made.name = note.building + "Furnishings"
@@ -265,12 +282,17 @@ func _on_blown(centre: Vector3, reach: float, wind: Vector3) -> void:
 # --- For people who live here ----------------------------------------------------------
 
 ## Where to go to use a piece: {pose, at, facing, high, doing, number}. `at` is on
-## the floor. Empty if somebody is there already.
+## the floor, also for what hangs on a wall or lies on a table. Empty if somebody is
+## there already.
 func spot(piece: Piece, number: int, who: Node = null) -> Dictionary:
 	if piece.gone or piece.no_spots.has(number) or (piece.taken_spots.get(number) not in [null, who]):
 		return {}
 	var note: Dictionary = piece.facts.spots[number]
 	var at := piece.place * Vector3(note.at[0], 0, note.at[2])
+	if note.pose == "stand":
+		var under := Matter.current.ray(at + Vector3.UP * STEP, at + Vector3.DOWN * HIGHEST, Matter.GROUND)
+		if under:
+			at.y = under.position.y
 	var way := piece.place.basis * Vector3(-sin(deg_to_rad(note.face)), 0, cos(deg_to_rad(note.face)))
 	return {"pose": note.pose, "at": at, "facing": atan2(-way.x, -way.z), "high": note.at[1], "doing": piece.doing if piece.doing else note.doing, "number": number}
 
@@ -322,8 +344,14 @@ func use(piece: Piece, player: Player) -> bool:
 			piece.gone = true
 			_draw_room(piece.room)
 		_:
-			if piece.facts.has("moves"):
+			if piece.facts.has("shut"):
+				_open(piece, not piece.is_open)
+			elif piece.facts.has("moves"):
 				_work(piece)
+			var top := spot(piece, 0, player) if piece.facts.spots else {}
+			if top and top.pose == "stand" and top.high > 0.1:
+				player.global_position = top.at + Vector3.UP * top.high
+				player.reset_physics_interpolation()
 	hud.say(piece.title, words)
 	return true
 
@@ -335,7 +363,7 @@ func _action(piece: Piece) -> String:
 		"light":
 			return "Put out" if piece.lit else "Light"
 		"use":
-			return piece.facts.get("verb", "Look")
+			return piece.facts.get("shut" if piece.is_open else "verb", "Look")
 	return VERBS[piece.facts.act]
 
 
@@ -468,7 +496,7 @@ func _add(note: Dictionary) -> void:
 	piece.model = note.model
 	piece.facts = DATA.data.models[note.model]
 	piece.room = "%s %d %s" % [note.building, note.level, note.room]
-	piece.title = piece.facts.name
+	piece.title = note.get("name", piece.facts.name)
 	piece.words = note.get("say", piece.facts.about)
 	piece.doing = note.get("doing", "")
 	piece.no_spots = note.get("no_spots", [])
@@ -478,6 +506,10 @@ func _add(note: Dictionary) -> void:
 	piece.box = AABB(Vector3(piece.facts.low[0], piece.facts.low[1], piece.facts.low[2]), Vector3(piece.facts.size[0], piece.facts.size[1], piece.facts.size[2]))
 	piece.set_meta("ground", note.has("ground"))
 	pieces.append(piece)
+	if note.has("ground") or note.has("outdoors"):
+		piece.room += " %d %d" % [floori(piece.where.origin.x / OPEN_SQUARE), floori(piece.where.origin.z / OPEN_SQUARE)]
+		if not _outdoors.has(piece.room):
+			_outdoors.append(piece.room)
 	if piece.facts.act == "light":
 		_lights.append(piece)
 
@@ -492,8 +524,6 @@ func _ready() -> void:
 			var hit := Matter.current.ray(Vector3(above.x, 60, above.z), Vector3(above.x, -5, above.z), Matter.GROUND)
 			if hit:
 				piece.where.origin.y = to_local(hit.position).y
-			if not _outdoors.has(piece.room):
-				_outdoors.append(piece.room)
 	# Flames are too small to walk into, but a bolt can hit them.
 	var struck := StaticBody3D.new()
 	struck.collision_layer = Matter.SMALL
@@ -524,7 +554,7 @@ func _ready() -> void:
 			add_child(drawn)
 	for room: String in _rooms:
 		_draw_room(room)
-		_rooms[room].visibility_range_end = SEEN_FROM + _rooms[room].get_aabb().get_longest_axis_size() / 2.0
+		_rooms[room].visibility_range_end = (OPEN_SEEN_FROM if _outdoors.has(room) else SEEN_FROM) + _rooms[room].get_aabb().get_longest_axis_size() / 2.0
 	_around = _around.grow(12.5)
 	Matter.current.heated.connect(_on_heated)
 	Matter.current.doused.connect(_on_doused)
@@ -566,7 +596,7 @@ func _process(delta: float) -> void:
 		return
 	var here := to_local(eye.global_position)
 	for room: String in _rooms:
-		var near := _outdoors.has(room) or _rooms[room].get_aabb().grow(SHADES_FROM).has_point(here)
+		var near := _rooms[room].get_aabb().grow(OPEN_SHADES_FROM if _outdoors.has(room) else SHADES_FROM).has_point(here)
 		_rooms[room].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if near else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var burning: Array[Piece] = _lights.filter(func(piece: Piece) -> bool:
 		# Light would shine straight through a floor, so only this storey's counts.

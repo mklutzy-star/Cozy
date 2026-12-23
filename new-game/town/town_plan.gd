@@ -30,6 +30,9 @@ func _init() -> void:
 		_pave_area(data.open_areas[area])
 	for building: Dictionary in data.buildings:
 		_mark_built(building)
+	# The passages inside the castle's walls have a floor, so no grass grows there.
+	for part: Dictionary in data.castle_walls:
+		_mark_built(part)
 
 
 static func heights() -> PackedFloat32Array:
