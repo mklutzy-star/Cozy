@@ -37,7 +37,6 @@ static func build() -> Error:
 
 
 func _build() -> Error:
-	rng.seed = 1284
 	root.name = "Town"
 	paint.vertex_color_use_as_albedo = true
 	paint.vertex_color_is_srgb = true
@@ -46,9 +45,12 @@ func _build() -> Error:
 	body.name = "TownBody"
 	_add(root, body)
 
-	for building: Dictionary in plan.data.buildings:
+	for n in (plan.data.buildings as Array).size():
+		var building: Dictionary = plan.data.buildings[n]
+		# Each has its own chance, so that no block changes colour when another gets a model.
+		rng.seed = 1284 + n
 		if building.has("model"):
-			# It has a finished model of its own, in town/church-grounds or town/castle.
+			# It has a finished model of its own, in one of the folders beside this one.
 			_name_board(building.name, Vector3(building.x, building.ground_y + building.height + 1.5, building.z))
 		else:
 			_building(building)
@@ -58,7 +60,6 @@ func _build() -> Error:
 	for gate: Dictionary in plan.data.gates:
 		_gate(gate)
 	_harbour()
-	_market_cross(Vector2(290, -25))
 
 	for square: Vector2i in kits:
 		var part := MeshInstance3D.new()
@@ -221,16 +222,6 @@ func _harbour() -> void:
 		var from := Vector2(jetty[0][0], jetty[0][1])
 		var to := Vector2(jetty[1][0], jetty[1][1])
 		_level_run(from, to, 3.2, 2.32, 2.32, TIMBER, PLANKS)
-
-
-func _market_cross(at: Vector2) -> void:
-	var centre := Vector3(at.x, 0, at.y)
-	var y := height(at.x, at.y)
-	var kit := _kit(centre)
-	for step in 3:
-		_solid(kit, centre, Basis.IDENTITY, Vector3(4.2 - step * 1.1, 0, 4.2 - step * 1.1), y - 0.5, y + 0.25 * (step + 1), STONE.lightened(0.1 + step * 0.05))
-	_solid(kit, centre, Basis.IDENTITY, Vector3(0.5, 0, 0.5), y, y + 5.5, STONE.lightened(0.2))
-	kit.box(centre + Vector3.UP * (y + 4.6), Basis.IDENTITY, Vector3(1.8, 0.4, 0.4), STONE.lightened(0.2))
 
 
 ## A length of town wall that stands on the ground beneath it.

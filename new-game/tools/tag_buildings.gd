@@ -63,7 +63,7 @@ func _tag(model: Node3D, body: StaticBody3D) -> Dictionary:
 		var its := _of_face(into * faces[n], into * faces[n + 1], into * faces[n + 2])
 		if its.is_empty():
 			unseen += 1
-			its = ["stone"]
+			its = _of_nearest(into * ((faces[n] + faces[n + 1] + faces[n + 2]) / 3.0))
 		if not tags.has(its):
 			tags.append(its)
 		letters.append(BuildingTags.FIRST_LETTER + tags.find(its))
@@ -126,15 +126,18 @@ func _read_paint(model: Node3D, building: String) -> void:
 	_paints.clear()
 	_boxes.clear()
 	for part: MeshInstance3D in model.find_children(building + "_*", "MeshInstance3D", true, false):
-		if LEAVES.has(String(part.name).trim_prefix(building + "_")):
-			continue
+		var opens := LEAVES.has(String(part.name).trim_prefix(building + "_"))
 		var into := _in(model, part)
 		for surface in part.mesh.get_surface_count():
 			var paint := part.mesh.surface_get_material(surface).resource_name
 			var arrays := part.mesh.surface_get_arrays(surface)
 			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 			var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] else PackedInt32Array(range(points.size()))
+			var numbers: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2] if opens and arrays[Mesh.ARRAY_TEX_UV2] else PackedVector2Array()
 			for n in range(0, order.size(), 3):
+				# What opens is tagged by itself. A pane that stands still is a part of the wall.
+				if not numbers.is_empty() and numbers[order[n]].x > 0.5:
+					continue
 				_add(into * points[order[n]], into * points[order[n + 1]], into * points[order[n + 2]], paint)
 
 
@@ -178,6 +181,35 @@ func _of_face(a: Vector3, b: Vector3, c: Vector3) -> Array:
 		if paint != "":
 			covers[paint] = covers.get(paint, 0.0) + 1.0
 	return _words_of(covers)
+
+
+## The tags of a solid face with no paint in front of it, like the one that keeps people behind
+## a railing: those of the nearest paint round its middle.
+func _of_nearest(at: Vector3) -> Array:
+	var best := ""
+	var least := INF
+	var here := Vector3i((at / BOX).floor())
+	for x in range(here.x - 1, here.x + 2):
+		for y in range(here.y - 1, here.y + 2):
+			for z in range(here.z - 1, here.z + 2):
+				for nth in _boxes.get(Vector3i(x, y, z), PackedInt32Array()) as PackedInt32Array:
+					var far := at.distance_to(_nearest_on(nth, at))
+					if far < least:
+						least = far
+						best = _paints[nth]
+	return ["stone"] if best == "" else Array(Tags.of_paint(best))
+
+
+func _nearest_on(nth: int, at: Vector3) -> Vector3:
+	var on := at - _faces[nth] * _faces[nth].dot(at - _a[nth])
+	var part := Geometry3D.get_triangle_barycentric_coords(on, _a[nth], _b[nth], _c[nth])
+	if part.x >= 0.0 and part.y >= 0.0 and part.z >= 0.0:
+		return on
+	var best := Geometry3D.get_closest_point_to_segment(at, _a[nth], _b[nth])
+	for other: Vector3 in [Geometry3D.get_closest_point_to_segment(at, _b[nth], _c[nth]), Geometry3D.get_closest_point_to_segment(at, _c[nth], _a[nth])]:
+		if at.distance_to(other) < at.distance_to(best):
+			best = other
+	return best
 
 
 ## The paint that is seen nearest to a spot on a solid face.

@@ -36,7 +36,7 @@ const RACKED := [
 ]
 ## Fire baskets round the square and down Harbour Hill.
 const FIRE_BASKETS: Array[Vector2] = [
-	Vector2(297.5, -12.5), Vector2(304, -19.5), Vector2(305, -28.5), Vector2(300, -36.5), Vector2(291.5, -40.5), Vector2(282.5, -38), Vector2(276.5, -31),
+	Vector2(297.5, -12.5), Vector2(304, -19.5), Vector2(305, -28.5), Vector2(296.5, -33.75), Vector2(291.5, -40.5), Vector2(282.5, -38), Vector2(276.5, -31),
 	Vector2(276, -22), Vector2(281.5, -14.5), Vector2(283.6, -5.6), Vector2(288.4, 2.4), Vector2(293.8, 9.4), Vector2(289.0, 17.0), Vector2(295.4, 24.0), Vector2(292.6, 32.0),
 ]
 ## Anything else that was burnt or used up comes back once nobody is looking.

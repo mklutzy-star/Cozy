@@ -10,7 +10,8 @@ extends RefCounted
 const DATA := preload("res://town/building_tags.json")
 const FIRST_LETTER := 65
 ## Every finished building, by its name in the game's scene.
-const BUILDINGS: Array[String] = ["Town", "ChurchGrounds", "Castle", "DetectivesHouse", "Guildhall", "Inn", "WatchHouse"]
+const BUILDINGS: Array[String] = ["Town", "ChurchGrounds", "Castle", "DetectivesHouse", "Guildhall", "Inn", "WatchHouse",
+		"DrapersHouse", "GoldsmithsHouse", "ApothecarysHouse", "Bakery"]
 
 
 ## The tags of one face of a building's solid shape. Empty if the building has none yet.
