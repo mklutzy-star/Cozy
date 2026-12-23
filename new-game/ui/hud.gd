@@ -20,6 +20,8 @@ signal put_down(slot: int)
 var act := RoundButton.new("", 52.0)
 var take := RoundButton.new("Take", 42.0)
 var bag := RoundButton.new("Bag", 38.0)
+## Only for what the big button does something else with.
+var lay := RoundButton.new("Put down", 32.0)
 var crosshair := Crosshair.new()
 var slots: Array[ItemSlot] = []
 ## The open book, while it covers the game. Only it gets touches then.
@@ -70,12 +72,14 @@ func _ready() -> void:
 	_root.add_child(crosshair)
 	_root.move_child(crosshair, 0)
 	_root.add_child(_bag_panel)
-	for button: RoundButton in [act, take, bag]:
+	for button: RoundButton in [act, take, bag, lay]:
 		_root.add_child(button)
 	act.pressed.connect(act_pressed.emit)
 	act.released.connect(act_released.emit)
 	take.pressed.connect(take_pressed.emit)
 	bag.pressed.connect(_toggle_bag)
+	lay.visible = false
+	lay.pressed.connect(func() -> void: put_down.emit(Inventory.current.selected))
 	for text: Label in [_title, _body]:
 		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		text.add_theme_color_override("font_color", CREAM)
@@ -176,6 +180,7 @@ func _arrange() -> void:
 	act.position = Vector2(wide.x - 134.0, wide.y - 146.0)
 	bag.position = Vector2(wide.x - 226.0, wide.y - 98.0)
 	take.position = Vector2(wide.x - 124.0, wide.y - 244.0)
+	lay.position = Vector2(wide.x - 214.0, wide.y - 176.0)
 	crosshair.position = wide / 2.0
 	for text: Label in [_title, _body]:
 		text.size = Vector2(wide.x - 40.0, 40)

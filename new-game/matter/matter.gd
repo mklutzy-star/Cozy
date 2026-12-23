@@ -468,6 +468,30 @@ func float_in(thing: Thing, top: float) -> void:
 	thing.apply_central_force(Vector3.UP * push - thing.linear_velocity * thing.mass * 3.0)
 
 
+# --- Blows ------------------------------------------------------------------
+
+## It goes to pieces, which fly the way that it was hit.
+func break_up(thing: Thing, push := Vector3.ZERO) -> void:
+	var at := thing.global_position
+	var home := thing.home
+	var world := thing.get_parent()
+	var weight := thing.mass
+	add_child(Flecks.burst("dust, sand as stone", thing.middle(), 0.5))
+	var drops := ceili(thing.litres / 0.15)
+	for n in drops:
+		water.add_drop(thing.middle(), push / weight * 0.5 + Vector3(randf_range(-0.6, 0.6), 0.4, randf_range(-0.6, 0.6)), thing.litres / drops, thing.muddy)
+	var pieces: Array = thing.facts.breaks_into
+	remove(thing)
+	for n in pieces.size():
+		var piece := Items.make(pieces[n] as String)
+		var out := Vector2.from_angle(TAU * n / pieces.size()) * 0.12
+		piece.position = at + Vector3(out.x, 0.08 + 0.05 * n, out.y)
+		piece.rotation.y = randf() * TAU
+		piece.home = home
+		world.add_child(piece)
+		piece.apply_central_impulse((Vector3(out.x, 0.12, out.y) * 5.0 + push / weight * 0.6) * piece.mass)
+
+
 # --- Shared -----------------------------------------------------------------
 
 ## The tags of what a ray has hit: what it is made of, what state it is in, and what is
@@ -513,7 +537,7 @@ func water_top(at: Vector3) -> float:
 
 
 func ground_body() -> Node:
-	return _island.get_node("GroundBody")
+	return _island.get_node("GroundBody") if _island else null
 
 
 func at_top(thing: Thing) -> Vector3:

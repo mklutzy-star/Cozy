@@ -4,7 +4,7 @@ extends Node3D
 ## the ground. The graphics chip only gets a shader ready when it is first drawn, and this
 ## way the first blow or the first splash doesn't stutter.
 
-const FOLDERS: Array[String] = ["res://matter/", "res://flecks/"]
+const FOLDERS: Array[String] = ["res://matter/", "res://flecks/", "res://weapons/"]
 ## These are also drawn as many at once, which counts as another shader.
 const AS_MANY: Array[String] = ["mud_prints"]
 ## In front of the camera and under the ground.

@@ -5,9 +5,10 @@ extends Node
 
 ## [title, things]. "full:" gives something full of water.
 const KINDS := [
+	["Weapons", ["sword", "claymore", "spear", "mace", "dagger", "bow", "crossbow", "gun"]],
 	["Vessels", ["pail", "full:pail", "jug", "full:jug"]],
 	["Others", ["book", "candle", "lantern", "plant", "besom"]],
-	["Scenery", ["chair", "leaf", "shard_1", "shard_2", "shard_3", "shard_4"]],
+	["Scenery", ["chair", "leaf", "shard_1", "shard_2", "shard_3", "shard_4", "dummy", "target"]],
 ]
 const WIDE := 1002.0
 const COLUMNS := 8

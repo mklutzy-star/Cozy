@@ -16,11 +16,12 @@ func _enter_tree() -> void:
 func icon(thing: Thing) -> Texture2D:
 	var model: String = thing.facts.get("model", thing.id)
 	if not _made.has(model):
-		_made[model] = _picture(model, thing.facts.get("paint"))
+		_made[model] = _picture(model, thing.facts)
 	return _made[model]
 
 
-func _picture(model: String, paint: Texture2D) -> Texture2D:
+func _picture(model: String, facts: Dictionary) -> Texture2D:
+	var paint: Texture2D = facts.get("paint")
 	var room := SubViewport.new()
 	room.size = Vector2i(SIDE, SIDE)
 	room.own_world_3d = true
@@ -30,11 +31,9 @@ func _picture(model: String, paint: Texture2D) -> Texture2D:
 	var part := MeshInstance3D.new()
 	part.mesh = ItemModels.mesh(model)
 	part.material_override = ItemModels.material(paint)
-	part.rotation = Vector3(0, 0.5, 0)
-	if model == "besom":
-		part.rotation = Vector3(0, 0, -0.6)
-	elif model == "book":
-		part.rotation = Vector3(0.95, 0.45, 0)
+	part.rotation = facts.get("pictured", Vector3(0, 0.5, 0))
+	# A long thin one is drawn thicker than it is, or nobody could see it.
+	part.scale = facts.get("drawn_as", Vector3.ONE)
 	room.add_child(part)
 	var bounds := part.transform * part.mesh.get_aabb()
 	var camera := Camera3D.new()

@@ -1,6 +1,7 @@
 class_name Hands
 extends Node
 ## Picking up, holding, pouring, putting down and opening the book, all by the crosshair.
+## A weapon goes to the Fighter.
 
 @export var player: Player
 @export var hud: Hud
@@ -24,6 +25,8 @@ var _outlined: Thing
 var _pouring := false
 var _stream: MeshInstance3D
 
+@onready var fighter := Fighter.new(player, hud)
+
 
 func _ready() -> void:
 	Inventory.current.changed.connect(_show_held)
@@ -31,6 +34,8 @@ func _ready() -> void:
 	hud.act_released.connect(_on_act_released)
 	hud.take_pressed.connect(_on_take)
 	hud.put_down.connect(_put_down)
+	hud.act.slid.connect(_on_act_slid)
+	add_child(fighter)
 	_stream = MeshInstance3D.new()
 	_stream.material_override = Shapes.flat(Color("9fdcf2"))
 	_stream.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -42,13 +47,14 @@ func _physics_process(delta: float) -> void:
 	_point()
 	hud.act.text = _act_name(held)
 	hud.act.visible = hud.act.text != ""
+	hud.lay.visible = fighter.thing != null and hud.act.visible
 	_pour(held, delta)
 	if not player.busy:
 		player.model.stance = _stance(held)
 
 
 func _stance(held: Thing) -> String:
-	if held == null:
+	if held == null or fighter.thing:
 		return ""
 	return "pour" if _pouring else held.facts.get("stance", "carry")
 
@@ -58,14 +64,19 @@ func _act_name(held: Thing) -> String:
 		return ""
 	if held.id == "book":
 		return "Open"
+	if fighter.thing:
+		return fighter.word()
 	if held.facts.has("litres") and (held.litres > 0.02 or _pouring) and held.frozen <= 0.0:
 		return "Pour"
 	return "Put down"
 
 
 func _on_act() -> void:
-	if player.seat and player.seat.pose == "lie":
+	if player.seat and (player.seat.pose == "lie" or fighter.thing):
 		player.get_up()
+	if fighter.thing:
+		fighter.press()
+		return
 	match hud.act.text:
 		"Open":
 			book.open()
@@ -77,6 +88,13 @@ func _on_act() -> void:
 
 func _on_act_released() -> void:
 	_pouring = false
+	fighter.let_go()
+
+
+## With a weapon, the thumb that holds the button looks around as well.
+func _on_act_slid(by: Vector2) -> void:
+	if fighter.thing and not player.busy:
+		player.look(by)
 
 
 # --- The crosshair -----------------------------------------------------------------
@@ -138,11 +156,14 @@ func _show_held() -> void:
 	var held := Inventory.current.held()
 	if held == _shown and (held == null or held.look.get_parent() != held):
 		return
+	fighter.lay_down()
 	if is_instance_valid(_shown):
 		_shown.return_look()
 	_shown = held
 	_pouring = false
-	if held:
+	if held and Weapons.has(held.id):
+		fighter.take_up(held)
+	elif held:
 		held.lend_look(player.model.right_hand)
 
 
@@ -162,10 +183,11 @@ func _put_down(slot: int) -> void:
 	thing.return_look()
 	var turn := player.model.global_rotation.y
 	thing.transform = Transform3D(Basis(Vector3.UP, turn), (hit.position if hit else from) + Vector3.UP * 0.02)
-	if thing.id == "besom":
-		# It doesn't stand up by itself.
+	if thing.facts.has("lies"):
+		# It doesn't stand up by itself. Its middle goes where they put it.
 		thing.transform.basis *= Basis(Vector3.BACK, PI / 2.0)
-		thing.position.y += 0.05
+		var middle := thing.basis * thing.mesh.mesh.get_aabb().get_center()
+		thing.position += Vector3(-middle.x, 0.05, -middle.z)
 	thing.linear_velocity = Vector3.ZERO
 	thing.angular_velocity = Vector3.ZERO
 	market.add_child(thing)

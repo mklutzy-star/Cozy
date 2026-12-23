@@ -4,6 +4,10 @@ extends RefCounted
 
 const SHADER := preload("res://items/item.gdshader")
 const SURFACES := preload("res://items/surfaces.png")
+## The weapons, and what goes with them, come in one file with a picture of their own. Each
+## is a few parts that hang on one another. A model called "arms/bow" is the bow in there.
+const ARMS := preload("res://weapons/weapons.glb")
+const FROM_ARMS := "arms/"
 ## Texture repeats per metre.
 const DENSITY := 4.0
 const PLAIN := 0
@@ -48,6 +52,9 @@ static func mesh(id: String) -> ArrayMesh:
 			arrays = _open_book().surface_get_arrays(0)
 		elif id == "fire_basket":
 			arrays = _fire_basket().surface_get_arrays(0)
+		elif id.begins_with(FROM_ARMS):
+			_meshes[id] = _joined(id)
+			return _meshes[id]
 		else:
 			var scene: Node = (load("res://items/models/%s.glb" % id) as PackedScene).instantiate()
 			var part: MeshInstance3D = scene.find_children("*", "MeshInstance3D", true, false)[0]
@@ -60,6 +67,32 @@ static func mesh(id: String) -> ArrayMesh:
 			arrays[Mesh.ARRAY_COLOR] = colors
 		_meshes[id] = _with_surfaces(arrays)
 	return _meshes[id]
+
+
+## A weapon in its parts, so that they can move, or null if there is none of that name.
+static func in_parts(id: String) -> MeshInstance3D:
+	var all := ARMS.instantiate()
+	var found := all.get_node_or_null(id.trim_prefix(FROM_ARMS)) as MeshInstance3D
+	if found:
+		all.remove_child(found)
+	all.free()
+	return found
+
+
+## All the parts of a weapon in one mesh, as they lie when nobody holds it.
+static func _joined(id: String) -> ArrayMesh:
+	var whole := in_parts(id)
+	var tool := SurfaceTool.new()
+	tool.append_from(whole.mesh, 0, Transform3D.IDENTITY)
+	for part: MeshInstance3D in whole.find_children("*", "MeshInstance3D", true, false):
+		var place := part.transform
+		var above := part.get_parent() as Node3D
+		while above != whole:
+			place = above.transform * place
+			above = above.get_parent() as Node3D
+		tool.append_from(part.mesh, 0, place)
+	whole.free()
+	return tool.commit()
 
 
 ## Wraps the texture round each triangle from whichever side it faces.

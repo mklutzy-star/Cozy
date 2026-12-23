@@ -41,6 +41,14 @@ static func most(tags: Array, what: String, otherwise := 0.0) -> float:
 	return biggest
 
 
+## The effect that shows what flies off something when it is hit, or "" if nothing does.
+static func chips(tags: Array) -> String:
+	for word: String in tags:
+		if _facts(word).has("chips"):
+			return _facts(word).chips
+	return ""
+
+
 ## What it mostly is is iron or brass, so that it glows when it is hot.
 static func is_metal(tags: Array) -> bool:
 	return mostly(tags) in ["iron", "brass"]

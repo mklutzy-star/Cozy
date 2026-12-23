@@ -34,6 +34,8 @@ var _phase := 0.0
 var _pace := 0.0
 var _idle_time := 0.0
 var _air := 0.0
+## How far the coat's hem follows the legs.
+var _stride := 0.0
 
 @onready var _body: Node3D = $Body
 @onready var _head: Node3D = $Body/Head
@@ -41,15 +43,17 @@ var _air := 0.0
 @onready var _shins: Array[Node3D] = [$Body/LeftLeg/Shin, $Body/RightLeg/Shin]
 @onready var _arms: Array[Node3D] = [$Body/LeftArm, $Body/RightArm]
 @onready var _forearms: Array[Node3D] = [$Body/LeftArm/Forearm, $Body/RightArm/Forearm]
+@onready var _feet: Array[Node3D] = [$Body/LeftLeg/Shin/Foot, $Body/RightLeg/Shin/Foot]
+@onready var _hands: Array[Node3D] = [$Body/LeftArm/Forearm/Hand, $Body/RightArm/Forearm/Hand]
 @onready var _coat: ShaderMaterial = ($Body/Coat as MeshInstance3D).mesh.surface_get_material(0)
 @onready var _hip_height := _body.position.y
 
 
 func _ready() -> void:
 	for side in 2:
-		var hand: Node3D = [left_hand, right_hand][side]
-		hand.position = Vector3(0, -0.27, -0.012)
-		_forearms[side].add_child(hand)
+		var palm: Node3D = [left_hand, right_hand][side]
+		palm.position = Vector3(0, -0.27, -0.012)
+		_forearms[side].add_child(palm)
 
 
 ## Rests on a seat, a bed or their knees. `high` is the top of the seat.
@@ -58,21 +62,21 @@ func settle_down(pose: String, high: float, delta: float) -> void:
 	_pace = 0.0
 	var hips := _hip_height
 	var thigh := 0.0
-	var shin := 0.0
+	var knee := 0.0
 	if pose == "sit":
 		hips = high + 0.1
 		# The knees bend as far as they must for the feet to reach the floor.
 		thigh = acos(clampf((hips - 0.02 - SHIN) / THIGH, 0.0, 1.0))
-		shin = -thigh
+		knee = -thigh
 	elif pose == "kneel":
 		hips = high + THIGH + 0.08
-		shin = -PI / 2.0
+		knee = -PI / 2.0
 	_body.position.y = hips
 	_body.rotation = Vector3(-0.12 if pose == "kneel" else 0.0, 0, 0)
 	_head.rotation = Vector3(-0.3 if pose == "kneel" else sin(_idle_time * 1.6) * 0.012, 0.0 if pose == "lie" else sin(_idle_time * 0.5) * 0.15, 0)
 	for side in 2:
 		_legs[side].rotation = Vector3(thigh, 0, 0)
-		_shins[side].rotation.x = shin
+		_shins[side].rotation.x = knee
 		var out := 0.1 if side == 1 else -0.1
 		_arms[side].rotation = Vector3({"sit": 0.55, "kneel": 0.95, "lie": 0.1}[pose], 0, -out * 1.6 if pose == "kneel" else out)
 		_forearms[side].rotation.x = {"sit": 0.7, "kneel": 1.2, "lie": 0.15}[pose]
@@ -105,7 +109,8 @@ func animate(speed: float, delta: float) -> void:
 	_body.rotation.y = sin(_phase) * 0.06 * moving
 	_head.rotation.x = 0.1 * _pace + sin(_idle_time * 1.6) * 0.012
 	_head.rotation.y = sin(_idle_time * 0.5) * 0.12 * (1.0 - moving)
-	_coat.set_shader_parameter("stride", sin(_phase) * -swing * 0.75)
+	_stride = sin(_phase) * -swing * 0.75
+	_coat.set_shader_parameter("stride", _stride)
 	_coat.set_shader_parameter("flap", _pace * 0.28)
 	_leave_the_ground(delta)
 	_hold_arms(delta)
@@ -145,3 +150,47 @@ func _hold_arms(delta: float) -> void:
 	# Whatever the arms do, a carried thing hangs upright.
 	left_hand.global_basis = global_basis.orthonormalized()
 	right_hand.global_basis = left_hand.global_basis * Basis(Vector3.RIGHT, -tilt)
+
+
+# --- For the weapon in their hands, see Bearing. 0 is the left side, and 1 the right. ------
+
+func body() -> Node3D:
+	return _body
+
+
+func head() -> Node3D:
+	return _head
+
+
+func arm(side: int) -> Node3D:
+	return _arms[side]
+
+
+func forearm(side: int) -> Node3D:
+	return _forearms[side]
+
+
+func hand(side: int) -> Node3D:
+	return _hands[side]
+
+
+func leg(side: int) -> Node3D:
+	return _legs[side]
+
+
+func shin(side: int) -> Node3D:
+	return _shins[side]
+
+
+func foot(side: int) -> Node3D:
+	return _feet[side]
+
+
+func hip_height() -> float:
+	return _hip_height
+
+
+## The hem follows the leg that is forward, and flies out when they turn fast.
+func swing_coat(after_leg: float, flying: float, share: float) -> void:
+	_coat.set_shader_parameter("stride", lerpf(_stride, after_leg, share))
+	_coat.set_shader_parameter("flap", lerpf(_pace * 0.28, flying, share))

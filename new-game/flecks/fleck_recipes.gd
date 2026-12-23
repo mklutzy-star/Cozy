@@ -62,8 +62,10 @@ const TONES := {
 	"lit ice": ["ffffff", "f7f0ff", "d8ccff", "a89cff", "7466ee", "33269e"],
 	"lit snow": ["c4f4ff", "8fe3ff", "46b9ff", "2f8bff", "2a5df2", "1b2f9e"],
 	"moss": ["a9b85e", "86a046", "668236", "4c6a2b", "385222", "263a1a"],
+	"wood": ["f0dcae", "d6b47e", "b18654", "865f38", "5f4226", "38260f"],
+	"straw": ["fff3c2", "eed582", "d1b155", "a98a39", "7c6326", "4a3a14"],
 }
-const ROWS: Array[String] = ["fire", "water", "air", "ice", "lightning", "nature", "earth", "smoke", "steam", "sand", "gold", "petals", "crust", "stone", "iron", "snow", "mud", "glass", "cloud", "soot", "rainbow", "brick", "lit ice", "lit snow", "moss"]
+const ROWS: Array[String] = ["fire", "water", "air", "ice", "lightning", "nature", "earth", "smoke", "steam", "sand", "gold", "petals", "crust", "stone", "iron", "snow", "mud", "glass", "cloud", "soot", "rainbow", "brick", "lit ice", "lit snow", "moss", "wood", "straw"]
 
 ## 1 is a tone lighter, 3 a tone darker.
 const DRAWN := {
@@ -186,5 +188,64 @@ const ALL := {
 	"dust": [
 		{"tones": "sand", "many": 46, "shape": "disc", "reach": 0.9, "low": 0.08, "way": "ahead", "speed": [0.6, 3.6], "cone": 0.35, "lift": [0.1, 1.0], "drag": 0.9, "over": 0.5, "life": [0.7, 1.4], "wide": [3, 11], "tone": [0.2, 1.8], "picture": PUFFS, "wears": true},
 		{"tones": "sand", "many": 80, "shape": "disc", "reach": 1.0, "low": 0.02, "way": "ahead", "speed": [0.8, 4.4], "cone": 0.35, "lift": [0.2, 1.4], "drag": 0.8, "over": 0.6, "life": [0.5, 1.2], "wide": [2, 1], "tone": [-0.4, 1.6]},
+	],
+	# A blow lands: for a moment there is a star.
+	"strikes": [
+		{"tones": "gold", "many": 1, "shape": "ball", "way": "up", "speed": 0.0, "life": 0.17, "wide": [12, 7], "tone": -1.0, "picture": "star", "grows": false},
+		{"tones": "gold", "many": 24, "shape": "rays", "rays": 8, "reach": 0.18, "way": "out", "speed": [1.6, 4.4], "drag": 7.0, "life": [0.17, 0.26], "wide": [2, 1], "tone": [-1.0, 0.6], "darkens": 1.4},
+	],
+	# What flies off whatever has been hit. tags.json says which of these is for what.
+	"sparks": [
+		{"tones": "fire", "many": 20, "shape": "ball", "reach": 0.04, "way": "up", "cone": 1.1, "speed": [1.4, 5.4], "lift": [0.2, 1.6], "drag": 0.8, "falls": 9.8, "springs": 0.4, "life": [0.35, 0.8], "wide": [1, 1], "tone": [-1.0, 0.8], "darkens": 2.2, "tail": 3, "gap": 0.02},
+		{"tones": "fire", "many": 8, "shape": "ball", "reach": 0.03, "way": "up", "cone": 1.4, "speed": [0.4, 1.6], "life": [0.1, 0.2], "wide": [3, 1], "tone": -1.0},
+	],
+	"splinters": [
+		{"tones": "wood", "many": 13, "shape": "ball", "reach": 0.07, "way": "up", "cone": 1.0, "speed": [1.0, 3.6], "lift": [0.5, 1.8], "falls": 9.8, "springs": 0.25, "life": [0.5, 0.9], "wide": [2, 1], "tone": [0.4, 2.4], "tail": 3, "gap": 0.018},
+		{"tones": "wood", "many": 7, "shape": "ball", "reach": 0.07, "way": "up", "cone": 1.0, "speed": [0.8, 2.6], "lift": [0.6, 1.8], "falls": 9.8, "springs": 0.25, "life": [0.6, 1.0], "wide": [5, 5], "tone": [0.6, 1.8], "picture": "shard"},
+		{"tones": "wood", "many": 16, "shape": "ball", "reach": 0.08, "way": "up", "cone": 1.2, "speed": [0.6, 3.6], "lift": [0.3, 1.8], "falls": 9.8, "springs": 0.3, "life": [0.4, 0.8], "wide": [1, 1], "tone": [0.2, 2.6]},
+	],
+	"crumbs": [
+		{"tones": "stone", "many": 7, "shape": "ball", "reach": 0.05, "way": "up", "cone": 1.0, "speed": [0.6, 2.6], "lift": [0.3, 1.5], "falls": 9.8, "springs": 0.28, "life": [0.6, 1.0], "wide": [2, 1], "tone": [0.0, 1.8], "solid": true},
+		{"tones": "stone", "many": 18, "shape": "ball", "reach": 0.05, "way": "up", "cone": 1.2, "speed": [0.6, 3.2], "lift": [0.2, 1.6], "falls": 9.8, "springs": 0.3, "life": [0.4, 0.8], "wide": [1, 1], "tone": [-0.8, 1.8]},
+		{"tones": "fire", "many": 14, "shape": "ball", "reach": 0.03, "way": "up", "cone": 1.2, "speed": [1.4, 5.0], "falls": 9.8, "springs": 0.4, "life": [0.25, 0.55], "wide": [1, 1], "tone": [-1.0, 0.6], "darkens": 1.8, "tail": 2, "gap": 0.02},
+		{"tones": "stone", "many": 5, "shape": "ball", "reach": 0.06, "way": "up", "cone": 0.8, "speed": [0.3, 1.0], "drag": 2.0, "life": [0.35, 0.7], "wide": [3, 7], "tone": [-0.4, 0.8], "picture": PUFFS, "wears": true},
+	],
+	"straws": [
+		{"tones": "straw", "many": 17, "shape": "ball", "reach": 0.12, "way": "up", "cone": 1.3, "speed": [1.2, 3.6], "lift": [0.2, 1.4], "drag": 2.0, "falls": 4.5, "life": [0.7, 1.3], "wide": [1, 1], "tone": [0.0, 2.6], "curl": [0.04, 0.9], "tail": 3, "gap": 0.024},
+		{"tones": "straw", "many": 22, "shape": "ball", "reach": 0.12, "way": "up", "cone": 1.3, "speed": [0.6, 2.8], "lift": [0.2, 1.2], "drag": 2.6, "falls": 4.0, "life": [0.6, 1.3], "wide": [1, 1], "tone": [-0.4, 2.4], "curl": [0.05, 1.3]},
+		{"tones": "straw", "many": 5, "shape": "ball", "reach": 0.1, "way": "up", "cone": 1.2, "speed": [0.6, 2.2], "lift": [0.3, 1.2], "drag": 2.2, "falls": 4.0, "life": [0.7, 1.3], "wide": [4, 4], "tone": [0.6, 2.0], "picture": "shard", "curl": [0.06, 1.0]},
+	],
+	"leaves": [
+		{"tones": "nature", "many": 20, "shape": "ball", "reach": 0.2, "way": "up", "cone": 1.3, "speed": [0.5, 2.2], "lift": [0.2, 1.2], "drag": 2.2, "falls": 2.6, "life": [0.9, 1.7], "wide": [6, 6], "tone": [-0.4, 1.6], "picture": "leaf", "curl": [0.1, 0.9]},
+		{"tones": "nature", "many": 16, "shape": "ball", "reach": 0.18, "way": "up", "cone": 1.3, "speed": [0.5, 2.4], "drag": 2.4, "falls": 3.4, "life": [0.6, 1.2], "wide": [2, 1], "tone": [-0.4, 1.8]},
+	],
+	"fluff": [
+		{"tones": "cloud", "many": 26, "shape": "ball", "reach": 0.12, "way": "up", "cone": 1.3, "speed": [0.4, 1.9], "drag": 3.0, "falls": 1.4, "life": [0.6, 1.3], "wide": [2, 1], "tone": [0.4, 2.2], "curl": [0.05, 0.9]},
+		{"tones": "sand", "many": 6, "shape": "ball", "reach": 0.08, "way": "up", "cone": 0.8, "speed": [0.2, 0.7], "drag": 2.0, "life": [0.35, 0.7], "wide": [3, 7], "tone": [0.2, 1.4], "picture": PUFFS, "wears": true},
+	],
+	# An arrow breaks on something hard.
+	"snaps": [
+		{"tones": "wood", "many": 6, "shape": "ball", "reach": 0.05, "way": "up", "cone": 0.9, "speed": [0.8, 2.6], "lift": [0.6, 2.0], "falls": 9.8, "springs": 0.3, "life": [0.7, 1.1], "wide": [8, 8], "tone": [-0.4, 1.0], "picture": "shard", "grows": false},
+	],
+	# The head of something heavy comes down on the ground, and everything round there jumps.
+	"slam": [
+		{"tones": "sand", "many": 46, "shape": "ring", "reach": 0.3, "low": 0.06, "way": "aside", "speed": [2.6, 4.6], "lift": [0.1, 0.6], "drag": 3.4, "life": [0.5, 0.9], "wide": [5, 11], "tone": [0.0, 1.6], "picture": PUFFS, "wears": true},
+		{"tones": "gold", "many": 72, "shape": "ring", "reach": 0.3, "low": 0.02, "way": "aside", "speed": 6.2, "drag": 3.6, "life": [0.25, 0.36], "wide": [4, 1], "tone": [-1.0, 0.8], "darkens": 1.4, "lies": true},
+		{"tones": "stone", "many": 16, "shape": "disc", "reach": 0.32, "way": "aside", "speed": [0.6, 2.0], "lift": [2.0, 4.6], "falls": 9.8, "springs": 0.25, "life": [0.8, 1.3], "wide": [4, 3], "tone": [0.0, 1.6], "solid": true},
+	],
+	# Black powder: a flash, and more smoke than anybody would like.
+	"muzzle": [
+		{"tones": "fire", "many": 1, "shape": "ball", "way": "up", "speed": 0.0, "life": 0.1, "wide": [11, 7], "tone": -1.0, "picture": "star", "grows": false},
+		{"tones": "fire", "many": 26, "shape": "ball", "reach": 0.03, "way": "ahead", "cone": 0.3, "speed": [1.2, 7.5], "drag": 8.0, "life": [0.09, 0.2], "wide": [5, 1], "tone": [-1.0, 0.8], "darkens": 1.6, "quick": 1.2},
+		{"tones": "cloud", "many": 20, "shape": "ball", "reach": 0.05, "way": "ahead", "cone": 0.45, "speed": [0.4, 2.8], "lift": [0.1, 0.5], "drag": 2.6, "falls": -0.35, "life": [0.7, 1.5], "wide": [3, 9], "tone": [0.2, 2.0], "picture": PUFFS, "wears": true},
+	],
+	# Empty cartridges, six of them.
+	"cases": [
+		{"tones": "gold", "many": 6, "shape": "ball", "reach": 0.03, "way": "ahead", "cone": 0.9, "speed": [0.3, 0.9], "lift": [0.6, 1.5], "falls": 9.8, "life": [0.6, 0.7], "wide": [2, 2], "tone": [0.4, 1.6], "grows": false},
+	],
+	# A blade that is ready for the strong blow catches the light.
+	"glint": [
+		{"tones": "gold", "many": 1, "shape": "ball", "way": "up", "speed": 0.0, "life": 0.25, "wide": [6, 14], "tone": -1.0, "picture": "star", "grows": false},
+		{"tones": "gold", "many": 10, "shape": "ball", "reach": 0.14, "way": "out", "speed": [0.2, 0.9], "drag": 2.0, "life": [0.25, 0.55], "wide": [2, 1], "tone": [-1.0, 0.6], "grows": false},
 	],
 }

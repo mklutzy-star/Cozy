@@ -35,6 +35,10 @@ const BESIDE := 0.1
 var busy := false
 ## True while they take aim: they face where the camera looks, and walk.
 var aiming := false
+## How much of their usual speed they have: a blow or a drawn bow slows them.
+var pace := 1.0
+## True while a blow turns them, instead of the way that they walk.
+var steered := false
 ## Where they sit, lie or kneel, from Furnishings.spot, or empty.
 var seat := {}
 
@@ -78,6 +82,7 @@ func _physics_process(delta: float) -> void:
 		speed = minf(speed, WALK_SPEED)
 	if is_on_floor() and Matter.current.water.is_mud(global_position):
 		speed *= WADES
+	speed *= pace
 	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(way_of(stick) * speed, ACCELERATION * delta)
 	flat = _keep_out_of_the_sea(flat)
 	velocity = Vector3(flat.x, maxf(velocity.y - GRAVITY * delta, -0.8 if _sinking else -INF), flat.z)
@@ -88,9 +93,9 @@ func _physics_process(delta: float) -> void:
 	# What carries them does the walking for them.
 	var gone := get_real_velocity() - get_platform_velocity()
 	var travelled := Vector2(gone.x, gone.z).length()
-	if aiming:
-		model.rotation.y = lerp_angle(model.rotation.y, _yaw.rotation.y, minf(TURN_SPEED * delta, 1.0))
-	elif flat.length() > 0.2:
+	if aiming and not steered:
+		model.rotation.y = lerp_angle(model.rotation.y, looks_to(), minf(TURN_SPEED * delta, 1.0))
+	elif flat.length() > 0.2 and not steered:
 		model.rotation.y = lerp_angle(model.rotation.y, atan2(-flat.x, -flat.z), minf(TURN_SPEED * delta, 1.0))
 	_aloft = 0.0 if is_on_floor() else _aloft + delta
 	model.flies = _aloft > ALOFT
@@ -100,12 +105,12 @@ func _physics_process(delta: float) -> void:
 
 ## A foot comes down each time they have gone far enough for one, first one and then the
 ## other. Mud keeps its print.
-func _tread(gone: float, pace: float) -> void:
+func _tread(gone: float, speed: float) -> void:
 	if not is_on_floor():
 		_since_step = 1.0
 		return
 	_since_step += gone
-	if pace < 0.1 or _since_step < STRIDE + STRIDES_ON * pace:
+	if speed < 0.1 or _since_step < STRIDE + STRIDES_ON * speed:
 		return
 	_since_step = 0.0
 	_foot = 1 - _foot
@@ -148,6 +153,11 @@ func way_of(stick: Vector2) -> Vector3:
 ## Which way the detective faces, on the level.
 func facing() -> Vector3:
 	return -model.global_basis.z.normalized()
+
+
+## Which way the camera looks: how far round to the left, in radians.
+func looks_to() -> float:
+	return _yaw.rotation.y
 
 
 func camera() -> Camera3D:

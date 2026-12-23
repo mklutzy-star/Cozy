@@ -7,6 +7,15 @@ const WATER := Color("7fc3e8")
 const ICE := Color("dff1fa")
 ## Melting frost comes off in drops of this many litres.
 const MELT_DROP := 0.004
+## How far what is rooted swings when it is hit. A light one goes further.
+const SWAYS := 9.0
+## Jolt lets things sink two centimetres into the ground, so a blade counts as this thick to
+## either side of its middle, in metres.
+const THIN := 0.02
+## How hard a blow has to be to break what is made of clay, in kg m/s. Nothing flies off
+## faster than this, in m/s.
+const CRACKS := 0.8
+const FASTEST := 8.0
 
 var id := ""
 var facts: Dictionary
@@ -21,6 +30,8 @@ var litres := 0.0
 ## How much of what it holds is soil, from 0 to 1.
 var muddy := 0.0
 var leaking := false
+## How many of its shots are gone since it was loaded.
+var spent := 0
 var lit := false
 var wet_for := 0.0
 var soil_water := 0.0
@@ -48,6 +59,10 @@ var cold_for := Matter.STAYS_FROZEN
 ## Seconds left of looking wet, once the frost has gone.
 var sheen := 0.0
 
+## What is rooted leans from a blow and swings back: about which axis, by how many radians,
+## and how fast that goes.
+var _lean := Vector3.ZERO
+var _leans := Vector3.ZERO
 var _flame: Flame
 var _flame_tall := 0.0
 var _held_by_ice := false
@@ -128,16 +143,24 @@ func badge() -> String:
 		return str(count)
 	if litres > 0.05:
 		return "%.1f L" % litres
+	if facts.has("holds"):
+		return str((facts.holds as int) - spent)
 	return "lit" if lit else ""
 
 
 ## The middle of what you see, for aiming at.
 func middle() -> Vector3:
-	return look.global_transform * mesh.mesh.get_aabb().get_center()
+	return look.global_transform * (facts.get("middle", mesh.mesh.get_aabb().get_center()) as Vector3)
 
 
 func half_size() -> float:
 	return mesh.mesh.get_aabb().size.length() / 2.0
+
+
+## How far it is from its middle to its side, on the level.
+func girth() -> float:
+	var size := mesh.mesh.get_aabb().size
+	return facts.get("girth", minf(size.x, size.z) / 2.0)
 
 
 ## How far a spot is from the nearest side of it. 0 for one inside.
@@ -296,8 +319,38 @@ func stick() -> void:
 	freeze = true
 
 
-## Drying, cooling and coming loose.
+## Something hits it at this place, that way and so hard, in kg m/s. Clay breaks, what stands
+## fast sways, and what only leans or hangs somewhere comes off.
+func knock(at: Vector3, way: Vector3, force: float) -> void:
+	var push := way * minf(force, FASTEST * mass)
+	if facts.has("breaks_into") and force > CRACKS:
+		Matter.current.break_up(self, push * 0.4)
+	elif facts.has("rooted"):
+		rock(way, force)
+	elif stuck <= 0.0:
+		freeze = false
+		sleeping = false
+		apply_impulse(push, at - global_position)
+
+
+## A blow on something that stands fast. It sways on its foot.
+func rock(way: Vector3, force: float) -> void:
+	_leans += global_basis.inverse() * Vector3.UP.cross(way) * minf(force / (facts.kg as float) * SWAYS, 3.2)
+
+
+func _sway(delta: float) -> void:
+	_leans -= (_lean * 190.0 + _leans * 6.5) * delta
+	_lean += _leans * delta
+	if _lean.length() < 0.001 and _leans.length() < 0.02:
+		_lean = Vector3.ZERO
+		_leans = Vector3.ZERO
+	look.basis = Basis(Quaternion.from_euler(Vector3(_lean.x, 0, _lean.z)))
+
+
+## Drying, cooling, swaying and coming loose.
 func settle(delta: float) -> void:
+	if _leans != Vector3.ZERO or _lean != Vector3.ZERO:
+		_sway(delta)
 	if damp > 0.0:
 		damp -= delta
 		skin.set_shader_parameter("damp", clampf(damp / 20.0, 0.0, 1.0))
@@ -361,12 +414,27 @@ func _paint(disc: MeshInstance3D, color: Color) -> void:
 
 func _add_shapes() -> void:
 	if facts.has("hull"):
-		_shape(mesh.mesh.create_convex_shape(true, false), Vector3.ZERO)
+		var hull := mesh.mesh.create_convex_shape(true, false)
+		if facts.has("lies"):
+			var corners := hull.points
+			for n in corners.size():
+				corners[n].x = maxf(absf(corners[n].x), THIN) * (1.0 if corners[n].x > 0.0 else -1.0)
+			hull.points = corners
+		_shape(hull, Vector3.ZERO)
 	elif facts.has("drum"):
 		var drum := CylinderShape3D.new()
 		drum.radius = facts.drum.x
 		drum.height = facts.drum.y
 		_shape(drum, Vector3(0, facts.drum.y / 2.0, 0))
+	elif facts.has("shapes"):
+		for shape: Array in facts.shapes:
+			if shape[0] is Vector3:
+				_box(shape[0] as Vector3, shape[1] as Vector3)
+			else:
+				var drum := CylinderShape3D.new()
+				drum.radius = shape[0].x
+				drum.height = shape[0].y
+				_shape(drum, shape[1] as Vector3, shape[2] as Vector3)
 	elif facts.has("seat"):
 		_box(Vector3(0.42, 0.468, 0.42), Vector3(0, 0.234, 0))
 		_box(Vector3(0.42, 0.48, 0.04), Vector3(0, 0.71, 0.18))
@@ -381,10 +449,11 @@ func _box(size: Vector3, at: Vector3) -> void:
 	_shape(box, at)
 
 
-func _shape(shape: Shape3D, at: Vector3) -> void:
+func _shape(shape: Shape3D, at: Vector3, turn := Vector3.ZERO) -> void:
 	# Jolt rounds corners by the margin, which has to stay inside thin things.
 	shape.margin = 0.002
 	var collision := CollisionShape3D.new()
 	collision.shape = shape
 	collision.position = at
+	collision.rotation = turn
 	add_child(collision)

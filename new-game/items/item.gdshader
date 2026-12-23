@@ -2,7 +2,8 @@ shader_type spatial;
 render_mode cull_disabled, specular_disabled;
 #include "res://flecks/fx.gdshaderinc"
 // The detective's two-tone shading, with small, unsmoothed textures like a
-// PlayStation game's. UV2.x picks the surface: 0 plain, 1 wood, 2 clay, 3 metal.
+// PlayStation game's. UV2.x picks the surface: 0 plain, 1 wood, 2 clay, 3 metal. On a
+// weapon, which has a picture of its own, it says how much the metal shines.
 
 uniform sampler2D surfaces : filter_nearest, repeat_disable;
 // Things out of a furnished room bring a picture of their own, and stay lit like
@@ -60,6 +61,13 @@ void fragment() {
 		} else {
 			ALBEDO *= 0.72;
 		}
+	}
+	if (painted && UV2.x > 0.0) {
+		// It mirrors the sky, the land and the dark line between them in flat tones, so a
+		// blade flashes as it turns.
+		vec3 back = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
+		float seen = back.y + 0.12 * back.x;
+		ALBEDO *= mix(1.0, seen > 0.8 ? 1.7 : (seen > 0.3 ? 1.3 : (seen > 0.0 ? 1.05 : (seen > -0.25 ? 0.62 : 0.85))), UV2.x);
 	}
 	ROUGHNESS = 1.0;
 	EMISSION = tint * vec3(1.0, 0.6, 0.2) * glow * UV2.y + vec3(1.0, 0.32, 0.08) * heat;
