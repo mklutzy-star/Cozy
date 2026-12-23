@@ -171,7 +171,3 @@ func _wind() -> void:
 
 func _hard_at(at: Vector3) -> int:
 	return _round(at).filter(func(place: Vector3) -> bool: return Matter.current.water.is_frozen(place)).size()
-
-
-func _things(id: String) -> int:
-	return Matter.current.things.filter(func(thing: Thing) -> bool: return thing.id == id).size()

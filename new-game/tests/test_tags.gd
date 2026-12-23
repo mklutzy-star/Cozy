@@ -46,6 +46,11 @@ func _the_words() -> void:
 		if Tags.number([word], "weighs") <= 0.0:
 			strange.append(word)
 	check(strange.is_empty(), "everything that something can be made of has a weight %s" % [strange])
+	for word in seen:
+		var chips := Tags.chips([word])
+		if chips and not FleckRecipes.ALL.has(chips.get_slice(",", 0)):
+			strange.append("%s %s" % [word, chips])
+	check(strange.is_empty(), "what flies off it is an effect that there is %s" % [strange])
 
 
 ## The tags of everything that is written down somewhere, by what it is.

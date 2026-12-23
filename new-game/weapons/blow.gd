@@ -5,8 +5,10 @@ extends RefCounted
 
 enum {NOTHING, STRUCK, STOPPED}
 
-## Things this near to the blade are hit, in metres.
+## Things this near to the blade are hit, in metres, and what the blow is meant for even when
+## it goes past at this distance.
 const WIDE := 0.1
+const NEAR_MISS := 0.3
 ## A blade that is this deep in a wall stops. With less it scrapes along.
 const DEEP := 0.24
 ## Things on tables are looked for this far round them.
@@ -25,6 +27,8 @@ const SLAM_REACH := 1.5
 const SLAM_WIND := 9.0
 
 var strength := 1.0
+## What they mean to hit, as {what, middle, girth}. Empty if it is nothing.
+var meant := {}
 
 var _player: Player
 var _facts: Dictionary
@@ -37,6 +41,8 @@ var _last_inner := Vector3.INF
 var _last_tip := Vector3.INF
 var _blade := CapsuleShape3D.new()
 var _query := PhysicsShapeQueryParameters3D.new()
+## How far the blade was from what it is meant for.
+var _off := INF
 ## What stands on tables and shelves within reach.
 var _on_tables: Array[Furnishings.Piece] = []
 var _blew := false
@@ -80,20 +86,33 @@ func _hit_things(inner: Vector3, tip: Vector3) -> int:
 	_query.transform = Transform3D(Basis(Quaternion(Vector3.UP, along.normalized())), (inner + tip) / 2.0)
 	var met := NOTHING
 	var things: Array[Thing] = []
+	var near := _goes_past(inner, tip)
+	if near and is_instance_valid(meant.what) and meant.what is Thing:
+		things.append(meant.what)
 	for piece in _on_tables:
-		if not piece.gone and piece.met_by(inner, tip, WIDE * 0.5) != null:
+		if not piece.gone and (piece.met_by(inner, tip, WIDE * 0.5) != null or near and meant.what == piece):
 			things.append(piece.building.let_loose(piece))
 	for found in _player.get_world_3d().direct_space_state.intersect_shape(_query, 8):
 		if found.collider is Thing:
 			things.append(found.collider)
 	for thing in things:
-		if _met.has(thing.get_instance_id()):
+		if _met.has(thing.get_instance_id()) or not thing.is_inside_tree():
 			continue
 		_met[thing.get_instance_id()] = true
 		var at := Geometry3D.get_closest_point_to_segment(thing.middle(), inner, tip)
 		_strike(thing, at.lerp(thing.middle(), 0.35), _way_at(at, inner, tip))
 		met = STRUCK
 	return met
+
+
+## It has just been as near to what it is meant for as it gets, and that was near enough.
+func _goes_past(inner: Vector3, tip: Vector3) -> bool:
+	if meant.is_empty():
+		return false
+	var middle: Vector3 = meant.middle
+	var was := _off
+	_off = Geometry3D.get_closest_point_to_segment(middle, inner, tip).distance_to(middle) - (meant.girth as float)
+	return was < NEAR_MISS and _off > was
 
 
 ## Which way that place on the blade is going.
@@ -103,9 +122,12 @@ func _way_at(at: Vector3, inner: Vector3, tip: Vector3) -> Vector3:
 	return way.normalized() if way.length() > 0.005 else _player.facing()
 
 
+## Things go the way of the blade and a little ahead. What is hit from above jumps.
 func _strike(thing: Thing, at: Vector3, way: Vector3) -> void:
 	Matter.current.add_child(Flecks.burst("strikes", at, 0.8 + 0.4 * strength))
-	thing.knock(at, (way + _player.facing() * 0.35 + Vector3.UP * 0.25).normalized(), _facts.push as float * strength)
+	var off := way + _player.facing() * 0.35
+	off.y = 0.25 + (way.y if way.y > 0.0 else -way.y * 0.5)
+	thing.knock(at, off.normalized(), _facts.push as float * strength)
 
 
 # --- Walls, furniture and trees --------------------------------------------------------------

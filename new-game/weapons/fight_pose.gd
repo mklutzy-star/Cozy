@@ -90,6 +90,13 @@ func curve(before: FightPose, from: FightPose, to: FightPose, after: FightPose, 
 	turn = pointing(aim)
 
 
+## Brings all of it down by so much, with the knees bent.
+func crouch(down: float) -> void:
+	at.y -= down
+	off.y -= down
+	body.w += down
+
+
 ## Tips the weapon and the arms up by some radians, about the shoulders, to aim higher.
 func raise(angle: float) -> void:
 	var chest := Vector3(0, 1.17 - body.w, 0)

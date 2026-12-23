@@ -143,6 +143,11 @@ func _put(id: String, at: Vector3) -> Thing:
 	return thing
 
 
+## How many of these there are.
+func _things(id: String) -> int:
+	return Matter.current.things.filter(func(thing: Thing) -> bool: return thing.id == id).size()
+
+
 func _wait(seconds: float) -> void:
 	for n in roundi(seconds * Engine.physics_ticks_per_second):
 		await physics_frame

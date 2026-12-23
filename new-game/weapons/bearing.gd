@@ -79,7 +79,9 @@ func bear(delta: float, sway: float) -> void:
 	if braced > 0.0:
 		_bend_legs()
 		_look_ahead(delta)
-	var handle := posed.affine_inverse() * Transform3D(Basis(pose.turn), pose.at)
+	# What the hips go down, the arms go down as well.
+	var lower := posed.affine_inverse() * Transform3D(Basis.IDENTITY, Vector3.DOWN * sink)
+	var handle := lower * Transform3D(Basis(pose.turn), pose.at)
 	var first := 0 if lefty else 1
 	# While they walk, the arm swings with what is in it.
 	var shoulder := Transform3D(Basis.IDENTITY, _model.arm(first).position)
@@ -94,7 +96,7 @@ func bear(delta: float, sway: float) -> void:
 	var second := 1 - first
 	var much := armed * maxf(braced, pose.both)
 	if much > 0.0:
-		_reach_too(second, handle * Transform3D(Basis.IDENTITY, pose.on), posed.affine_inverse() * pose.off, much)
+		_reach_too(second, handle * Transform3D(Basis.IDENTITY, pose.on), lower * pose.off, much)
 	_show_fists(armed > 0.5 if lefty else much > 0.5, much > 0.5 if lefty else armed > 0.5)
 
 

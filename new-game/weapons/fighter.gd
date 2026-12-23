@@ -23,9 +23,12 @@ const BRAKES := 26.0
 ## A blow is worked out this many times in each frame, so that nothing slips through.
 const STEPS := 4
 const TURNS := 22.0
-## How far down and up a blow can be aimed, in radians.
-const LOWEST := -0.7
+## How far down and up a blow can be aimed, in radians, and how much lower they go down with
+## it, in metres. The tip stays this far off the ground.
+const LOWEST := -0.8
 const HIGHEST := 0.5
+const CROUCH := 0.3
+const CLEAR := 0.04
 ## They turn to what is this near to where they strike, in radians, and go so much further
 ## than usual to get to it, in metres.
 const BESIDE := 0.7
@@ -216,7 +219,9 @@ func _play(move: FightMove, from: float, blend: float) -> void:
 	_hopped = false
 	_alert = ALERT
 	_blow = null if _shoots else Blow.new(player, _facts, move.facts)
-	_aim_at_something()
+	var meant := _aim_at_something()
+	if _blow:
+		_blow.meant = meant
 
 
 func _rest(blend: float) -> void:
@@ -367,10 +372,33 @@ func _pose_at(time: float, blend: float, tilt: float) -> FightPose:
 		mixed.mix(pose, smoothstep(0.0, 1.0, blend))
 		pose = mixed
 	_shown = pose
-	if tilt != 0.0:
-		pose = pose.copy()
-		pose.raise(tilt)
-	return pose
+	return _aimed(pose, tilt) if tilt != 0.0 else pose
+
+
+## A pose aimed higher or lower: as low as they mean to, or as the ground lets them.
+func _aimed(pose: FightPose, tilt: float) -> FightPose:
+	var aimed := _tipped(pose, tilt)
+	if tilt > 0.0 or _shoots or _off_ground(aimed):
+		return aimed
+	var fits := 0.0
+	var step := 0.5
+	for tries in 6:
+		if _off_ground(_tipped(pose, tilt * (fits + step))):
+			fits += step
+		step *= 0.5
+	return _tipped(pose, tilt * fits)
+
+
+func _tipped(pose: FightPose, tilt: float) -> FightPose:
+	var tipped := pose.copy()
+	if tilt < 0.0 and not _shoots:
+		tipped.crouch(CROUCH * tilt / LOWEST)
+	tipped.raise(tilt)
+	return tipped
+
+
+func _off_ground(pose: FightPose) -> bool:
+	return (_handle(pose) * Vector3(0, (_facts.blade as Vector2).y, 0)).y > CLEAR
 
 
 func _show(delta: float) -> void:
@@ -468,19 +496,20 @@ func _shoulders() -> Vector3:
 	return player.global_position + Vector3.UP * 1.17
 
 
-## Where they turn to, how high they aim, and how far they have to go.
-func _aim_at_something() -> void:
+## Where they turn to, how high they aim, and how far they have to go. Gives what they mean
+## to hit, as _nearest does.
+func _aim_at_something() -> Dictionary:
 	if _move == _reload:
 		_goal = _heading
 		_pitch = 0.0
-		return
+		return {}
 	if _shoots:
 		var to := _mark() - _shoulders()
 		var away := Vector2(to.x, to.z).length()
 		_goal = atan2(-to.x, -to.z) if away > 1.2 else player.looks_to()
 		_pitch = clampf(atan2(to.y, away), LOWEST, HIGHEST)
 		_go = _move.facts.get("go", 0.0)
-		return
+		return {}
 	var stick := _stick()
 	_goal = player.looks_to()
 	if stick.length() > 0.3 and doing != CHARGES:
@@ -489,7 +518,7 @@ func _aim_at_something() -> void:
 	_go = _move.facts.get("go", 0.0)
 	_pitch = 0.0
 	if doing == CHARGES:
-		return
+		return {}
 	var blade: Vector2 = _move.facts.get("blade", _facts.blade)
 	var reach := blade.y + 0.5
 	var found := _nearest(reach + _go + STRETCHES)
@@ -499,25 +528,35 @@ func _aim_at_something() -> void:
 		var away := Vector2(to.x, to.z).length()
 		_goal = atan2(-to.x, -to.z)
 		_go = clampf(away - (found.girth as float) - reach * 0.75, 0.0, _go + STRETCHES)
-		low = atan2(to.y, maxf(away - _go, 0.3))
+		low = _angle_to(to.y, maxf(away - _go, 0.3))
 	else:
 		var seen := Aim.from(player)
 		if seen.hit and seen.away(seen.point) < reach + 0.4 and seen.hit.normal.y < 0.5:
-			low = atan2(seen.point.y - _shoulders().y, maxf(seen.away(seen.point), 0.3))
-	_pitch = clampf(low, _lowest(), HIGHEST)
+			low = _angle_to(seen.point.y - _shoulders().y, maxf(seen.away(seen.point), 0.3))
+	_pitch = 0.0 if _move.facts.has("slams") else clampf(low, LOWEST, HIGHEST)
+	return found
+
+
+## How far up they have to aim, or down, at what is so much higher and so far away.
+func _angle_to(up: float, away: float) -> float:
+	var angle := atan2(up, away)
+	if angle < 0.0:
+		# With bent knees it is not so far down any more.
+		angle = minf(atan2(up + CROUCH * minf(angle / LOWEST, 1.0), away), 0.0)
+	return angle
 
 
 ## What they strike at, for as far as they get: what the crosshair is on, or else the nearest
-## in the way that they turn to. Its middle, and how far that is from its side. Empty if
-## there is nothing.
+## in the way that they turn to. What it is, its middle, and how far that is from its side.
+## Empty if there is nothing.
 func _nearest(reach: float) -> Dictionary:
 	var all: Array[Dictionary] = []
 	for one in Matter.current.things:
 		if one.is_inside_tree() and one.mass > 0.05:
-			all.append({middle = one.middle(), girth = one.girth(), big = one.half_size()})
+			all.append({what = one, middle = one.middle(), girth = one.girth(), big = one.half_size()})
 	for piece in Furnishings.in_reach(_shoulders(), reach + 0.5):
 		var size := piece.box.size
-		all.append({middle = piece.place * piece.box.get_center(), girth = minf(size.x, size.z) / 2.0, big = size.length() / 2.0})
+		all.append({what = piece, middle = piece.place * piece.box.get_center(), girth = minf(size.x, size.z) / 2.0, big = size.length() / 2.0})
 	var aim := Aim.from(player)
 	var best := {}
 	var least := INF
@@ -534,25 +573,6 @@ func _nearest(reach: float) -> Dictionary:
 			least = score
 			best = one
 	return best
-
-
-## How far down this blow can be aimed before the blade goes into the ground.
-func _lowest() -> float:
-	var facts := _move.facts
-	if facts.has("slams"):
-		return 0.0
-	var tip := (facts.get("blade", _facts.blade) as Vector2).y
-	var lowest := LOWEST
-	while lowest < 0.0:
-		var clear := true
-		for n in 7:
-			var pose := _move.pose_at(lerpf(facts.hits_from as float, facts.hits_to as float, n / 6.0))
-			pose.raise(lowest)
-			clear = clear and (_handle(pose) * Vector3(0, tip, 0)).y > 0.04
-		if clear:
-			return lowest
-		lowest += 0.1
-	return 0.0
 
 
 ## Where a shot goes: exactly where the crosshair is. A quick one beside something small is
