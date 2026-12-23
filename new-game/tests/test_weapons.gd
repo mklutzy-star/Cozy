@@ -399,14 +399,14 @@ func _shots() -> void:
 			await _look_at(target.middle())
 			var aim := Aim.from(_player)
 			var there := _hit(aim.eye, aim.eye + aim.way * 30.0)
-			var before := Shot._stuck.size()
+			Shot._stuck.clear() # Those of the checks before this one may go in the meantime.
 			if charged:
 				await _hold((Weapons.ALL[id].fills as float) + 0.3)
 			else:
 				await _tap()
 			await _wait(0.7)
 			var off := INF
-			if Shot._stuck.size() == before + 1 and target.is_ancestor_of(Shot._stuck.back() as Node):
+			if Shot._stuck.size() == 1 and target.is_ancestor_of(Shot._stuck.back() as Node):
 				var shaft: Node3D = Shot._stuck.back()
 				off = (shaft.global_transform * Vector3(0, 0, -(Weapons.ALL[id].shot.tip as float) + Shot.DEEP)).distance_to(there.position as Vector3)
 			check(off < 0.1, "%s%s: it sticks in the target where the crosshair was (%.0f cm off)" % [id, ", charged" if charged else "", off * 100.0])
