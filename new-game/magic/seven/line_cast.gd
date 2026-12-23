@@ -480,7 +480,7 @@ func _show_hit(element: String, spot: Acts.Spot, big: float) -> void:
 	var ahead := Vector3(spot.way.x, 0.0, spot.way.z)
 	if ahead.length() < 0.1:
 		ahead = player.facing()
-	world.add_child(Flecks.burst("hit " + element, spot.seen_at, big, spot.normal, ahead))
+	world.add_child(Flecks.burst("hit " + element + (", in the air" if spot.is_in_the_air() else ""), spot.seen_at, big, spot.normal, ahead))
 	_flash(element, spot)
 
 

@@ -159,6 +159,14 @@ func melt_near(at: Vector3, reach: float) -> void:
 			_melt(plate, randf_range(0.1, 0.5))
 
 
+## Something heavy has come down on it: the plates there are gone at once.
+func break_near(at: Vector3, reach: float) -> void:
+	for cell: Vector2i in _plates:
+		var plate := _plates[cell]
+		if _middle(cell).distance_to(Vector2(at.x, at.z)) < reach + APART * 0.4 and absf(plate.level - at.y) < 1.0:
+			_melt(plate, randf_range(0.0, 0.08))
+
+
 func _exit_tree() -> void:
 	if current == self:
 		current = null

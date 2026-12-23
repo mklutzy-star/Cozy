@@ -43,6 +43,8 @@ var _going := false
 static func put_on(one: Afloat, spot: Acts.Spot, seeks: String, clock: LastingSpell) -> Compass:
 	for child in one.get_children():
 		if child is Compass:
+			clock.take_over(child, (child as Compass).spell, (child as Compass).finish)
+			(child as Compass).spell = clock
 			(child as Compass).look_again(spot)
 			return child
 	var compass := Compass.new()

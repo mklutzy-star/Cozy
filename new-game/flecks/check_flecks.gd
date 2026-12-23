@@ -3,8 +3,8 @@ extends SceneTree
 ##     godot --headless --path . -s res://flecks/check_flecks.gd -- path/to/elements.json
 ## With elements.json it also checks that everything in there plays something that exists.
 
-const WORDS := ["many", "shape", "reach", "low", "tall", "hollow", "flat", "jets", "rays", "above", "tapers", "long", "way", "speed", "cone", "lift", "pinch", "drag", "falls", "springs", "life", "at", "over", "even", "front", "wide", "tones", "tone", "darkens", "outer", "quick", "picture", "curl", "whirl", "winds", "widens", "bands", "tail", "gap", "tail_darkens", "rim", "wears", "goes_on", "lies", "solid", "twin", "groups", "bolt", "crawl", "spikes", "grows"]
-const SHAPES := ["ball", "disc", "ring", "jets", "rays", "line", "arc", "wall"]
+const WORDS := ["many", "shape", "reach", "low", "tall", "hollow", "flat", "jets", "rays", "above", "tapers", "long", "way", "speed", "cone", "lift", "pinch", "drag", "falls", "springs", "life", "at", "over", "even", "front", "wide", "tones", "tone", "darkens", "outer", "quick", "picture", "curl", "whirl", "winds", "widens", "bands", "tail", "gap", "tail_darkens", "rim", "wears", "goes_on", "lies", "solid", "twin", "groups", "bolt", "crawl", "spikes", "grows", "field", "comets", "arc"]
+const SHAPES := ["ball", "disc", "ring", "jets", "rays", "line", "arc", "wall", "comets"]
 const WAYS := ["up", "out", "aside", "ahead", "down", "in", "any"]
 const BETWEEN := ["bolt", "points to", "vine"]
 
@@ -33,6 +33,8 @@ func _initialize() -> void:
 		_check(squares > 0, what + " has squares")
 		_check(squares <= 1500, "%s has too many squares: %d" % [what, squares])
 		_check(parts.size() <= 2, what + " takes at most two draws")
+		var in_the_air := FleckRecipes.of(what + ", in the air")
+		_check(not in_the_air.any(func(layer: Dictionary) -> bool: return layer.has("lies") or layer.has("spikes")), what + " lays nothing on the ground when it is in the air")
 		most = maxi(most, squares)
 		all_squares += squares
 	_check(FleckRecipes.ROWS.size() == FleckRecipes.TONES.size(), "every tone has its row")

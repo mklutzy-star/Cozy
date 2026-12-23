@@ -23,6 +23,7 @@ const BOLT := 128
 const GOES_ON := 256
 const WEARS := 512
 const CRAWLS := 1024
+const FIELD := 2048
 const NEVER := 10000.0
 ## More squares than this in one effect are more than anybody could tell apart.
 const MOST := 1200
@@ -241,6 +242,7 @@ static func _add_layer(rows: PackedFloat32Array, layer: Dictionary, big: float, 
 	kind |= WEARS if layer.get("wears", false) else 0
 	kind |= BOLT if layer.has("bolt") else 0
 	kind |= CRAWLS if layer.has("crawl") else 0
+	kind |= FIELD if layer.has("field") else 0
 	var row: float = FleckRecipes.ROWS.find(layer.tones) + clampf(float(layer.get("darkens", 0.0)) + 2.0, 0.0, 9.9) / 10.0
 	var tone := _pair(layer.get("tone", 0.0))
 	var wide := _pair(layer.get("wide", [2, 1]))
@@ -265,7 +267,19 @@ static func _add_layer(rows: PackedFloat32Array, layer: Dictionary, big: float, 
 		var lands := NEVER
 		var quick := 0.0
 		var wind := Vector3.ZERO
-		if layer.has("bolt") or layer.has("crawl"):
+		if layer.has("field"):
+			# [how far out, lines, dashes in each, how often a second they run all along it, how many
+			# times taller].
+			var facts: Array = layer.field
+			var line := n % int(facts[1])
+			@warning_ignore("integer_division")
+			var place := float(n / int(facts[1])) / (many / float(facts[1])) * float(facts[2])
+			# 0 at the head of a dash and 1 at its end. Without dashes it is a whole line of dots.
+			quick = fmod(place, 1.0)
+			var dash := 0.62 if facts[3] != 0.0 else 1.0
+			speed = Vector3((floorf(place) + (1.0 - quick if facts[3] >= 0.0 else quick) * dash) / float(facts[2]) + line * 0.37, facts[3], 0.0)
+			from = Vector3(float(facts[0]) * big * (0.72 if line % 2 == 1 else 1.0), TAU * line / float(facts[1]), facts[4])
+		elif layer.has("bolt") or layer.has("crawl"):
 			# [how far astray, kinks, forks], or [how far off, kinks, lines, how long].
 			var facts: Array = layer.get("bolt", layer.get("crawl"))
 			var line := n % int(facts[2] + 1) if layer.has("bolt") else n % int(facts[2])
@@ -296,6 +310,10 @@ static func _add_layer(rows: PackedFloat32Array, layer: Dictionary, big: float, 
 				# Those of one jet go the same way, each a little faster than the one before.
 				@warning_ignore("integer_division")
 				quick = float(n / int(layer.jets)) / maxf(many / float(layer.jets) - 1.0, 1.0)
+			elif layer.get("shape", "") == "comets":
+				# From the head of each to the end of its tail.
+				@warning_ignore("integer_division")
+				quick = float(n / int(layer.comets)) / maxf(many / float(layer.comets) - 1.0, 1.0)
 			var up := lerpf(lift.x, lift.y, quick if layer.get("shape", "") == "jets" else dice.randf())
 			speed = ahead * lerpf(fast.x, fast.y, quick) * lerpf(1.0, big, 0.6) + Vector3.UP * up
 			if layer.has("pinch"):
@@ -401,6 +419,14 @@ static func _place(layer: Dictionary, big: float, n: int, many: int, dice: Rando
 		"ring":
 			angle = TAU * (n + dice.randf_range(-0.3, 0.3)) / many
 			at = Vector3(cos(angle), 0.0, sin(angle)) * reach
+		"comets":
+			# Arcs of a ring, each as long as `arc`, at its own height. A whirl takes them round.
+			var comet := n % int(layer.comets)
+			@warning_ignore("integer_division")
+			angle = comet * 2.4 - signf(layer.get("whirl", 1.0)) * float(layer.arc) * float(n / int(layer.comets)) / maxf(many / float(layer.comets) - 1.0, 1.0)
+			at = Vector3(cos(angle), 0.0, sin(angle)) * reach * (1.0 - 0.06 * (comet % 4))
+			at.y = float(layer.get("tall", 0.0)) * big * fposmod(comet * 0.618 + 0.1, 1.0)
+			return at
 		"jets":
 			# A few places round a ring, with many squares in each.
 			angle = TAU * (n % int(layer.jets)) / float(layer.jets) + 0.3

@@ -126,6 +126,17 @@ func melt() -> void:
 	melting.chain().tween_callback(queue_free)
 
 
+## Something heavy has come down here. It is in splinters, and the ground is bare.
+func break_off(at: Vector3, its_reach: float) -> void:
+	for y in SIDE:
+		for x in SIDE:
+			var place := _place(x, y) * reach
+			if (global_position + _lie * Vector3(place.x, 0.0, place.y)).distance_to(at) < its_reach * randf_range(0.85, 1.1):
+				_thick[y * SIDE + x] = 0.0
+				_picture.set_pixel(x, y, Color.BLACK)
+	_texture.update(_picture)
+
+
 func _physics_process(delta: float) -> void:
 	if _going or Matter.current.paused:
 		return

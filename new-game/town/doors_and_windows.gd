@@ -144,7 +144,7 @@ func burst(at: Vector3) -> bool:
 	var best: Leaf = null
 	var least := BURSTS
 	for leaf in leaves:
-		var away := _middle(leaf).distance_to(at) - leaf.tall / 2.0
+		var away := middle_of(leaf).distance_to(at) - leaf.tall / 2.0
 		if not leaf.is_open and away < least:
 			least = away
 			best = leaf
@@ -159,7 +159,7 @@ static func fly_open(with: Dictionary, at: Vector3, reach: float, player: Player
 		if not those.reaches(at, reach):
 			continue
 		for leaf in those.leaves:
-			if Reactions.takes(with, leaf.tags) and not leaf.is_open and those._middle(leaf).distance_to(at) < reach + leaf.tall / 4.0 and those.use(leaf, player):
+			if Reactions.takes(with, leaf.tags) and not leaf.is_open and those.middle_of(leaf).distance_to(at) < reach + leaf.tall / 4.0 and those.use(leaf, player):
 				count += 1
 	return count
 
@@ -170,9 +170,9 @@ static func panes_near(with: Dictionary, at: Vector3, reach: float) -> Array[Lea
 	for those in all:
 		if those.reaches(at, reach):
 			found.append_array(those.leaves.filter(func(leaf: Leaf) -> bool:
-				return not leaf.is_broken and those._middle(leaf).distance_to(at) < reach + leaf.tall / 2.0 and Reactions.takes(with, leaf.tags)))
+				return not leaf.is_broken and those.middle_of(leaf).distance_to(at) < reach + leaf.tall / 2.0 and Reactions.takes(with, leaf.tags)))
 	found.sort_custom(func(one: Leaf, other: Leaf) -> bool:
-		return one.building._middle(one).distance_squared_to(at) < other.building._middle(other).distance_squared_to(at))
+		return one.building.middle_of(one).distance_squared_to(at) < other.building.middle_of(other).distance_squared_to(at))
 	return found
 
 
@@ -191,7 +191,7 @@ func break_pane(leaf: Leaf, towards: Vector3) -> void:
 func _mend_later(leaf: Leaf, seconds: float) -> void:
 	await get_tree().create_timer(seconds, false).timeout
 	var eye := get_viewport().get_camera_3d()
-	if eye and eye.global_position.distance_to(_middle(leaf)) < NOBODY_NEAR:
+	if eye and eye.global_position.distance_to(middle_of(leaf)) < NOBODY_NEAR:
 		_mend_later(leaf, LOOKS_AGAIN)
 		return
 	leaf.is_broken = false
@@ -208,7 +208,7 @@ func _show_broken() -> void:
 
 
 ## The middle of a leaf when it is shut.
-func _middle(leaf: Leaf) -> Vector3:
+func middle_of(leaf: Leaf) -> Vector3:
 	return global_transform * (leaf.hinge + leaf.across / 2.0 + Vector3.UP * leaf.tall / 2.0)
 
 

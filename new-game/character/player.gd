@@ -296,6 +296,11 @@ func lift(speed: float) -> void:
 	velocity.y = maxf(velocity.y, minf(velocity.y + 1.2, speed))
 
 
+## Something pushes them this way, by so many metres a second more.
+func push_back(way: Vector3, by: float) -> void:
+	velocity += Vector3(way.x, 0.0, way.z) * by
+
+
 ## Throws them this many metres up.
 func leap(high: float) -> void:
 	velocity.y = maxf(velocity.y, sqrt(2.0 * GRAVITY * high))

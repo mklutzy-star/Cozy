@@ -35,6 +35,8 @@ var burns_for := 0.0
 var catches_after := 1.0
 ## Hard frost has gone right through it. While it is frozen, a blast breaks it.
 var brittle := false
+## Clear ice is all round it. See IceCoat.
+var iced := false
 ## A picture for its slot, if it isn't one of the usual things.
 var picture: Texture2D
 var bloomed := false
@@ -115,7 +117,7 @@ func tags() -> Array:
 		all.append("burning")
 	if hot > 4.0 or lit and (facts.get("flame", 0.0) as float) >= Tags.BIG_FLAME or burning >= 0.0 and burns_big():
 		all.append("hot")
-	if frozen > 0.0 or cold > 0.0:
+	if frozen > 0.0 or cold > 0.0 or iced:
 		all.append("frozen")
 		if brittle:
 			all.append("cracked")

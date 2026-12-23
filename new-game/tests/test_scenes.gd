@@ -40,6 +40,8 @@ var _scenes: Array[Array] = [
 	["A rain cloud meets the other elements, and is aimed at in the sky: a cloudburst, on its way, petals, mud", _on_a_rain_cloud],
 	["A storm meets the other elements: fire, live rain, hail on a window, the great strike, a ring, a stone", _on_a_storm_cloud],
 	["A whirl of sand meets the other elements: wide, still, dry lightning, a dune, buried", _on_a_sandstorm],
+	["A magnet stone meets the other elements: it lets go, whirls, hovers, pulls twice as far, holds fast, pushes away", _on_a_magnet_stone],
+	["Iron in the air meets the other elements: it drops, is iced over, stays, is shot, comes along, slams down", _on_floating_iron],
 ]
 
 
@@ -1651,7 +1653,7 @@ func _a_window() -> Dictionary:
 		for leaf in those.leaves:
 			if not Reactions.takes({do = "break", what = "glass"}, leaf.tags):
 				continue
-			var middle := those._middle(leaf)
+			var middle := those.middle_of(leaf)
 			for side: float in [-1.0, 1.0]:
 				var out := (those.global_basis * leaf.across.cross(Vector3.UP)).normalized() * side
 				var under := _hit(middle + out * 1.3, middle + out * 1.3 + Vector3.DOWN * 2.6)
@@ -1697,3 +1699,206 @@ func _on_a_sandstorm() -> void:
 	_lands("air", at + Vector3.UP * 0.9)
 	await _wait(1.4)
 	check(not jug.freeze and _cloud_at(at) == "sandstorm" and Cover.at_spot(at, "sand") == null, "until the wind has the sand again")
+
+
+## A magnet stone with a pail and a lantern on it: {at, stone, pail, lantern}.
+func _a_magnet_stone(n: int) -> Dictionary:
+	var at := await _mix(n, "touch lightning earth")
+	await _wait(1.6)
+	var pail := _put("pail", at + Vector3(1.0, 0.1, 0.5))
+	var lantern := _put("lantern", at + Vector3(-0.5, 0.1, 1.1))
+	await _until(func() -> bool: return MagnetStone.holding(pail) != null and MagnetStone.holding(lantern) != null, 4.0)
+	return {at = at, pail = pail, lantern = lantern, stone = Mound.at_spot(at)}
+
+
+## What the stone at a place counts as, whatever lies on it.
+func _there(at: Vector3) -> String:
+	return Acts.there(_spot(Matter.current.ray(at + Vector3.UP * 3.0, at + Vector3.DOWN * 0.5, Matter.GROUND | Matter.BIG)))
+
+
+func _off(thing: Thing, at: Vector3) -> float:
+	return thing.global_position.distance_to(at)
+
+
+func _on_a_magnet_stone() -> void:
+	var one := await _a_magnet_stone(0)
+	var at: Vector3 = one.at
+	var pail: Thing = one.pail
+	var lantern: Thing = one.lantern
+	check(MagnetStone.holding(pail) != null and MagnetStone.holding(lantern) != null, "A magnet stone holds a pail and a lantern")
+	await _cast("touch fire", at + Vector3(0, 0.5, 0))
+	await _wait(1.0)
+	check(MagnetStone.on(one.stone as Mound) == null and MagnetStone.holding(pail) == null and not pail.freeze, "Magnet and fire: it lets go of all it held")
+	check(_there(at) == "earth", "and is a plain stone from then on (%s)" % _there(at))
+	one = await _a_magnet_stone(2)
+	at = one.at
+	pail = one.pail
+	await _cast("touch air", at + Vector3(0, 0.5, 0))
+	await _wait(1.4)
+	var from := pail.global_position
+	await _wait(0.3)
+	check(from.distance_to(pail.global_position) > 0.5, "Magnet and air: what it held whirls round it (%.1f m in 0.3 s)" % from.distance_to(pail.global_position))
+	await _stand(Vector2(at.x, at.z + 4.0))
+	await _walk(Vector3(0, 0, -1), 2.0, 1.0)
+	check(_player.global_position.distance_to(at) > 1.4, "and nobody comes near (%.1f m)" % _player.global_position.distance_to(at))
+	check(await _until(func() -> bool: return MagnetStone.holding(pail) != null and MagnetStone.holding(pail).held().has(pail) and _off(pail, at) < 1.6, 14.0), "until it sticks to the stone again")
+	one = await _a_magnet_stone(4)
+	at = one.at
+	pail = one.pail
+	await _cast("touch ice", at + Vector3(0, 0.5, 0))
+	await _wait(1.6)
+	var hung := Afloat.on(one.stone as Mound)
+	check(hung != null and hung.hovers and _there(at) == "floating iron", "Magnet and ice: it hovers, and counts as floating iron")
+	await _stand(Vector2(at.x, at.z + 2.4))
+	await _walk(Vector3(0, 0, -1), 0.6, 1.0)
+	await _wait(0.8)
+	var stone: Mound = one.stone
+	check(stone.rider == _player and _player.is_on_floor() and _player.global_position.y > stone.global_position.y + stone.tall - 0.1, "whoever walks up to it hops on")
+	await _cast("touch air", stone.global_position + Vector3.UP * stone.tall)
+	await _wait(3.0)
+	var went := Vector2(stone.global_position.x - at.x, stone.global_position.z - at.z).length()
+	check(went > 4.0 and _player.global_position.distance_to(stone.global_position) < stone.tall + 0.9, "and rides on it before the wind (%.1f m)" % went)
+	check(MagnetStone.holding(pail) != null and _off(pail, stone.global_position) < 1.6, "with the iron that sticks to it")
+	one = await _a_magnet_stone(12)
+	at = one.at
+	var far := _put("pail", at + Vector3(6.0, 0.3, 1.0))
+	await _wait(1.0)
+	var was := _off(far, at)
+	await _cast("touch lightning", at + Vector3(0, 0.5, 0))
+	check(await _until(func() -> bool: return MagnetStone.holding(far) != null, 4.0), "Magnet and lightning: it pulls from twice as far (a pail that lay %.1f m off)" % was)
+	one = await _a_magnet_stone(14)
+	at = one.at
+	pail = one.pail
+	lantern = one.lantern
+	await _cast("touch nature", at + Vector3(0, 0.5, 0))
+	await _wait(1.4)
+	check(pail.facts.has("rooted") and lantern.facts.has("rooted") and Left.all.any(func(left: Left) -> bool: return left is Roots), "Magnet and nature: roots close round what it holds")
+	MagnetStone.on(one.stone as Mound).finish()
+	await _wait(0.8)
+	check(_off(pail, at) < 1.6 and pail.facts.has("rooted"), "and hold it when the magnet is over")
+	_lands("fire", at)
+	Matter.current.heat_spot(_on_earth(pail.middle()), 1.0)
+	check(await _until(func() -> bool: return not pail.facts.has("rooted"), 5.0), "until fire burns them away")
+	one = await _a_magnet_stone(16)
+	at = one.at
+	pail = one.pail
+	lantern = one.lantern
+	await _cast("touch earth", at + Vector3(0, 0.5, 0))
+	await _wait(1.5)
+	check(_off(pail, at) > 2.5 and _off(lantern, at) > 2.5, "Magnet and earth: it pushes the iron away (%.1f and %.1f m)" % [_off(pail, at), _off(lantern, at)])
+	lantern.global_position = at + Vector3(2.4, 1.0, 1.2)
+	lantern.linear_velocity = Vector3(-4.0, 1.0, -2.0)
+	await _wait(1.2)
+	check(_off(lantern, at) > 2.0, "and what comes flying at it (%.1f m)" % _off(lantern, at))
+	# Before the watch house, whose door has iron on it.
+	var door := _iron_door()
+	for element: String in ["lightning", "earth"]:
+		var before: Vector3 = door.at
+		var leaf: DoorsAndWindows.Leaf = door.leaf
+		await _stand(Vector2(before.x + (door.out as Vector3).x * 2.2, before.z + (door.out as Vector3).z * 2.2), atan2((door.out as Vector3).x, (door.out as Vector3).z), before.y + 0.1)
+		await _cast("touch lightning earth", before)
+		await _wait(1.6)
+		check(not leaf.is_open and MagnetStone.all.size() > 0, "The door of the watch house is shut")
+		_lands(element, before)
+		await _wait(1.6)
+		check(leaf.is_open and leaf.swung > 0.95, "and flies open for a magnet that met %s" % element)
+		leaf.building.use(leaf, _player)
+		await _wait(1.6)
+		Mound.at_spot(before).sink()
+		await _wait(1.6)
+
+
+## The door with iron on it that opens on to a street: {at, out, leaf}. `at` is on the
+## ground, 2 m off.
+func _iron_door() -> Dictionary:
+	for those in DoorsAndWindows.all:
+		for leaf in those.leaves:
+			if leaf.kind != "door" or not leaf.tags.has("iron") or leaf.is_open:
+				continue
+			var middle := those.middle_of(leaf)
+			for side: float in [-1.0, 1.0]:
+				var out := (those.global_basis * leaf.across.cross(Vector3.UP)).normalized() * side
+				var under := _hit(middle + out * 2.0, middle + out * 2.0 + Vector3.DOWN * 2.6)
+				if under and _hit(middle + out * 0.4, middle + out * 5.0).is_empty() and _hit(middle + out * 2.0, middle + out * 2.0 + Vector3.UP * 12.0).is_empty():
+					return {at = under.position, out = out, leaf = leaf}
+	return {}
+
+
+## Something of iron that hangs in the air: the thing. It is cast at where it lay.
+func _in_the_air(n: int, id: String) -> Thing:
+	var at := _ground(_field(n) + Vector2(0, -2.0))
+	var thing := _put(id, at)
+	await _stand(_field(n))
+	await _cast("touch lightning ice", thing.middle())
+	await _wait(1.4)
+	return thing
+
+
+func _on_floating_iron() -> void:
+	var thing := await _in_the_air(0, "lantern")
+	var at := _ground(_field(0) + Vector2(0, -2.0))
+	check(Lifted.is_on(thing) and thing.global_position.y > at.y + 0.8, "A lantern hangs in the air")
+	await _cast("touch fire", thing.middle())
+	await _wait(1.0)
+	check(not Lifted.is_on(thing) and thing.global_position.y < at.y + 0.3, "Floating iron and fire: it drops")
+	thing = await _in_the_air(2, "pail")
+	await _cast("touch water", thing.middle())
+	await _wait(0.4)
+	check(IceCoat.on(thing) != null and thing.tags().has("frozen") and Lifted.of(thing).spell.left() > 35.0, "Floating iron and water: a coat of ice keeps it up (%.0f s)" % (Lifted.of(thing).spell.left() if Lifted.is_on(thing) else 0.0))
+	await _cast("touch ice", thing.middle())
+	check(Lifted.is_on(thing) and Lifted.of(thing).spell.left() > 55.0, "Floating iron and ice: another minute")
+	await _cast("touch fire", thing.middle())
+	await _wait(1.0)
+	check(IceCoat.on(thing) == null and not Lifted.is_on(thing) and not thing.tags().has("frozen"), "fire takes the ice off it, and it falls")
+	# At a window over open ground.
+	var pane := _a_window()
+	var out: Vector3 = pane.out
+	at = (pane.at as Vector3) + out * 3.4
+	at.y = Matter.current.ground_height(at)
+	var shot := _put("lantern", at)
+	await _stand(Vector2(at.x + out.x * 2.0, at.z + out.z * 2.0), atan2(out.x, out.z), at.y + 0.1)
+	await _cast("touch lightning ice", shot.middle())
+	await _wait(1.4)
+	await _cast("touch lightning", shot.middle())
+	check(await _until(func() -> bool: return (pane.leaf as DoorsAndWindows.Leaf).is_broken, 2.0), "Floating iron and lightning: it is shot through a window")
+	await _wait(1.2)
+	check(not Lifted.is_on(shot) and shot.gravity_scale > 0.9, "and lies where it fell")
+	thing = await _in_the_air(4, "lantern")
+	await _cast("touch nature", thing.middle())
+	await _wait(1.6)
+	check(Lifted.of(thing).spell.left() > 100.0 and thing.global_position.y - _player.global_position.y > 1.9, "Floating iron and nature: it goes up on a string (%.1f m)" % (thing.global_position.y - _player.global_position.y))
+	var was := thing.global_position
+	await _walk(Vector3(1, 0, 0.2).normalized(), 3.0, 1.0)
+	await _wait(1.0)
+	var flat := Vector2(thing.global_position.x - _player.global_position.x, thing.global_position.z - _player.global_position.z).length()
+	check(was.distance_to(thing.global_position) > 5.0 and flat < 3.4, "and comes along like a balloon (%.1f m, and %.1f m behind)" % [was.distance_to(thing.global_position), flat])
+	at = await _mix(14, "touch water ice")
+	await _wait(2.4)
+	var pail := _put("pail", at + Vector3(0, 0.1, 0))
+	await _wait(0.8)
+	await _stand(Vector2(at.x, at.z + 2.0), 0.0, at.y + 0.15)
+	await _cast("touch lightning ice", pail.middle())
+	await _wait(1.4)
+	var ice := Matter.current.water.ice_near(at, 0.8).size()
+	check(Lifted.is_on(pail) and ice > 40, "A pail hangs over an ice sheet (%d squares of ice)" % ice)
+	await _cast("touch earth", pail.middle())
+	await _wait(0.8)
+	check(not Lifted.is_on(pail) and pail.global_position.y < at.y + 0.3, "Floating iron and earth: it slams down")
+	var left := Matter.current.water.ice_near(at, 0.8).size()
+	check(left < ice * 0.25, "and breaks the ice (%d squares of it are left)" % left)
+	await _wait(2.0)
+	check(Matter.current.water.ice_near(at, 0.8).size() < ice * 0.4, "which stays open")
+	var one := await _a_magnet_stone(16)
+	at = one.at
+	await _cast("touch ice", at + Vector3(0, 0.5, 0))
+	await _wait(1.4)
+	var stone: Mound = one.stone
+	var jug := _put("jug", at + Vector3(1.5, 0.05, 0.4))
+	await _wait(0.6)
+	var lay := jug.global_position.y
+	_lands("earth", at + Vector3.UP * 1.0)
+	var hopped := [0.0]
+	for n in 60:
+		await physics_frame
+		hopped[0] = maxf(hopped[0] as float, jug.global_position.y - lay)
+	check(Afloat.on(stone) == null and absf(stone.global_position.y - at.y) < 0.15 and (hopped[0] as float) > 0.08, "A stone that hovers slams down as well, and a jug beside it hops (%.2f m)" % (hopped[0] as float))

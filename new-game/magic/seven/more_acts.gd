@@ -425,7 +425,7 @@ static func _when_up(magnet: MagnetStone, stone: Mound, spot: Acts.Spot) -> void
 ## Every piece of iron within reach weighs nothing for a while.
 static func lift(spot: Acts.Spot, with: Dictionary) -> bool:
 	if with.what == "this":
-		return LeftActs.lift_this(spot, with)
+		return IronActs.lift_this(spot, with)
 	var count := 0
 	for thing in spot.things(with.get("reach", maxf(spot.reach, 0.5) + 1.0)):
 		if Reactions.takes(with, thing.facts.tags) and not thing.facts.has("rooted"):
@@ -448,12 +448,15 @@ static func open(spot: Acts.Spot, with: Dictionary) -> bool:
 ## What can break does: with "cracked" only what has a crack already, or is brittle, and
 ## with "stone" clay and stone. A stone that a spell has raised splits in two.
 static func break_it(spot: Acts.Spot, with: Dictionary) -> bool:
+	if with.get("at", "") == "where it lands":
+		# What the act before this has sent down sees to that.
+		return true
 	if with.get("what") is Array:
 		return SkyActs.break_panes(spot, with)
 	var count := 0
 	for thing in spot.things(with.get("reach", maxf(spot.reach, 0.5) + 0.3)):
 		if thing.facts.has("breaks_into") and Reactions.takes(with, thing.tags()):
-			shatter(thing, spot)
+			break_up(thing)
 			count += 1
 	if with.get("what", "") == "stone":
 		for stone in raised_near(spot, 0.3):
@@ -465,11 +468,12 @@ static func break_it(spot: Acts.Spot, with: Dictionary) -> bool:
 
 
 ## It falls into the pieces that it is made of. Somebody can mend it again.
-static func shatter(thing: Thing, spot: Acts.Spot) -> void:
+static func break_up(thing: Thing) -> void:
 	var at := thing.global_position
 	var home := thing.home
+	var world := thing.get_parent()
 	var pieces: Array = thing.facts.breaks_into
-	spot.show(Flecks.burst("dust", thing.middle(), 0.5))
+	Matter.current.add_child(Flecks.burst("dust", thing.middle(), 0.5))
 	Matter.current.remove(thing)
 	for n in pieces.size():
 		var piece := Items.make(pieces[n])
@@ -477,7 +481,7 @@ static func shatter(thing: Thing, spot: Acts.Spot) -> void:
 		piece.position = at + Vector3(out.x, 0.08 + 0.05 * n, out.y)
 		piece.rotation.y = randf() * TAU
 		piece.home = home
-		spot.world.add_child(piece)
+		world.add_child(piece)
 		piece.apply_central_impulse(Vector3(out.x, 0.4, out.y) * piece.mass * 5.0)
 
 
@@ -544,6 +548,9 @@ static func grow_what(spot: Acts.Spot, with: Dictionary) -> bool:
 			return SkyActs.flower_rain(spot, with)
 		"beach grass":
 			return SkyActs.beach_grass(spot, with)
+		"roots":
+			# They have come up already to tie something.
+			return Left.at_spot(spot.at, "roots") != null
 	return false
 
 

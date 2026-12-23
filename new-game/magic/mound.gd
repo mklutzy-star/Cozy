@@ -97,7 +97,7 @@ func tags() -> Array:
 		return Reactions.tags("lava")
 	if what == "ice":
 		return Reactions.tags("ice")
-	return (made_of if what == "earth" else Reactions.tags(what)) + ["heap"]
+	return (made_of if what == "earth" else Reactions.tags(what)) + ["heap"] + (["frozen"] if IceCoat.on(self) else [])
 
 
 ## A plant on a living wall has gone. Once nothing grows on it any more, it is a plain

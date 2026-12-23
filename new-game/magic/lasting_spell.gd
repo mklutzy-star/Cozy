@@ -57,6 +57,18 @@ func join(piece: Node) -> void:
 		other.stop()
 
 
+## A piece that went by another clock goes by this one from now on. `over` is what it does when
+## its time is up.
+func take_over(piece: Node, before: LastingSpell, over: Callable) -> void:
+	if before == self:
+		return
+	join(piece)
+	ended.connect(over)
+	if is_instance_valid(before):
+		before.ended.disconnect(over)
+		before.part(piece)
+
+
 func part(piece: Node) -> void:
 	_pieces.erase(piece)
 	if _pieces.is_empty():

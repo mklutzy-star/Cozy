@@ -8,32 +8,32 @@ extends RefCounted
 ##
 ## The seven blocks that the elements need alone are in here. The nine more that the
 ## mixes need are in MoreActs, and those that only a leftover needs, when the next element
-## comes to it, in LeftActs, GroundActs and SkyActs. building-blocks.md, in the magic
+## comes to it, in LeftActs, GroundActs, SkyActs, IronActs and GrownActs. building-blocks.md, in the magic
 ## thread's folder, says how an act is read. Cards.sized works out its numbers: what it leaves
 ## out is as on the card of the element that does the same alone, and the modifiers change
 ## the rest.
 
 ## The blocks that there are.
-const BLOCKS: Array[String] = ["burn", "wet", "push", "freeze", "strike", "grow", "raise", "cloud", "turn", "cover", "lift", "charge", "melt", "heat", "open", "break", "throw", "put", "prints", "topple", "show", "light", "point", "stick"]
+const BLOCKS: Array[String] = ["burn", "wet", "push", "freeze", "strike", "grow", "raise", "cloud", "turn", "cover", "lift", "charge", "melt", "heat", "open", "break", "throw", "put", "prints", "topple", "show", "light", "point", "stick", "tie"]
 ## The words that each block knows. Where a word takes a name, these are the names that
 ## it knows. A line with any other word in it is not done yet: see `knows`.
 const WORDS := {
 	"burn": {"what": ["plants"], "reach": [], "hard": [], "stays": [], "heats": [], "dries": [], "softens": [], "melts": [], "runs": [], "far": [], "way": ["aim", "out"], "at": ["foot"]},
 	"wet": {"litres": [], "soil": [], "reach": [], "lies": [], "every": [], "over": [], "stays": ["until it dries"]},
-	"push": {"what": ["this", "loose"], "way": ["out", "up", "round", "aim"], "speed": [], "reach": [], "high": [], "kilos": [], "goes": [], "every": [], "stays": ["not at all"]},
+	"push": {"what": ["this", "loose", "iron"], "way": ["out", "up", "round", "aim", "in", "down"], "speed": [], "reach": [], "high": [], "kilos": [], "goes": [], "every": [], "stays": ["not at all"]},
 	"freeze": {"hard": [], "tall": [], "deep": [], "reach": [], "stays": []},
 	"strike": {"to": ["all iron", "tallest stone"], "hard": [], "finds": [], "jumps": [], "reach": [], "every": [], "then": ["fire", "Mushrooms", "Magnet stone"], "stays": [], "stays_in_water": []},
-	"grow": {"what": ["crops", "beanstalk", "great leaves", "mushrooms", "mushroom steps", "frost flowers", "snowdrops", "glow reeds", "moss and ferns", "flowers", "beach grass"], "many": [], "rows": [], "at": ["nearest wall"], "bushes": [], "trees": [], "tall": [], "reach": [], "where": ["crops", "soil", "wall", "water"], "to": ["top of the wall"], "each": [], "hard": [], "stays": ["for good"]},
+	"grow": {"what": ["crops", "beanstalk", "great leaves", "mushrooms", "mushroom steps", "frost flowers", "snowdrops", "glow reeds", "moss and ferns", "flowers", "beach grass", "roots"], "many": [], "rows": [], "at": ["nearest wall"], "bushes": [], "trees": [], "tall": [], "reach": [], "where": ["crops", "soil", "wall", "water"], "to": ["top of the wall"], "each": [], "hard": [], "stays": ["for good"]},
 	"raise": {"tall": [], "reach": [], "where": ["plants"], "stays": ["for good"]},
 	"cloud": {"what": ["rain cloud", "storm cloud", "steam", "snow cloud", "sandstorm", "pollen", "dust", "blizzard"], "high": [], "tall": [], "reach": [], "wider": [], "way": ["wind", "aim"], "far": [], "goes": [], "stays": []},
 	"turn": {"into": ["living wall", "winter sleep", "magnet stone", "brick", "black stone", "black glass", "black soil", "bog"], "reach": [], "deep": [], "bigger": [], "stays": ["for good"]},
 	"cover": {"what": ["snow", "ash", "dust", "sand", "nothing"], "thick": [], "reach": [], "over": []},
-	"lift": {"what": ["iron", "this"], "high": [], "reach": [], "stays": [], "glides": ["yes"]},
+	"lift": {"what": ["iron", "this"], "high": [], "reach": [], "stays": [], "glides": ["yes"], "after": []},
 	"charge": {"reach": [], "stays": []},
 	"melt": {"what": ["all"], "over": [], "reach": []},
 	"heat": {"at": ["top"], "deep": [], "reach": [], "wider": [], "stays": []},
 	"open": {"what": ["doors", "this"], "reach": [], "wide": [], "when": ["you come near"], "stays": ["for good"]},
-	"break": {"what": ["cracked", "stone", "glass", "slates"], "reach": [], "quiet": ["yes"]},
+	"break": {"what": ["cracked", "stone", "glass", "slates", "ice", "rotten floor"], "at": ["where it lands"], "reach": [], "quiet": ["yes"]},
 	"throw": {"what": ["lava", "sparks", "hail"], "many": [], "far": [], "way": ["wind", "down"], "reach": [], "then": ["fire", "ice"], "every": [], "stays": []},
 	"put": {"what": ["print in brick", "glass wall", "gold shell", "glass root", "snow block", "snowball"], "where": ["prints"], "at": ["what it stuck to", "in the ground"], "many": [], "wide": [], "tall": [], "way": ["downhill"], "stays": ["for good"]},
 	"prints": {"how": ["keep", "glow", "wipe"], "each": [], "reach": [], "stays": []},
@@ -42,6 +42,7 @@ const WORDS := {
 	"light": {"at": ["every twig"], "reach": [], "stays": []},
 	"point": {"to": ["nearest hidden iron"], "stays": []},
 	"stick": {"what": ["mud"], "reach": [], "stays": []},
+	"tie": {"what": ["iron", "this"], "to": ["this", "you"], "long": [], "stays": ["for good"]},
 }
 ## The most fires from one fire, and the most drops from one splash.
 const MOST_FIRES := 6
@@ -83,7 +84,7 @@ const AT_YOU := 0.6
 const ENOUGH := 0.1
 ## Everything but clouds that can be at a place already, the first of them first. What
 ## counts as an element is on its card.
-const CAN_BE_THERE: Array[String] = ["lava", "magnet stone", "living wall", "beanstalk", "mushrooms", "earth", "live water", "mud", "ice sheet", "snow", "winter sleep", "fire", "lightning", "nature", "ice", "water"]
+const CAN_BE_THERE: Array[String] = ["floating iron", "lava", "magnet stone", "living wall", "beanstalk", "mushrooms", "earth", "live water", "mud", "ice sheet", "snow", "winter sleep", "fire", "lightning", "nature", "ice", "water"]
 ## What strong lightning splits.
 const CAN_SPLIT: Array[String] = ["stone", "clay", "soil", "wood"]
 ## What the ground is made of.
@@ -168,6 +169,10 @@ class Spot:
 	## It is on the ground, a floor, a wall or furniture, and not on something loose.
 	func is_on_ground() -> bool:
 		return body != null and not body is Thing
+
+	## Nothing is under it: it is up in a cloud, or on something that hangs in the air.
+	func is_in_the_air() -> bool:
+		return seen_at != at or Acts.is_there("floating iron", self)
 
 	func is_open_water() -> bool:
 		return body == null and tags.has("water")
@@ -299,6 +304,7 @@ static func _do(act: Dictionary, spot: Spot) -> bool:
 		"light": return LeftActs.light(spot, act)
 		"point": return LeftActs.point(spot, act)
 		"stick": return SkyActs.stick(spot, act)
+		"tie": return IronActs.tie(spot, act)
 	push_error("Acts has no \"%s\"." % act.do)
 	return false
 
@@ -354,7 +360,8 @@ static func play(plays: Array, spot: Spot) -> void:
 		elif one.has("effect") and not spot.shown.has(one.effect) and not one.has("every") and not one.has("to") and not FleckRecipes.goes_on(one.effect):
 			var big := (one.get("big", 1.0) as float) * BIG[spot.hard]
 			var is_flat := FLAT.has((one.effect as String).get_slice(",", 0)) and spot.normal.y < 0.5
-			spot.show(Flecks.burst(one.effect, spot.at + spot.normal * 0.05, big, spot.normal, spot.normal if is_flat else ahead))
+			var its: String = one.effect + (", in the air" if spot.is_in_the_air() else "")
+			spot.show(Flecks.burst(its, spot.at + spot.normal * 0.05, big, spot.normal, spot.normal if is_flat else ahead))
 
 
 ## An element comes to a place. It meets what is there, and the two make their mix. With
@@ -449,7 +456,7 @@ static func is_there(what: String, spot: Spot) -> bool:
 			var cloud := Cloud.over(spot.at)
 			return cloud != null and Cloud.IS[cloud.what] == what
 		"floating iron":
-			return is_instance_valid(spot.body) and spot.body is Thing and Lifted.is_on(spot.body as Thing)
+			return IronActs.hangs_there(spot)
 		"lava":
 			return Mound.molten_at(spot.at) != null
 		"magnet stone", "living wall":
@@ -687,6 +694,11 @@ static func _dry(spot: Spot, litres: float) -> bool:
 ## With the way "out" it is a bang: everything loose within reach is thrown off at once. The
 ## other ways that a push can have are in LeftActs.
 static func push(spot: Spot, with: Dictionary) -> bool:
+	match with.get("what", ""):
+		"iron":
+			return IronActs.push_iron(spot, with)
+		"this":
+			return IronActs.push_this(spot, with)
 	match with.get("way", ""):
 		"out":
 			_throw_out(spot, with.speed, with.get("reach", spot.reach + 2.0))
@@ -742,8 +754,11 @@ static func _throw_out(spot: Spot, speed: float, reach: float) -> void:
 static func freeze(spot: Spot, with: Dictionary) -> bool:
 	if with.has("deep"):
 		return GroundActs.thicken(spot, with)
-	if spot.rule.get("on", "") == "mud":
-		return GroundActs.harden(spot, with)
+	match spot.rule.get("on", ""):
+		"mud":
+			return GroundActs.harden(spot, with)
+		"floating iron":
+			return IronActs.ice_over(spot, with)
 	if with.has("hard") and spot.brings("water") and not is_wet(spot):
 		wet(spot, usual("wet", spot))
 		_freeze_after(spot, with, WATER_LANDS)

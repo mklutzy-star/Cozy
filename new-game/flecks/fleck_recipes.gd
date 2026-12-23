@@ -4,9 +4,10 @@ extends RefCounted
 ##
 ##   many           how many, for one that is as big as usual
 ##   shape, reach   where they begin: "ball", "disc", "ring", "line" or "wall", and how far out.
-##                  In "jets" and "rays" those of one jet or ray stay in a row, and `tapers` says
-##                  how much thinner its end is. `low` and `tall` are how high up they begin, and
-##                  `hollow` leaves the middle empty
+##                  In "jets" and "rays" those of one jet or ray stay in a row, and so do those of
+##                  each of the "comets", which go round in arcs. `tapers` says how much thinner
+##                  the end of it is. `low` and `tall` are how high up they begin, and `hollow`
+##                  leaves the middle empty
 ##   way, speed     which way they go, in m/s: "up", "out", "aside", "ahead", "down", "in", "any".
 ##                  `cone` scatters them, `lift` comes on top of it, straight up
 ##   drag, falls    how much the air slows them, and how hard they are pulled down. Below
@@ -28,7 +29,7 @@ extends RefCounted
 ##   goes_on, lies, solid   again and again; flat on the ground; cubes
 ##   twin, groups   layers with the same `twin` go the same way; in so many rings, one by one
 ##   bands          stripes that wind round a whirl: how many, and how steep
-##   bolt, crawl, spikes    see Flecks. `grows` is false for what doesn't get more squares when it
+##   bolt, crawl, field, spikes    see Flecks. `grows` is false for what doesn't get more squares when it
 ##                  is bigger
 
 const PICTURES: Array[String] = ["lit", "puff", "lump", "wisp", "star", "leaf", "petal", "snow", "rain", "spark", "flower", "shard", "bubble", "chip", "flame"]
@@ -125,11 +126,15 @@ static func names() -> Array[String]:
 
 
 ## The layers of an effect. "rain cloud, water as mud" is the rain cloud with mud for its
-## water, so one recipe can do for many things.
+## water, so one recipe can do for many things. "hit ice, in the air" is without anything that
+## lies on the ground or grows out of it.
 static func of(what: String) -> Array:
 	var parts := what.split(", ")
 	var layers: Array = _gather(parts[0].trim_prefix("gather ")) if parts[0].begins_with("gather ") else ALL.get(parts[0], [])
 	for n in range(1, parts.size()):
+		if parts[n] == "in the air":
+			layers = layers.filter(func(layer: Dictionary) -> bool: return not layer.get("lies", false) and not layer.has("spikes"))
+			continue
 		var swap := parts[n].split(" as ")
 		layers = layers.map(func(layer: Dictionary) -> Dictionary:
 			if layer.tones != swap[0]:
@@ -383,11 +388,35 @@ const ALL := {
 		{"tones": "ice", "many": 60, "shape": "disc", "reach": 1.1, "low": 0.05, "tall": 0.9, "way": "up", "speed": [0.0, 0.3], "front": 4.0, "life": [0.3, 0.9], "wide": [2, 1], "tone": [-1.0, 0.6]},
 	],
 	"magnet": [
-		# Filings fly in along the lines that a magnet has.
-		{"tones": "iron", "many": 50, "shape": "ball", "reach": 1.35, "hollow": 0.75, "low": 0.55, "way": "in", "life": [0.35, 0.7], "wide": [3, 2], "tone": [-0.6, 1.0], "curl": [0.16, 1.2], "goes_on": true},
-		{"tones": "lightning", "many": 170, "crawl": [0.75, 6.0, 5, 0.7], "life": 1.0, "wide": [2, 2], "tone": -0.6, "goes_on": true},
-		{"tones": "lightning", "many": 170, "crawl": [0.75, 6.0, 5, 0.7], "life": 1.0, "wide": [4, 4], "tone": [1.8, 2.4], "goes_on": true},
-		{"tones": "lightning", "many": 26, "shape": "ball", "reach": 1.1, "hollow": 0.8, "low": 0.55, "way": "in", "life": [0.3, 0.6], "wide": [2, 1], "tone": [-0.4, 1.4], "goes_on": true},
+		# Filings lie along the lines that a magnet has, and light runs down them.
+		{"tones": "iron", "many": 260, "field": [1.45, 10, 1, 0.0, 1.5], "life": [0.5, 1.1], "wide": [2, 2], "tone": [-0.8, 1.6], "goes_on": true},
+		{"tones": "lightning", "many": 330, "field": [1.45, 10, 2, 0.45, 1.5], "life": 1.0, "wide": [3, 3], "tapers": 0.6, "tone": -0.3, "quick": 3.4, "goes_on": true},
+		{"tones": "iron", "many": 34, "shape": "ball", "reach": 1.5, "hollow": 0.8, "low": 0.1, "way": "in", "life": [0.35, 0.7], "wide": [3, 2], "tone": [-0.6, 1.0], "curl": [0.16, 1.2], "goes_on": true},
+	],
+	"nail storm": [
+		# Everything that is iron, down to the nails, goes round a stone.
+		{"tones": "iron", "many": 46, "shape": "ring", "reach": 1.7, "low": 0.2, "tall": 1.35, "way": "up", "speed": 0.0, "life": 1.0, "wide": [8, 8], "tone": [-0.8, 0.8], "whirl": 0.6, "picture": ["shard", "shard", "chip"], "goes_on": true},
+		{"tones": "iron", "many": 34, "shape": "ring", "reach": 1.42, "low": 0.3, "tall": 1.3, "way": "up", "speed": 0.0, "life": 1.0, "wide": [5, 5], "tone": [-0.8, 0.6], "whirl": 0.86, "picture": ["shard", "chip"], "goes_on": true},
+		# The air that goes with them, in streaks,
+		{"tones": "air", "many": 420, "shape": "comets", "comets": 10, "arc": 1.5, "reach": 1.75, "low": 0.12, "tall": 1.5, "way": "up", "speed": 0.0, "life": 1.0, "wide": [3, 3], "tapers": 0.8, "tone": -0.6, "quick": 3.6, "whirl": 0.72, "goes_on": true},
+		{"tones": "iron", "many": 300, "shape": "comets", "comets": 8, "arc": 1.2, "reach": 1.58, "low": 0.25, "tall": 1.3, "way": "up", "speed": 0.0, "life": 1.0, "wide": [4, 4], "tapers": 0.8, "tone": -1.0, "quick": 3.0, "whirl": 1.0, "goes_on": true},
+		# where they strike each other, and the dust under it.
+		{"tones": "lightning", "many": 30, "shape": "ring", "reach": 1.65, "low": 0.3, "tall": 1.2, "way": "any", "speed": [0.3, 1.6], "life": [0.12, 0.3], "wide": [3, 1], "tone": [-1.0, 0.6], "goes_on": true},
+		{"tones": "sand", "many": 40, "shape": "ring", "reach": 1.7, "low": 0.06, "way": "aside", "speed": [0.3, 1.2], "drag": 1.4, "life": [0.5, 1.0], "wide": [4, 9], "tone": [0.6, 1.8], "whirl": 0.3, "picture": PUFFS, "wears": true, "goes_on": true},
+	],
+	"repels": [
+		# The same lines, but the light runs the other way, and all that is iron flies outwards.
+		{"tones": "iron", "many": 260, "field": [1.45, 10, 1, 0.0, 1.5], "life": [0.4, 0.8], "wide": [2, 2], "tone": [-0.8, 1.6], "goes_on": true},
+		{"tones": "lightning", "many": 330, "field": [1.45, 10, 2, -0.8, 1.5], "life": 1.0, "wide": [3, 3], "tapers": 0.6, "tone": -0.3, "quick": 3.4, "goes_on": true},
+		{"tones": "iron", "many": 60, "shape": "ball", "reach": 0.6, "flat": 0.6, "low": 0.15, "way": "out", "speed": [2.0, 3.6], "drag": 1.0, "life": [0.5, 0.9], "wide": [3, 2], "tone": [-0.6, 1.0], "goes_on": true},
+		{"tones": "lightning", "many": 256, "shape": "ring", "reach": 0.7, "low": -0.2, "way": "aside", "speed": 2.4, "drag": 0.6, "life": 1.3, "groups": 2, "wide": [3, 2], "tone": [-0.2, 0.6], "darkens": 2.4, "goes_on": true},
+	],
+	"hovers": [
+		# Cold air is heavy: it pours off the stone and runs out over the ground.
+		{"tones": "steam", "many": 54, "shape": "disc", "reach": 0.62, "low": -0.02, "way": "down", "speed": [0.3, 0.8], "life": [0.7, 1.3], "wide": [4, 11], "tone": [0.4, 1.8], "picture": PUFFS, "wears": true, "goes_on": true},
+		{"tones": "steam", "many": 40, "shape": "ring", "reach": 0.5, "low": -0.42, "way": "aside", "speed": [0.3, 0.9], "drag": 0.7, "life": [0.8, 1.5], "wide": [5, 12], "tone": [0.8, 2.2], "picture": PUFFS, "wears": true, "goes_on": true},
+		{"tones": "ice", "many": 132, "shape": "ring", "reach": 0.6, "low": -0.45, "way": "up", "speed": 0.62, "life": 0.75, "wide": [2, 2], "tone": 0.4, "darkens": 1.8, "groups": 3, "goes_on": true},
+		{"tones": "lightning", "many": 14, "shape": "disc", "reach": 0.5, "low": -0.4, "way": "up", "speed": [0.4, 1.0], "life": [0.3, 0.6], "wide": [2, 1], "tone": [-0.6, 1.6], "goes_on": true},
 	],
 	"floats": [
 		# Rings of cold light that rise under it, one after the other.

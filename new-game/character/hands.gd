@@ -200,6 +200,9 @@ func _on_take() -> void:
 	_near = null
 	_outlined.erase(thing)
 	thing.outline(false)
+	if thing.facts.has("rooted"):
+		hud.say("Roots hold it fast", "Nobody pulls it out of there. Fire would let it go.")
+		return
 	var title: String = thing.facts.name
 	var words := thing.about()
 	if Inventory.current.take(thing):

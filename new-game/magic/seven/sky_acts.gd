@@ -207,9 +207,9 @@ static func break_panes(spot: Acts.Spot, with: Dictionary) -> bool:
 	var after := PANES_AFTER
 	for thing in spot.things(reach):
 		if thing.facts.has("breaks_into") and Reactions.takes(with, thing.tags()):
-			MoreActs.later(spot, after, func(now: Acts.Spot) -> void:
+			MoreActs.later(spot, after, func(_now: Acts.Spot) -> void:
 				if is_instance_valid(thing) and thing.is_inside_tree():
-					MoreActs.shatter(thing, now))
+					MoreActs.break_up(thing))
 			after += NEXT_PANE
 	for left: Left in Left.all.duplicate():
 		if Reactions.takes(with, left.tags()) and left.global_position.distance_to(spot.at) < reach + left.reach:

@@ -111,6 +111,9 @@ var _spill: Dictionary[int, float] = {}
 var _frozen: Dictionary[int, float] = {}
 var _ice_from := Vector3.ZERO
 var _ice_to := Vector3.ZERO
+## Where ice was broken, and doesn't set again by itself: [place, how far round it, for how
+## many seconds yet].
+var _open: Array[Array] = []
 ## Spots where water lies longer than it would by itself: [middle, reach, how many times as
 ## long, how often it was dry]. And how many times as long that is for each square there.
 var _kept: Array[Array] = []
@@ -297,7 +300,7 @@ func freeze(at: Vector3, reach: float, seconds: float, only_new := false) -> int
 	_ice_to = _ice_to.max(at + Vector3.ONE * reach)
 	for where: Vector3i in _index:
 		var n := _index[where]
-		if _depth[n] > SEEN and _middle(n).distance_to(at) < reach and not (only_new and _frozen.has(n)):
+		if _depth[n] > SEEN and _middle(n).distance_to(at) < reach and not (only_new and (_frozen.has(n) or _is_open(n))):
 			_frozen[n] = seconds * (0.5 + 0.5 * smoothstep(0.0, 0.01, _depth[n])) * randf_range(0.94, 1.06)
 			for way in 4:
 				var other := _links[way][n]
@@ -339,6 +342,16 @@ func ice_near(at: Vector3, reach: float) -> PackedVector3Array:
 	return places
 
 
+## Where ice has been broken the water doesn't set again for so many seconds, unless somebody
+## freezes it anew.
+func keep_open(at: Vector3, reach: float, seconds: float) -> void:
+	_open.append([at, reach, seconds])
+
+
+func _is_open(n: int) -> bool:
+	return _open.any(func(hole: Array) -> bool: return _middle(n).distance_to(hole[0]) < hole[1])
+
+
 func melt(at: Vector3, reach: float) -> void:
 	for n: int in _frozen:
 		if _middle(n).distance_to(at) < reach:
@@ -367,6 +380,9 @@ func warm(spots: Array[Vector4], seconds: float) -> void:
 
 
 func _thaw(seconds: float) -> void:
+	for hole in _open:
+		hole[2] -= seconds
+	_open = _open.filter(func(hole: Array) -> bool: return hole[2] > 0.0)
 	for n: int in _frozen.keys():
 		_frozen[n] -= seconds
 		if _frozen[n] < THAWS_OVER:

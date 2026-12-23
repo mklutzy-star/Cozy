@@ -120,8 +120,7 @@ static func _comes_down(spot: Acts.Spot, with: Dictionary, hit: Dictionary, way:
 # --- Pushed ---------------------------------------------------------------------------------
 
 ## The ways that a push can have beside straight on and outwards: "up" in a draught, or out of
-## the ground, time after time, "round" in a whirl, and "aim" for the one thing that is met,
-## which goes where the spell went.
+## the ground, time after time, "round" in a whirl, and "aim" for what is loose on ice.
 static func push(spot: Acts.Spot, with: Dictionary) -> bool:
 	match with.way:
 		"up":
@@ -129,21 +128,8 @@ static func push(spot: Acts.Spot, with: Dictionary) -> bool:
 		"round":
 			return Whirlwind.let_down(spot, with)
 		"aim":
-			return GroundActs.sweep(spot, with) if with.get("what", "") == "loose" else _push_this(spot, with)
+			return GroundActs.sweep(spot, with)
 	return false
-
-
-## Iron that hangs in the air goes with the wind for as long as it stays, and hangs at least
-## as long.
-static func _push_this(spot: Acts.Spot, with: Dictionary) -> bool:
-	var hangs := Lifted.of(spot.thing()) if spot.thing() else null
-	if hangs == null:
-		return false
-	var way := Vector3(spot.way.x, 0.0, spot.way.z)
-	if way.length() < 0.1:
-		way = spot.caster.facing() if spot.caster else Vector3.FORWARD
-	hangs.sail(way.normalized() * (with.speed as float), spot.lasts(with))
-	return true
 
 
 ## Water that comes again and again, out of what the act before this has made there.
@@ -210,22 +196,6 @@ static func light(spot: Acts.Spot, with: Dictionary) -> bool:
 	if ice:
 		ice.shine(with.reach)
 	return ice != null
-
-
-# --- Held up ---------------------------------------------------------------------------------
-
-## The stone that is met comes out of the ground and hangs over it.
-static func lift_this(spot: Acts.Spot, with: Dictionary) -> bool:
-	var stones := MoreActs.raised_near(spot, 0.3)
-	if stones.is_empty():
-		return false
-	var seconds := spot.lasts(with)
-	Afloat.raise(stones[0], spot, with.get("high", 0.12), spot.after_line(seconds))
-	var magnet := MagnetStone.on(stones[0])
-	if magnet:
-		# It is a magnet for at least as long.
-		magnet.spell.renew(seconds)
-	return true
 
 
 # --- The beanstalk falls --------------------------------------------------------------------

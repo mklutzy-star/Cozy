@@ -12,7 +12,8 @@ render_mode unshaded, cull_disabled, shadows_disabled, skip_vertex_transform;
 //   COLOR            how many pixels wide at first and at last, its row in the palette with
 //                    a tenth of two more than how many tones it darkens, and the tone it begins with
 //   INSTANCE_CUSTOM  how wide it winds, how often a second, where in that it begins, and KIND
-// A bolt has other things in the first and the last: see `along_bolt`.
+// A bolt has other things in the first and the last: see `along_bolt`. So does what runs along
+// the lines of a magnet: see `along_field`.
 
 const float PIXEL = 0.04;
 /// Flecks this far apart in depth are on the same grid.
@@ -33,6 +34,7 @@ const int BOLT = 128;
 const int GOES_ON = 256;
 const int WEARS = 512;
 const int CRAWLS = 1024;
+const int FIELD = 2048;
 
 uniform float now = 0.0;
 uniform float drawings = 12.0;
@@ -121,6 +123,16 @@ vec3 along_crawl(vec3 one, vec3 other, float drawing) {
 	return vec3(at.x + kink.x, 0.02 + 0.05 * abs(kink.y) * 3.0, at.y + kink.z);
 }
 
+/// The lines that a magnet has: out at its top, round, and in again at its foot. `one` holds
+/// how far along such a line it is, and how many times a second it runs all along it. `other`
+/// holds how far out the line goes, which way that is, and how many times taller it is.
+vec3 along_field(vec3 one, vec3 other, float clock) {
+	float down = mix(0.5, 2.64, fract(one.x + one.y * clock));
+	float way = other.y + 0.07 * sin(clock * 1.9 + other.y * 5.0);
+	float far = other.x * (1.0 + 0.05 * sin(clock * 2.6 + other.y * 3.0)) * sin(down) * sin(down);
+	return vec3(cos(way) * sin(down), cos(down) * other.z, sin(way) * sin(down)) * far;
+}
+
 void vertex() {
 	int kind = int(INSTANCE_CUSTOM.w + 0.5);
 	float id = float(INSTANCE_ID);
@@ -147,7 +159,9 @@ void vertex() {
 	float age = clamp(t / lives, 0.0, 1.0);
 	is_there = is_there && age < 0.999;
 
-	if ((kind & (BOLT | CRAWLS)) != 0) {
+	if ((kind & FIELD) != 0) {
+		at = turn_by(turned, along_field(speed, at, clock));
+	} else if ((kind & (BOLT | CRAWLS)) != 0) {
 		float drawing = floor(clock * drawings + 0.01);
 		if ((kind & BOLT) != 0 && (kind & GOES_ON) != 0) {
 			// One that stays keeps its line, and its squares run along it.
