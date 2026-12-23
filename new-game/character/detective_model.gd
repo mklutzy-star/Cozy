@@ -35,6 +35,8 @@ const SHIN := 0.42
 var stance := ""
 ## The left hand goes on holding the open book, whatever the right one does.
 var reads := false
+## True while nothing is under their feet.
+var flies := false
 ## Where carried things go. They hang from the palms.
 var right_hand := Node3D.new()
 var left_hand := Node3D.new()
@@ -55,6 +57,7 @@ var _wobble := 0.0
 var _phase := 0.0
 var _pace := 0.0
 var _idle_time := 0.0
+var _air := 0.0
 
 @onready var _body: Node3D = $Body
 @onready var _head: Node3D = $Body/Head
@@ -162,6 +165,7 @@ func animate(speed: float, delta: float, skidding := false) -> void:
 	_coat.set_shader_parameter("stride", sin(_phase) * -swing * 0.75)
 	_coat.set_shader_parameter("flap", maxf(_pace * 0.28, stir))
 	stir = move_toward(stir, 0.0, delta * 0.5)
+	_leave_the_ground(delta)
 	_follow_through(delta)
 	_hold_arms(delta)
 	_wobble = move_toward(_wobble, 1.0 if skidding and stance == "" else 0.0, delta * 5.0)
@@ -171,6 +175,24 @@ func animate(speed: float, delta: float, skidding := false) -> void:
 		_body.rotation.z = sin(_idle_time * 7.0) * 0.07 * _wobble
 	else:
 		_body.rotation.z = 0.0
+
+
+## In the air one knee comes up, the other leg trails, and the arms go out for balance.
+func _leave_the_ground(delta: float) -> void:
+	_air = move_toward(_air, 1.0 if flies else 0.0, delta * 9.0)
+	if _air == 0.0:
+		return
+	var share := smoothstep(0.0, 1.0, _air)
+	for side in 2:
+		var first := side == 1
+		_legs[side].rotation.x = lerpf(_legs[side].rotation.x, 0.95 if first else -0.22, share)
+		_shins[side].rotation.x = lerpf(_shins[side].rotation.x, -1.25 if first else -0.6, share)
+		var out := 0.85 + 0.12 * sin(_idle_time * 8.0 + side * 2.0)
+		_arms[side].rotation.z = lerpf(_arms[side].rotation.z, out if first else -out, share)
+		_arms[side].rotation.x = lerpf(_arms[side].rotation.x, 0.3, share)
+		_forearms[side].rotation.x = lerpf(_forearms[side].rotation.x, 0.45, share)
+	_body.rotation.x = lerpf(_body.rotation.x, -0.1, share)
+	_coat.set_shader_parameter("flap", maxf(maxf(_pace * 0.28, stir), 0.34 * share))
 
 
 ## The body leans and the knees bend with a casting gesture.

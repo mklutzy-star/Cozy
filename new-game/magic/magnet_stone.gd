@@ -64,6 +64,28 @@ func _exit_tree() -> void:
 	_let_go()
 
 
+## The stone has been moved or turned like this, and what sticks to it goes along.
+func go_along(by: Transform3D) -> void:
+	position = by * position
+	_lines.position = position
+	for thing in _held:
+		if is_instance_valid(thing) and thing.is_inside_tree():
+			thing.global_transform = by * thing.global_transform
+
+
+## The one that this sticks to, or null.
+static func holding(thing: Thing) -> MagnetStone:
+	for magnet in all:
+		if magnet._held.has(thing):
+			return magnet
+	return null
+
+
+## Whether it has hold of this.
+func has_hold(thing: Thing) -> bool:
+	return _held.has(thing) or _pulled.has(thing)
+
+
 func _let_go() -> void:
 	for thing in _held:
 		if is_instance_valid(thing):

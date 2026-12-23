@@ -186,6 +186,22 @@ func _exit_tree() -> void:
 	_all.erase(self)
 
 
+## A door opens where it grows. The plants that stood in this box are gone, and so is the
+## moss there. `place` is where the box is seen from.
+func make_way(place: Transform3D, box: AABB) -> void:
+	var into := place.affine_inverse()
+	for part in get_children():
+		if part is MultiMeshInstance3D:
+			var many := (part as MultiMeshInstance3D).multimesh
+			for n in many.instance_count:
+				var root := (part as MultiMeshInstance3D).global_transform * many.get_instance_transform(n).origin
+				if box.has_point(into * root):
+					many.set_instance_transform(n, Transform3D(Basis().scaled(Vector3.ONE * 0.0001), root))
+		elif part is MeshInstance3D and (part as MeshInstance3D).material_override == _moss:
+			(part as MeshInstance3D).mesh = await WallHole.cut_out((part as MeshInstance3D).mesh, into * (part as MeshInstance3D).global_transform, box)
+	_roots = _roots.filter(func(root: Vector3) -> bool: return not box.has_point(into * root))
+
+
 ## More of the same, bigger.
 func refresh() -> void:
 	_wither = 0.0

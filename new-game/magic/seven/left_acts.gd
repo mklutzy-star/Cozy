@@ -102,6 +102,43 @@ static func _comes_down(spot: Acts.Spot, with: Dictionary, hit: Dictionary, way:
 	Acts.then(with.then, there)
 
 
+# --- Pushed ---------------------------------------------------------------------------------
+
+## The ways that a push can have beside straight on and outwards: "up" out of the ground, time
+## after time, "round" in a whirl, and "aim" for the one thing that is met, which goes where
+## the spell went.
+static func push(spot: Acts.Spot, with: Dictionary) -> bool:
+	match with.way:
+		"up":
+			return with.has("every") and Geyser.open(spot, with)
+		"round":
+			return Whirlwind.let_down(spot, with)
+		"aim":
+			return _push_this(spot, with)
+	return false
+
+
+## Iron that hangs in the air goes with the wind for as long as it stays, and hangs at least
+## as long.
+static func _push_this(spot: Acts.Spot, with: Dictionary) -> bool:
+	var hangs := Lifted.of(spot.thing()) if spot.thing() else null
+	if hangs == null:
+		return false
+	var way := Vector3(spot.way.x, 0.0, spot.way.z)
+	if way.length() < 0.1:
+		way = spot.caster.facing() if spot.caster else Vector3.FORWARD
+	hangs.sail(way.normalized() * (with.speed as float), spot.lasts(with))
+	return true
+
+
+## Water that comes again and again, out of what the act before this has made there.
+static func wet_again(spot: Acts.Spot, with: Dictionary) -> bool:
+	var geyser := Left.at_spot(spot.at, "geyser") as Geyser
+	if geyser:
+		geyser.litres = with.litres
+	return geyser != null
+
+
 # --- Put there ------------------------------------------------------------------------------
 
 ## One thing that stands or lies there from now on.
@@ -148,6 +185,22 @@ static func light(spot: Acts.Spot, with: Dictionary) -> bool:
 	return ice != null
 
 
+# --- Held up ---------------------------------------------------------------------------------
+
+## The stone that is met comes out of the ground and hangs over it.
+static func lift_this(spot: Acts.Spot, with: Dictionary) -> bool:
+	var stones := MoreActs.raised_near(spot, 0.3)
+	if stones.is_empty():
+		return false
+	var seconds := spot.lasts(with)
+	Afloat.raise(stones[0], spot, with.get("high", 0.12), spot.after_line(seconds))
+	var magnet := MagnetStone.on(stones[0])
+	if magnet:
+		# It is a magnet for at least as long.
+		magnet.spell.renew(seconds)
+	return true
+
+
 # --- The beanstalk falls --------------------------------------------------------------------
 
 ## Fire at the foot of a beanstalk, which burns through there and nowhere else.
@@ -176,6 +229,16 @@ static func topple(spot: Acts.Spot, with: Dictionary) -> bool:
 
 
 # --- It shows the way -----------------------------------------------------------------------
+
+## A stone that hangs in the air turns like the needle of a compass.
+static func point(spot: Acts.Spot, with: Dictionary) -> bool:
+	for stone in MoreActs.raised_near(spot, 0.3):
+		var hangs := Afloat.on(stone)
+		if hangs:
+			Compass.put_on(hangs, spot, (with.to as String).get_slice(" ", 2), spot.after_line(spot.lasts(with)))
+			return true
+	return false
+
 
 static func show(spot: Acts.Spot, with: Dictionary) -> bool:
 	return Rainbow.draw_over(spot, spot.after_line(spot.lasts(with)))

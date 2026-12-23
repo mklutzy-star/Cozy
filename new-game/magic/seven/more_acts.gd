@@ -244,6 +244,10 @@ static func _stones_at(spot: Acts.Spot) -> Array[Mound]:
 ## the plants grow, and the wall stays what it is.
 static func _living_wall(spot: Acts.Spot, with: Dictionary) -> bool:
 	var reach: float = with.get("reach", 1.5)
+	var arch := Left.at_spot(spot.at, "bare stones") as LeafDoor
+	if arch:
+		arch.grow_again()
+		return true
 	if spot.raised == null and absf(spot.normal.y) < 0.5 and spot.is_on_ground():
 		var over := Growth.at_spot(spot.at)
 		if over == null:
@@ -355,6 +359,8 @@ static func _when_up(magnet: MagnetStone, stone: Mound, spot: Acts.Spot) -> void
 
 ## Every piece of iron within reach weighs nothing for a while.
 static func lift(spot: Acts.Spot, with: Dictionary) -> bool:
+	if with.what == "this":
+		return LeftActs.lift_this(spot, with)
 	var count := 0
 	for thing in spot.things(with.get("reach", maxf(spot.reach, 0.5) + 1.0)):
 		if Reactions.takes(with, thing.facts.tags) and not thing.facts.has("rooted"):
@@ -365,8 +371,11 @@ static func lift(spot: Acts.Spot, with: Dictionary) -> bool:
 	return count > 0
 
 
-## Everything within reach that opens flies open: doors, windows, cupboards and chests.
+## Everything within reach that opens flies open: doors, windows, cupboards and chests. "this"
+## is a living wall, where a door of leaves opens.
 static func open(spot: Acts.Spot, with: Dictionary) -> bool:
+	if with.get("what", "") == "this":
+		return LeafDoor.open_in(spot, with)
 	var reach: float = with.get("reach", spot.reach + 1.0)
 	return DoorsAndWindows.fly_open(with, spot.at, reach, spot.caster) + Furnishings.fly_open(with, spot.at, reach) > 0
 
@@ -452,6 +461,8 @@ static func grow_what(spot: Acts.Spot, with: Dictionary) -> bool:
 			return _great_leaves(spot, with)
 		"mushrooms":
 			return _mushrooms(spot, with)
+		"mushroom steps":
+			return MushroomSteps.grow_up(spot, with)
 	return false
 
 

@@ -240,6 +240,28 @@ static func fly_open(with: Dictionary, at: Vector3, reach: float) -> int:
 	return count
 
 
+## Whatever small thing stands there to be taken comes off its table, and is loose in the
+## world. It is for a wind that takes things along. Returns how many did.
+static func come_loose(at: Vector3, reach: float, kilos: float) -> int:
+	var count := 0
+	for body in all:
+		if not body._around.has_point(at):
+			continue
+		var rooms: Dictionary[String, bool] = {}
+		for piece in body.pieces:
+			var middle := piece.place * piece.box.get_center()
+			if piece.gone or piece.facts.act != "take" or (piece.facts.get("kg", 1.0) as float) > kilos or middle.distance_to(at) > reach or not body._is_clear(at + Vector3.UP * 0.4, middle):
+				continue
+			var thing := body._as_thing(piece)
+			thing.freeze = false
+			piece.gone = true
+			rooms[piece.room] = true
+			count += 1
+		for room in rooms:
+			body._draw_room(room)
+	return count
+
+
 func _on_heated(at: Vector3) -> void:
 	for piece in _lights:
 		if not piece.lit and piece.feels(at, CATCHES_FROM):

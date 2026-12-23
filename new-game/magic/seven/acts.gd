@@ -13,25 +13,25 @@ extends RefCounted
 ## of the element that does the same alone, and the modifiers change the rest.
 
 ## The blocks that there are.
-const BLOCKS: Array[String] = ["burn", "wet", "push", "freeze", "strike", "grow", "raise", "cloud", "turn", "cover", "lift", "charge", "melt", "heat", "open", "break", "throw", "put", "prints", "topple", "show", "light"]
+const BLOCKS: Array[String] = ["burn", "wet", "push", "freeze", "strike", "grow", "raise", "cloud", "turn", "cover", "lift", "charge", "melt", "heat", "open", "break", "throw", "put", "prints", "topple", "show", "light", "point"]
 ## The words that each block knows. Where a word takes a name, these are the names that
 ## it knows. A line with any other word in it is not done yet: see `knows`.
 const WORDS := {
 	"burn": {"what": ["plants"], "reach": [], "hard": [], "stays": [], "heats": [], "dries": [], "softens": [], "melts": [], "runs": [], "far": [], "way": ["aim", "out"], "at": ["foot"]},
-	"wet": {"litres": [], "soil": [], "reach": [], "lies": [], "stays": ["until it dries"]},
-	"push": {"way": ["out"], "speed": [], "reach": [], "stays": ["not at all"]},
+	"wet": {"litres": [], "soil": [], "reach": [], "lies": [], "every": [], "stays": ["until it dries"]},
+	"push": {"what": ["this", "loose"], "way": ["out", "up", "round", "aim"], "speed": [], "reach": [], "high": [], "kilos": [], "goes": [], "every": [], "stays": ["not at all"]},
 	"freeze": {"hard": [], "tall": [], "reach": [], "stays": []},
 	"strike": {"hard": [], "finds": [], "jumps": [], "reach": [], "stays": [], "stays_in_water": []},
-	"grow": {"what": ["crops", "beanstalk", "great leaves", "mushrooms"], "many": [], "bushes": [], "trees": [], "tall": [], "reach": [], "where": ["crops", "soil", "wall", "water"], "to": ["top of the wall"], "each": [], "hard": [], "stays": ["for good"]},
+	"grow": {"what": ["crops", "beanstalk", "great leaves", "mushrooms", "mushroom steps"], "many": [], "at": ["nearest wall"], "bushes": [], "trees": [], "tall": [], "reach": [], "where": ["crops", "soil", "wall", "water"], "to": ["top of the wall"], "each": [], "hard": [], "stays": ["for good"]},
 	"raise": {"tall": [], "reach": [], "where": ["plants"], "stays": ["for good"]},
 	"cloud": {"what": ["rain cloud", "storm cloud", "steam", "snow cloud", "sandstorm", "pollen"], "high": [], "tall": [], "reach": [], "way": ["wind"], "far": [], "stays": []},
 	"turn": {"into": ["living wall", "winter sleep", "magnet stone", "brick"], "reach": [], "stays": []},
 	"cover": {"what": ["snow", "ash", "dust"], "thick": [], "reach": [], "over": []},
-	"lift": {"what": ["iron"], "high": [], "reach": [], "stays": [], "glides": ["yes"]},
+	"lift": {"what": ["iron", "this"], "high": [], "reach": [], "stays": [], "glides": ["yes"]},
 	"charge": {"reach": [], "stays": []},
 	"melt": {"over": [], "reach": []},
 	"heat": {"deep": [], "reach": [], "stays": []},
-	"open": {"what": ["doors"], "reach": []},
+	"open": {"what": ["doors", "this"], "reach": [], "wide": [], "when": ["you come near"], "stays": ["for good"]},
 	"break": {"what": ["cracked", "stone"], "reach": [], "quiet": ["yes"]},
 	"throw": {"what": ["lava"], "many": [], "far": [], "then": ["fire"]},
 	"put": {"what": ["print in brick", "glass wall", "gold shell"], "where": ["prints"], "at": ["what it stuck to"], "wide": [], "tall": [], "stays": ["for good"]},
@@ -39,6 +39,7 @@ const WORDS := {
 	"topple": {"way": ["aim"], "after": [], "stays": []},
 	"show": {"what": ["nearest hidden thing"], "stays": []},
 	"light": {"at": ["every twig"], "reach": [], "stays": []},
+	"point": {"to": ["nearest hidden iron"], "stays": []},
 }
 ## The most fires from one fire, and the most drops from one splash.
 const MOST_FIRES := 6
@@ -239,7 +240,7 @@ static func knows(act: Dictionary) -> bool:
 			return false
 		var names: Array = words[word]
 		var said: Array = act[word] if act[word] is Array else [act[word]]
-		if not names.is_empty() and not said.all(func(one: Variant) -> bool: return names.has(one)):
+		if not names.is_empty() and not said.all(func(one: Variant) -> bool: return not one is String or names.has(one)):
 			return false
 	return true
 
@@ -288,6 +289,7 @@ static func _do(act: Dictionary, spot: Spot) -> bool:
 		"topple": return LeftActs.topple(spot, act)
 		"show": return LeftActs.show(spot, act)
 		"light": return LeftActs.light(spot, act)
+		"point": return LeftActs.point(spot, act)
 	push_error("Acts has no \"%s\"." % act.do)
 	return false
 
@@ -379,7 +381,10 @@ static func there(spot: Spot, with_clouds := true) -> String:
 		if is_there("floating iron", spot):
 			return "floating iron"
 		# The cloud goes on, but what it stuck to has it still.
-		return "pollen" if Stuck.is_on(spot.thing(), "gold") else ""
+		if Stuck.is_on(spot.thing(), "gold"):
+			return "pollen"
+		# Iron that sticks to a stone is in the way of whoever means the stone.
+		return "magnet stone" if MagnetStone.holding(spot.thing()) else ""
 	if is_dusted(spot):
 		return "pollen"
 	for what: String in CAN_BE_THERE + Seven.elements().filter(func(one: String) -> bool: return not CAN_BE_THERE.has(one)):
@@ -433,7 +438,7 @@ static func is_there(what: String, spot: Spot) -> bool:
 		"magnet stone", "living wall":
 			var mound := Mound.at_spot(spot.at)
 			var on_wall := Growth.at_spot(spot.at) if what == "living wall" else null
-			return mound != null and mound.what == what or on_wall != null and on_wall.holds_wall
+			return mound != null and mound.what == what or on_wall != null and on_wall.holds_wall or Left.at_spot(spot.at, what) != null
 		"beanstalk":
 			return Beanstalk.at_spot(spot.at) != null
 		"mushrooms":
@@ -581,6 +586,8 @@ static func melt_stone(spot: Spot, wide := 0.0, tall := 0.0) -> Mound:
 ## With `soil` in it, so much of it is soil, and that is mud. The water that lies there
 ## already turns to mud as well, and ground that a spell has raised there goes into it.
 static func wet(spot: Spot, with: Dictionary) -> bool:
+	if with.has("every"):
+		return LeftActs.wet_again(spot, with)
 	var matter := Matter.current
 	var litres: float = with.litres
 	var soil: float = with.get("soil", 0.0)
@@ -638,11 +645,15 @@ static func _dry(spot: Spot, litres: float) -> bool:
 ## A wind of so many metres a second. Thrown at the ground it runs on over it. Anywhere
 ## else it goes outwards, all round. It stays nowhere.
 ##
-## With the way "out" it is a bang: everything loose within reach is thrown off at once.
+## With the way "out" it is a bang: everything loose within reach is thrown off at once. The
+## other ways that a push can have are in LeftActs.
 static func push(spot: Spot, with: Dictionary) -> bool:
-	if with.get("way", "") == "out":
-		_throw_out(spot, with.speed, with.get("reach", spot.reach + 2.0))
-		return true
+	match with.get("way", ""):
+		"out":
+			_throw_out(spot, with.speed, with.get("reach", spot.reach + 2.0))
+			return true
+		"up", "round", "aim":
+			return LeftActs.push(spot, with)
 	var gust := Gust.new()
 	gust.speed = with.speed
 	var on := spot.way.slide(spot.normal)

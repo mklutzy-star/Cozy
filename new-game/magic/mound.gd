@@ -162,12 +162,31 @@ func stands_within() -> float:
 func _physics_process(delta: float) -> void:
 	if is_molten and not Matter.current.paused:
 		_cool(delta)
-	if not _rising or not rider:
-		return
-	var off := rider.global_position - global_position
-	if Vector2(off.x, off.z).length() < stands_within() and off.y < tall + 0.05 and off.y > -0.5:
-		rider.global_position.y = global_position.y + tall + 0.01
-		rider.velocity.y = 0.0
+	if _rising and _is_on_top(rider):
+		_hold_up(rider)
+
+
+func _is_on_top(someone: Player) -> bool:
+	if someone == null:
+		return false
+	var off := someone.global_position - global_position
+	return Vector2(off.x, off.z).length() < stands_within() and off.y < tall + 0.05 and off.y > -0.5
+
+
+func _hold_up(someone: Player) -> void:
+	someone.global_position.y = global_position.y + tall + 0.01
+	someone.velocity.y = 0.0
+
+
+## Something holds it up or turns it. Whoever stands on it goes along.
+func carry(to: Transform3D) -> void:
+	var rides := _is_on_top(rider)
+	var by := to * global_transform.affine_inverse()
+	global_transform = to
+	if rides:
+		var stood := by * rider.global_position
+		rider.global_position = Vector3(stood.x, rider.global_position.y, stood.z)
+		_hold_up(rider)
 
 
 func _cool(delta: float) -> void:

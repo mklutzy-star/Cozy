@@ -367,6 +367,11 @@ const ALL := {
 		{"tones": "gold", "many": 70, "shape": "ball", "reach": 0.35, "low": 0.6, "way": "out", "speed": [0.4, 2.2], "drag": 2.6, "falls": -0.15, "life": [0.9, 1.9], "wide": [2, 1], "tone": [-0.6, 1.4], "curl": [0.14, 0.5]},
 		{"tones": "sand", "many": 24, "shape": "ball", "reach": 0.3, "low": 0.6, "way": "out", "speed": [0.6, 2.0], "drag": 3.0, "life": [0.5, 0.9], "wide": [4, 10], "tone": [-0.2, 0.8], "picture": PUFFS, "wears": true},
 	],
+	"door leaves": [
+		# A few come off when a door of them opens, and flutter down.
+		{"tones": "nature", "many": 13, "shape": "disc", "reach": 0.55, "flat": 0.3, "low": 0.5, "tall": 1.6, "way": "aside", "speed": [0.1, 0.5], "lift": [0.0, 0.5], "drag": 1.6, "falls": 1.7, "over": 0.35, "life": [0.9, 1.6], "wide": [6, 8], "tone": [1.4, 3.4], "curl": [0.16, 0.8], "picture": "leaf"},
+		{"tones": "petals", "many": 7, "shape": "disc", "reach": 0.6, "flat": 0.3, "low": 1.0, "tall": 1.2, "way": "aside", "speed": [0.1, 0.4], "lift": [0.0, 0.4], "drag": 1.6, "falls": 1.2, "over": 0.4, "life": [1.0, 1.8], "wide": [6, 8], "tone": [0.6, 3.0], "curl": [0.2, 0.7], "picture": "petal"},
+	],
 	"leaves": [
 		{"tones": "nature", "many": 60, "shape": "wall", "reach": 1.0, "tall": 1.5, "way": "ahead", "speed": [0.2, 1.2], "cone": 0.8, "lift": [0.4, 1.8], "drag": 1.4, "falls": 3.0, "over": 0.5, "life": [0.9, 1.7], "wide": [8, 8], "tone": [0.0, 2.0], "curl": [0.16, 0.8], "picture": "leaf"},
 		{"tones": "nature", "many": 120, "shape": "wall", "reach": 1.05, "tall": 1.6, "way": "up", "speed": 0.0, "over": 0.5, "life": [0.3, 0.8], "wide": [4, 1], "tone": [-0.6, 1.6]},
@@ -535,6 +540,12 @@ const ALL := {
 		{"tones": "nature", "many": 14, "bolt": [0.34, 4.0, 0], "life": 1.0, "wide": [8, 8], "tone": [0.0, 1.4], "picture": "leaf", "goes_on": true, "grows": false},
 	],
 	# From one place to another: small squares that run along a straight line.
+	"ripples": [
+		# Water that bears a stone: rings run out from under it, and it drips.
+		{"tones": "water", "many": 150, "shape": "ring", "reach": 0.82, "way": "aside", "speed": 0.42, "life": 1.2, "groups": 3, "over": 1.2, "wide": [3, 2], "tone": [0.4, 2.0], "wears": true, "lies": true, "goes_on": true},
+		{"tones": "water", "many": 200, "shape": "disc", "reach": 0.9, "way": "up", "speed": 0.0, "life": [0.5, 1.0], "wide": [4, 4], "tone": [1.6, 3.2], "wears": true, "lies": true, "goes_on": true},
+		{"tones": "water", "many": 9, "shape": "ring", "reach": 0.78, "low": 0.2, "way": "up", "speed": 0.0, "falls": 9.8, "life": [0.2, 0.24], "wide": [2, 2], "tone": [0.0, 1.0], "goes_on": true},
+	],
 	"points to": [
 		{"tones": "lightning", "many": 60, "bolt": [0.05, 9.0, 0], "life": 1.0, "wide": [2, 2], "tone": [-1.0, 0.2], "goes_on": true, "grows": false},
 		{"tones": "lightning", "many": 60, "bolt": [0.05, 9.0, 0], "life": 1.0, "wide": [4, 4], "tone": [1.6, 2.6], "goes_on": true, "grows": false},
@@ -571,6 +582,11 @@ const ALL := {
 		{"tones": "fire", "many": 9, "shape": "disc", "reach": 0.5, "low": 0.05, "way": "up", "speed": [0.5, 1.4], "life": [0.5, 1.1], "wide": [2, 1], "tone": [-0.4, 1.0], "darkens": 2.0, "curl": [0.1, 0.9], "goes_on": true},
 	],
 	# Where a rainbow ends gold comes up.
+	# What a geyser does between two bursts: steam comes up, and it spits.
+	"vent": [
+		{"tones": "steam", "many": 22, "shape": "disc", "reach": 0.26, "low": 0.1, "way": "up", "speed": [0.5, 1.1], "life": [0.9, 1.7], "wide": [4, 11], "tone": [0.0, 1.8], "darkens": -0.6, "curl": [0.12, 0.5], "picture": PUFFS, "wears": true, "goes_on": true},
+		{"tones": "water", "many": 16, "shape": "disc", "reach": 0.24, "low": 0.05, "way": "up", "speed": [0.7, 1.9], "cone": 0.35, "falls": 9.8, "life": [0.25, 0.5], "wide": [2, 1], "tone": [-1.0, 1.4], "goes_on": true},
+	],
 	# The light catches something small.
 	"twinkles": [
 		{"tones": "glass", "many": 5, "shape": "ball", "reach": 0.5, "low": 0.0, "way": "up", "speed": 0.0, "over": 0.3, "life": [0.16, 0.34], "wide": [5, 5], "tone": -1.0, "picture": "star"},

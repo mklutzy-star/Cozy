@@ -549,6 +549,10 @@ func _tags_of(body: CollisionObject3D, hit: Dictionary) -> Array:
 			return (shape.get_meta("piece") as Furnishings.Piece).tags()
 		if shape.has_meta("tags"):
 			return shape.get_meta("tags")
+		if shape.has_meta("faces"):
+			# A wall with a way cut through it: every face still knows which it was.
+			var faces: PackedInt32Array = shape.get_meta("faces")
+			return BuildingTags.of_face(body.name, faces[clampi(hit.get("face_index", 0) as int, 0, faces.size() - 1)])
 	return BuildingTags.of_face(body.name, hit.get("face_index", 0))
 
 

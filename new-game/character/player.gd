@@ -6,6 +6,8 @@ extends CharacterBody3D
 ## They are too deep in water. Whoever shows the screen answers with
 ## `climb_out`.
 signal sank
+## A hop has come to its end, a moment before their weight is on what is there.
+signal landed
 
 const WALK_SPEED := 2.4
 const RUN_SPEED := 6.5
@@ -33,6 +35,10 @@ const SHOULDER := 0.5
 const AIM_ZOOM := 2.2
 ## How fast they come down while they hold on to the air, in metres a second.
 const GLIDES := 1.5
+## A hop goes this much higher than where it ends, and no less than this much up.
+const HOPS := 0.13
+## Seconds in the air before they look as if they were.
+const ALOFT := 0.12
 ## Under this many metres a second they walk slowly.
 const SLOWLY := 3.0
 ## Metres from one footprint to the next when they hardly move, and so much more for each
@@ -55,6 +61,8 @@ var stalk: Beanstalk
 var gliding := false
 ## Seconds for which they are soaked through: no fire burns them.
 var soaked := 0.0
+## Which way over the ground the thumb asks to go, as long as it is pushed far.
+var wish := Vector3.ZERO
 ## How well leaves hide them: 1 while they stand still, 2 while they walk slowly too, 3 even
 ## when they run. 0 without any.
 var hidden := 0
@@ -86,6 +94,13 @@ var _hands_off := 0.0
 ## A dash: how fast it goes, and how many seconds of it are left.
 var _dash := Vector3.ZERO
 var _dash_left := 0.0
+## A hop: where from and where to, how fast up at first, and how many seconds it has taken.
+var _hop_from := Vector3.ZERO
+var _hop_to := Vector3.ZERO
+var _hop_up := 0.0
+var _hopped := -1.0
+## Seconds since they last stood on something.
+var _aloft := 0.0
 
 @onready var model: DetectiveModel = $Detective
 @onready var _yaw: Node3D = $CameraYaw
@@ -102,8 +117,12 @@ func _physics_process(delta: float) -> void:
 	if busy:
 		stick = Vector2.ZERO
 	soaked = maxf(soaked - delta, 0.0)
+	wish = way_of(stick) * minf(stick.length(), 1.0)
 	if stalk:
 		_climb(stick, delta)
+		return
+	if is_hopping():
+		_hop_on(delta)
 		return
 	if _dash_left > 0.0:
 		_dash_on(delta)
@@ -152,6 +171,8 @@ func _physics_process(delta: float) -> void:
 	elif flat.length() > 0.2:
 		model.rotation.y = lerp_angle(model.rotation.y, atan2(-flat.x, -flat.z), minf(TURN_SPEED * delta, 1.0))
 	veiled = maxf(veiled - delta, 0.0)
+	_aloft = 0.0 if is_on_floor() else _aloft + delta
+	model.flies = _aloft > ALOFT
 	# The ground carries them over a hole in it, and they are drawn where its bottom is.
 	model.position.y = lerpf(model.position.y, -Crater.depth_at(global_position) if is_on_floor() else 0.0, minf(STEPS_DOWN * delta, 1.0))
 	_tread(gone.length() * delta, travelled)
@@ -277,6 +298,43 @@ func lift(speed: float) -> void:
 ## Throws them this many metres up.
 func leap(high: float) -> void:
 	velocity.y = maxf(velocity.y, sqrt(2.0 * GRAVITY * high))
+
+
+## Hops from where they stand onto another place near by, up or down, as high as it takes.
+func hop_to(at: Vector3) -> void:
+	_hop_from = global_position
+	_hop_to = at
+	_hop_up = sqrt(2.0 * GRAVITY * (maxf(at.y - global_position.y, 0.0) + HOPS))
+	_hopped = 0.0
+
+
+func is_hopping() -> bool:
+	return _hopped >= 0.0
+
+
+## Nothing is in the way of a hop, so it only follows its arc.
+func _hop_on(delta: float) -> void:
+	_hopped += delta
+	var up := _hop_to.y - _hop_from.y
+	var seconds := (_hop_up + sqrt(maxf(_hop_up * _hop_up - 2.0 * GRAVITY * up, 0.0))) / GRAVITY
+	var share := clampf(_hopped / seconds, 0.0, 1.0)
+	# The feet clear the edge before they go over it.
+	var along := smoothstep(0.1, 1.0, share)
+	var high := _hop_up * _hopped - 0.5 * GRAVITY * _hopped * _hopped
+	global_position = Vector3(lerpf(_hop_from.x, _hop_to.x, along), _hop_from.y + high if share < 1.0 else _hop_to.y, lerpf(_hop_from.z, _hop_to.z, along))
+	var way := _hop_to - _hop_from
+	if Vector2(way.x, way.z).length() > 0.1:
+		model.rotation.y = lerp_angle(model.rotation.y, atan2(-way.x, -way.z), minf(TURN_SPEED * delta, 1.0))
+	velocity = Vector3.ZERO
+	model.flies = share < 0.8
+	model.animate(0.0, delta)
+	if share >= 1.0:
+		_hopped = -1.0
+		_aloft = 0.0
+		landed.emit()
+		# So that they are on the floor at once, for whatever asks.
+		velocity.y = -0.5
+		move_and_slide()
 
 
 ## Takes them this far the way they face, in this many seconds. Walls stop them.

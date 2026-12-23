@@ -30,6 +30,8 @@ var _scenes: Array[Array] = [
 	["What stands there counts by its tags: a tree, herbs, a tub, a grate, a lamp", _by_tags],
 	["Fire and lightning on what is left: lava bombs, brick, a wall of glass, a bridge, a rainbow", _fire_on_what_is_left],
 	["Ice and lightning on what is left: a rail, footprints, a lamp, gold shells, fairy lights", _ice_and_lightning_on_what_is_left],
+	["The other four on what is left: a geyser, a whirlwind, sails, a compass", _wind_and_water_on_what_is_left],
+	["Nature on what is left: mushroom steps, and a door of leaves through a wall", _nature_on_what_is_left],
 ]
 
 
@@ -1136,3 +1138,135 @@ func _ice_and_lightning_on_what_is_left() -> void:
 	for growth in Growth.around(at, 2.0):
 		growth.wake()
 	check(await _until(func() -> bool: return hung.call() == 0, 3.0), "and they go when it wakes")
+
+
+func _wind_and_water_on_what_is_left() -> void:
+	var at := await _mix(0, "touch fire water")
+	await _wait(1.0)
+	await _cast("touch earth", at)
+	var geyser := Left.at_spot(at, "geyser") as Geyser
+	check(geyser != null, "Geyser: earth over steam bursts open")
+	await _wait(0.6)
+	_player.global_position = at + Vector3.UP * 0.1
+	check(await _until(func() -> bool: return _player.global_position.y > at.y + 2.4, 6.0), "it carries whoever stands on it up (%.1f m)" % (_player.global_position.y - at.y))
+	await _walk(Vector3(1, 0, 0), 1.2)
+	check(geyser != null and _litres_at(at) > 0.0, "and the ground round it is wet")
+	at = await _mix(2, "touch air lightning")
+	await _wait(0.6)
+	var pail := _put("pail", at + Vector3(-0.6, 0.05, -0.2))
+	var jug := _put("jug", at + Vector3(0.2, 0.05, 0.8))
+	await _wait(0.3)
+	await _cast("touch air", Cloud.all[0].global_position)
+	check(await _until(func() -> bool: return pail.global_position.y > at.y + 0.9 and jug.global_position.y > at.y + 0.9, 4.0), "Whirlwind: what is loose comes up and goes round")
+	check(await _until(func() -> bool: return _town.find_children("*", "Whirlwind", true, false).is_empty(), 9.0) and pail.gravity_scale > 0.9, "and is let go when it is over")
+	Matter.current.remove(pail)
+	Matter.current.remove(jug)
+	at = _ground(_field(4) + Vector2(0, -2.3))
+	var sails := _put("pail", at)
+	await _stand(_field(4))
+	await _cast("touch ice lightning", at)
+	await _wait(1.6)
+	var from := sails.global_position
+	await _cast("touch air", sails.middle())
+	await _wait(2.5)
+	check(Lifted.is_on(sails) and from.distance_to(sails.global_position) > 3.0, "Sails: floating iron goes with the wind (%.1f m)" % from.distance_to(sails.global_position))
+	Matter.current.remove(sails)
+	at = await _mix(5, "touch lightning earth")
+	await _wait(1.6)
+	var hidden := _put("lantern", _ground(Vector2(at.x + 12.0, at.z - 45.0)) + Vector3.UP * 0.2)
+	await _wait(1.0)
+	await _cast("touch water", at + Vector3(0, 0.3, 0))
+	check(Afloat.all.size() == 1, "Compass: water under a magnet stone lifts it")
+	await _wait(4.0)
+	if Afloat.all.is_empty():
+		return
+	var stone := Afloat.all[0]
+	var to_it := hidden.global_position - stone.mound.global_position
+	check(stone.mound.top > at.y + 0.3 and absf(angle_difference(stone.yaw, atan2(-to_it.x, -to_it.z))) < 0.12, "and it turns to the lantern behind the town wall (off by %.0f degrees)" % rad_to_deg(angle_difference(stone.yaw, atan2(-to_it.x, -to_it.z))))
+
+
+func _nature_on_what_is_left() -> void:
+	# The side of a plain house in the town.
+	var normal := Vector3(0.754, 0.0, 0.657).normalized()
+	var foot := _ground(Vector2(144.6 + normal.x * 1.7, 38.09 + normal.z * 1.7))
+	await _stand(Vector2(foot.x + normal.x * 2.3, foot.z + normal.z * 2.3))
+	await _cast("touch lightning nature", foot)
+	await _wait(1.4)
+	await _cast("touch nature", foot)
+	var steps: MushroomSteps = null
+	for left in Left.all:
+		if left is MushroomSteps:
+			steps = left
+	check(steps != null and steps.places.size() >= 5, "Steps: mushrooms grow up the nearest wall")
+	if steps:
+		await _wait(2.0)
+		_player.global_position = steps.stand_on(0) + normal * 0.5 - Vector3.UP * 0.4
+		_player.velocity = Vector3.ZERO
+		_turn_camera(atan2(normal.x, normal.z), -0.2)
+		await physics_frame
+		Input.action_press("walk_forward", 0.9)
+		check(await _until(func() -> bool: return _player.global_position.y > steps.stand_on(steps.places.size() - 1).y - 0.1, 9.0), "and the detective hops up all of them (%.1f m)" % (_player.global_position.y - foot.y))
+		Input.action_release("walk_forward")
+		steps.finish()
+		await _wait(1.0)
+	await _through_a_wall("a plain house", Vector3(219.9, 13.6, -88.4), Vector3(-0.97, 0.0, 0.25).normalized())
+	await _through_a_wall("the castle wall", Vector3(386.9, 17.6, -111.3), Vector3(-0.95, 0.0, -0.31).normalized())
+	var at := await _mix(5, "touch nature earth")
+	await _wait(2.4)
+	await _cast("touch nature", at + Vector3(0, 0.4, 0))
+	var arch := Left.at_spot(at, "living wall") as LeafDoor
+	check(arch != null and arch.stone != null and not Mound.at_spot(at), "Leaf door: a living stone grows into an arch")
+	if arch == null:
+		return
+	await _wait(1.8)
+	var gets := await _go_through(arch)
+	check(gets > 1.6, "the detective walks through it (%.1f m)" % gets)
+	await _step_back(arch)
+	check(arch._open == 0.0, "and it shuts behind them")
+	await _cast("touch fire", arch.to_global(Vector3(0.0, 1.0, 0.0)))
+	await _wait(2.2)
+	check(arch.what == "bare stones" and arch._curtains.is_empty(), "fire takes the leaves, and the stones stay")
+
+
+func _through_a_wall(whose: String, on: Vector3, normal: Vector3) -> void:
+	await _stand(Vector2(on.x + normal.x * 2.0, on.z + normal.z * 2.0), 0.0, on.y - 1.2)
+	await _cast("touch nature earth", on)
+	await _wait(1.6)
+	var beside: Array[Vector3] = []
+	for side: float in [-1.6, -1.0, 1.0, 1.6]:
+		for up: float in [-0.7, 0.4, 1.4]:
+			beside.append(on + Vector3.UP.cross(normal) * side + Vector3.UP * up)
+	var look := func(at: Vector3) -> Array:
+		var hit := _hit(at + normal * 0.6, at - normal * 0.4)
+		return Matter.current.tags_on(hit) if hit else []
+	var before := beside.map(look)
+	await _cast("touch nature", on)
+	var door := Left.at_spot(on, "living wall") as LeafDoor
+	check(door != null and door.hole != null, "Leaf door: one opens in %s" % whose)
+	if door == null:
+		return
+	check(await _until(func() -> bool: return door.hole.is_through, 5.0), "it goes right through (%.1f m)" % door.hole.deep)
+	check(beside.map(look) == before, "what is left of the wall has the tags that it had")
+	await _wait(0.6)
+	var gets := await _go_through(door)
+	check(gets > minf(door.hole.deep + 0.4, 3.0), "the detective walks in at one side and on (%.1f m)" % gets)
+	await _step_back(door)
+	await _cast("touch fire", door.to_global(Vector3(0.0, 1.0, 0.0)))
+	check(await _until(func() -> bool: return Left.at_spot(on) == null and WallHole.all.is_empty() and WallHole._meshes.is_empty(), 6.0), "fire takes it, and the wall is whole again")
+	var hit := _hit(on + normal * 0.9, on - normal * 0.5)
+	check(not hit.is_empty(), "nobody gets through there any more")
+
+
+## In front of a door of leaves again, too far off for it to open.
+func _step_back(door: LeafDoor) -> void:
+	var there := door.to_global(Vector3(0.0, 0.3, -2.3))
+	await _stand(Vector2(there.x, there.z), atan2(-door.global_basis.z.x, -door.global_basis.z.z), there.y)
+	await _wait(1.0)
+
+
+## Walks at a door of leaves from its near side, and says how far in the detective gets.
+func _go_through(door: LeafDoor) -> float:
+	_player.global_position = door.to_global(Vector3(0.0, 0.15, -2.2))
+	_player.velocity = Vector3.ZERO
+	await _walk(door.global_basis.z, 2.6, 0.7)
+	return door.to_local(_player.global_position).z
