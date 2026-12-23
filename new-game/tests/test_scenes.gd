@@ -1237,8 +1237,8 @@ func _through_a_wall(whose: String, on: Vector3, normal: Vector3) -> void:
 		for up: float in [-0.7, 0.4, 1.4]:
 			beside.append(on + Vector3.UP.cross(normal) * side + Vector3.UP * up)
 	var look := func(at: Vector3) -> Array:
-		var hit := _hit(at + normal * 0.6, at - normal * 0.4)
-		return Matter.current.tags_on(hit) if hit else []
+		var there := _hit(at + normal * 0.6, at - normal * 0.4)
+		return Matter.current.tags_on(there) if there else []
 	var before := beside.map(look)
 	await _cast("touch nature", on)
 	var door := Left.at_spot(on, "living wall") as LeafDoor
