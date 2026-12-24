@@ -1,0 +1,203 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://island/island.scn" id="1_island"]
+[ext_resource type="Shader" path="res://island/sky.gdshader" id="2_sky"]
+[ext_resource type="PackedScene" path="res://character/player.tscn" id="3_player"]
+[ext_resource type="PackedScene" path="res://town/town.scn" id="4_town"]
+[ext_resource type="Script" path="res://town/town.gd" id="32_blocks"]
+[ext_resource type="Script" path="res://matter/matter.gd" id="5_matter"]
+[ext_resource type="Script" path="res://market/market.gd" id="6_market"]
+[ext_resource type="Script" path="res://market/day/market_day.gd" id="27_day"]
+[ext_resource type="Script" path="res://market/day/market_birds.gd" id="28_birds"]
+[ext_resource type="Script" path="res://items/inventory.gd" id="7_inventory"]
+[ext_resource type="Script" path="res://ui/hud.gd" id="8_hud"]
+[ext_resource type="Script" path="res://character/hands.gd" id="9_hands"]
+[ext_resource type="Script" path="res://book/book_in_hand.gd" id="22_book"]
+[ext_resource type="Script" path="res://ui/item_icons.gd" id="11_icons"]
+[ext_resource type="PackedScene" path="res://town/church-grounds/church-grounds.glb" id="12_church"]
+[ext_resource type="Script" path="res://town/church-grounds/church_grounds.gd" id="13_grounds"]
+[ext_resource type="PackedScene" path="res://town/castle/castle.glb" id="14_castle"]
+[ext_resource type="PackedScene" path="res://town/detectives-house/detectives-house.glb" id="17_house"]
+[ext_resource type="PackedScene" path="res://town/market-buildings/guildhall.glb" id="19_guildhall"]
+[ext_resource type="PackedScene" path="res://town/market-buildings/inn.glb" id="20_inn"]
+[ext_resource type="PackedScene" path="res://town/market-buildings/watch-house.glb" id="21_watch"]
+[ext_resource type="PackedScene" path="res://town/market-buildings/drapers-house.glb" id="23_draper"]
+[ext_resource type="PackedScene" path="res://town/market-buildings/goldsmiths-house.glb" id="24_goldsmith"]
+[ext_resource type="PackedScene" path="res://town/market-buildings/apothecarys-house.glb" id="25_apothecary"]
+[ext_resource type="PackedScene" path="res://town/market-buildings/bakery.glb" id="26_bakery"]
+[ext_resource type="PackedScene" path="res://town/harbour-buildings/harbour-office.glb" id="29_office"]
+[ext_resource type="PackedScene" path="res://town/harbour-buildings/great-warehouse.glb" id="30_warehouse"]
+[ext_resource type="PackedScene" path="res://town/harbour-buildings/fish-hall.glb" id="31_fish"]
+[ext_resource type="Script" path="res://debug/debug_menu.gd" id="15_debug"]
+[ext_resource type="Script" path="res://town/church-grounds/tower_clock.gd" id="16_clock"]
+[ext_resource type="Script" path="res://island/murk.gd" id="18_murk"]
+
+[sub_resource type="FastNoiseLite" id="cloud_noise"]
+noise_type = 1
+seed = 7
+frequency = 0.008
+
+[sub_resource type="NoiseTexture2D" id="clouds"]
+seamless = true
+noise = SubResource("cloud_noise")
+
+[sub_resource type="ShaderMaterial" id="sky_material"]
+shader = ExtResource("2_sky")
+shader_parameter/clouds = SubResource("clouds")
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_material")
+
+[sub_resource type="Environment" id="environment"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 3
+ambient_light_energy = 0.55
+tonemap_mode = 2
+fog_enabled = true
+fog_light_color = Color(0.66, 0.69, 0.69, 1)
+fog_density = 0.0016
+fog_sky_affect = 0.1
+
+[node name="Main" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." node_paths=PackedStringArray("sun", "island")]
+environment = SubResource("environment")
+script = ExtResource("18_murk")
+sun = NodePath("../Sun")
+island = NodePath("../Island")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-34, 118, 0)
+light_color = Color(1, 0.91, 0.76, 1)
+light_energy = 1.05
+shadow_enabled = true
+directional_shadow_mode = 1
+directional_shadow_max_distance = 70.0
+
+[node name="Island" parent="." instance=ExtResource("1_island")]
+
+[node name="Town" parent="." instance=ExtResource("4_town")]
+script = ExtResource("32_blocks")
+
+[node name="ChurchGrounds" parent="." instance=ExtResource("12_church")]
+position = Vector3(252, 0, -129)
+script = ExtResource("13_grounds")
+
+[node name="TowerClock" type="Node" parent="ChurchGrounds"]
+script = ExtResource("16_clock")
+
+[node name="Castle" parent="." instance=ExtResource("14_castle")]
+position = Vector3(432, 0, -109)
+script = ExtResource("13_grounds")
+
+[node name="DetectivesHouse" parent="." instance=ExtResource("17_house")]
+position = Vector3(397.41, 0, 5.25)
+script = ExtResource("13_grounds")
+
+[node name="Guildhall" parent="." instance=ExtResource("19_guildhall")]
+position = Vector3(250.5, 0, -43)
+script = ExtResource("13_grounds")
+
+[node name="Inn" parent="." instance=ExtResource("20_inn")]
+position = Vector3(320, 0, 4.5)
+script = ExtResource("13_grounds")
+
+[node name="WatchHouse" parent="." instance=ExtResource("21_watch")]
+position = Vector3(314, 0, -61)
+script = ExtResource("13_grounds")
+
+[node name="DrapersHouse" parent="." instance=ExtResource("23_draper")]
+position = Vector3(289.24, 0, -61.31)
+script = ExtResource("13_grounds")
+
+[node name="GoldsmithsHouse" parent="." instance=ExtResource("24_goldsmith")]
+position = Vector3(299.13, 0, -61.78)
+script = ExtResource("13_grounds")
+
+[node name="ApothecarysHouse" parent="." instance=ExtResource("25_apothecary")]
+position = Vector3(323.47, 0, -52.13)
+script = ExtResource("13_grounds")
+
+[node name="Bakery" parent="." instance=ExtResource("26_bakery")]
+position = Vector3(332.75, 0, -44.04)
+script = ExtResource("13_grounds")
+
+[node name="HarbourOffice" parent="." instance=ExtResource("29_office")]
+position = Vector3(337, 0, 81.5)
+script = ExtResource("13_grounds")
+
+[node name="GreatWarehouse" parent="." instance=ExtResource("30_warehouse")]
+position = Vector3(236, 0, 76.5)
+script = ExtResource("13_grounds")
+
+[node name="FishHall" parent="." instance=ExtResource("31_fish")]
+position = Vector3(261, 0, 80.5)
+script = ExtResource("13_grounds")
+
+[node name="Matter" type="Node3D" parent="."]
+script = ExtResource("5_matter")
+
+[node name="Inventory" type="Node" parent="."]
+script = ExtResource("7_inventory")
+
+[node name="ItemIcons" type="Node" parent="."]
+script = ExtResource("11_icons")
+
+[node name="Market" type="Node3D" parent="." node_paths=PackedStringArray("island", "player")]
+script = ExtResource("6_market")
+island = NodePath("../Island")
+player = NodePath("../Player")
+
+[node name="Player" parent="." instance=ExtResource("3_player")]
+position = Vector3(290, 9.05, -12)
+
+[node name="MarketDay" type="Node3D" parent="." node_paths=PackedStringArray("island", "player")]
+script = ExtResource("27_day")
+island = NodePath("../Island")
+player = NodePath("../Player")
+
+[node name="MarketBirds" type="Node3D" parent="." node_paths=PackedStringArray("island", "player", "market")]
+script = ExtResource("28_birds")
+island = NodePath("../Island")
+player = NodePath("../Player")
+market = NodePath("../MarketDay")
+
+[node name="Controls" type="CanvasLayer" parent="."]
+
+[node name="WalkStick" type="VirtualJoystick" parent="Controls"]
+anchor_top = 0.3
+anchor_right = 0.42
+anchor_bottom = 1.0
+joystick_mode = 1
+joystick_size = 220.0
+tip_size = 90.0
+deadzone_ratio = 0.12
+initial_offset_ratio = Vector2(0.33, 0.68)
+action_left = &"walk_left"
+action_right = &"walk_right"
+action_up = &"walk_forward"
+action_down = &"walk_back"
+
+[node name="Hud" type="CanvasLayer" parent="." node_paths=PackedStringArray("walk_stick", "player")]
+script = ExtResource("8_hud")
+walk_stick = NodePath("../Controls/WalkStick")
+player = NodePath("../Player")
+
+[node name="BookInHand" type="Node" parent="." node_paths=PackedStringArray("player", "hud")]
+script = ExtResource("22_book")
+player = NodePath("../Player")
+hud = NodePath("../Hud")
+
+[node name="Hands" type="Node" parent="." node_paths=PackedStringArray("player", "hud", "market", "book")]
+script = ExtResource("9_hands")
+player = NodePath("../Player")
+hud = NodePath("../Hud")
+market = NodePath("../Market")
+book = NodePath("../BookInHand")
+
+[node name="DebugMenu" type="Node" parent="." node_paths=PackedStringArray("player", "hud", "market")]
+script = ExtResource("15_debug")
+player = NodePath("../Player")
+hud = NodePath("../Hud")
+market = NodePath("../Market")

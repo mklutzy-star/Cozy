@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://d131hx0pj3ed7"]
+
+[ext_resource type="Script" path="res://tools/take_menu_picture.gd" id="1_take"]
+
+[node name="TakeMenuPicture" type="Node"]
+script = ExtResource("1_take")
