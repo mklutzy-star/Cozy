@@ -1,6 +1,7 @@
 class_name Furnishings
 extends StaticBody3D
-## The furniture and belongings in one building of the church grounds or the castle.
+## The furniture and belongings in one building of the church grounds, the castle or the
+## market.
 ## Every piece can be used with the Take button: sat on, opened, lit, read, played,
 ## taken.
 ##
@@ -14,6 +15,7 @@ const MODELS := preload("res://town/church-grounds/interiors/furnishings.glb")
 const PLACES: Dictionary[StringName, JSON] = {
 	&"ChurchGrounds": DATA,
 	&"Castle": preload("res://town/castle/interiors/furnishings.json"),
+	&"Inn": preload("res://town/market-buildings/interiors/furnishings.json"),
 }
 const REACH := 2.5
 ## Lamps on chains and the ship in the nave, which are lit and looked at from below.
@@ -42,7 +44,7 @@ const LIGHTS := 3
 const FLAMES := 10
 const VERBS := {"sit": "Sit", "lie": "Lie down", "kneel": "Kneel", "read": "Read", "look": "Look", "take": "Take", "play": "Play", "ring": "Ring"}
 ## Lit when the game starts. The rest wait for someone to light them.
-const LIT := ["sanctuary_lamp", "votive_stand", "altar_candle", "passage_lamp"]
+const LIT := ["sanctuary_lamp", "votive_stand", "altar_candle", "passage_lamp", "arch_lantern"]
 
 static var all: Array[Furnishings] = []
 static var hud: Hud
@@ -73,6 +75,8 @@ class Piece:
 	var loose: MeshInstance3D
 	var is_open := false
 	var flame: Flame
+	## The box, drawer or desk that it lies in. Nobody can find it until that is open.
+	var inside: Piece
 	## What it belongs to.
 	var building: Furnishings
 
@@ -81,6 +85,10 @@ class Piece:
 
 	func size() -> float:
 		return box.size.x * box.size.y * box.size.z
+
+	## False once somebody has taken it, and while it is shut in.
+	func is_there() -> bool:
+		return not gone and (inside == null or inside.is_open)
 
 	## Where its flame is, or would be.
 	func wick() -> Vector3:
@@ -99,8 +107,8 @@ class Piece:
 
 	## Where a line from one place to another gets to it, or this near to it. Null if it doesn't.
 	func met_by(from: Vector3, to: Vector3, near: float) -> Variant:
-		var inside := place.affine_inverse()
-		var at: Variant = box.grow(near).intersects_segment(inside * from, inside * to)
+		var back := place.affine_inverse()
+		var at: Variant = box.grow(near).intersects_segment(back * from, back * to)
 		if at == null:
 			return null
 		return place * (at as Vector3)
@@ -152,7 +160,7 @@ static func pick(aim: Aim, door := {}) -> Dictionary:
 			continue
 		for piece in body.pieces:
 			# A chain is part of the lamp that hangs on it.
-			if piece.gone or piece.model == "chain":
+			if not piece.is_there() or piece.model == "chain":
 				continue
 			var place := piece.place
 			if place.origin.distance_squared_to(aim.feet) > 150.0:
@@ -208,7 +216,7 @@ static func in_reach(at: Vector3, reach: float) -> Array[Piece]:
 		if not body._around.has_point(at):
 			continue
 		for piece in body.pieces:
-			if not piece.gone and piece.facts.act == "take" and (piece.place * piece.box.get_center()).distance_to(at) <= reach:
+			if piece.is_there() and piece.facts.act == "take" and (piece.place * piece.box.get_center()).distance_to(at) <= reach:
 				found.append(piece)
 	return found
 
@@ -222,7 +230,7 @@ static func first_met(from: Vector3, to: Vector3, by: float) -> Dictionary:
 		if not body._around.intersects_segment(from, to):
 			continue
 		for piece in body.pieces:
-			if piece.gone or piece.facts.act != "take":
+			if not piece.is_there() or piece.facts.act != "take":
 				continue
 			var at: Variant = piece.met_by(from, to, by)
 			if at != null and from.distance_to(at as Vector3) < least:
@@ -406,18 +414,20 @@ func _open(piece: Piece, wide: bool) -> void:
 		swing.tween_callback(_settle.bind(piece))
 
 
-## Turns a wheel right round, or rocks a thing and lets it come to rest.
+## Turns a wheel right round, swings a thing out and back once, or rocks it and lets it
+## come to rest.
 func _work(piece: Piece) -> void:
 	if piece.loose:
 		return
 	_loosen(piece)
+	var rocks: bool = piece.facts.moves.get("turn", 90.0) < 20.0 and not piece.facts.moves.has("once")
 	var swing := create_tween().set_trans(Tween.TRANS_SINE)
 	if is_equal_approx(piece.facts.moves.get("turn", 0.0), 360.0):
 		swing.tween_method(_show_swing.bind(piece), 0.0, 2.0, 2.6)
 	else:
-		for reach: float in [1.0, -0.6, 0.35, -0.15] if piece.facts.moves.get("turn", 90.0) < 20.0 else [1.0]:
+		for reach: float in [1.0, -0.6, 0.35, -0.15] if rocks else [1.0]:
 			swing.tween_method(_show_swing.bind(piece), piece.loose.get_meta("swung", 0.0) if reach == 1.0 else -reach * 1.6, reach, 0.55)
-		swing.tween_method(_show_swing.bind(piece), -0.15 if piece.facts.moves.get("turn", 90.0) < 20.0 else 1.0, 0.0, 0.6)
+		swing.tween_method(_show_swing.bind(piece), -0.15 if rocks else 1.0, 0.0, 0.6)
 	swing.tween_callback(_settle.bind(piece))
 
 
@@ -505,6 +515,8 @@ func _add(note: Dictionary) -> void:
 	piece.where = Transform3D(Basis(Vector3.DOWN, deg_to_rad(note.turn)) * stretch, Vector3(note.at[0], note.at[1], note.at[2]))
 	piece.box = AABB(Vector3(piece.facts.low[0], piece.facts.low[1], piece.facts.low[2]), Vector3(piece.facts.size[0], piece.facts.size[1], piece.facts.size[2]))
 	piece.set_meta("ground", note.has("ground"))
+	if note.has("inside"):
+		piece.inside = pieces[pieces.find_custom(func(other: Piece) -> bool: return other.id == note.on)]
 	pieces.append(piece)
 	if note.has("ground") or note.has("outdoors"):
 		piece.room += " %d %d" % [floori(piece.where.origin.x / OPEN_SQUARE), floori(piece.where.origin.z / OPEN_SQUARE)]

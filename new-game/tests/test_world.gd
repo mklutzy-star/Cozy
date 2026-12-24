@@ -130,6 +130,14 @@ func _camera() -> void:
 	await _wait(1.0)
 	arm.set_physics_process(true)
 	_player.set_physics_process(true)
+	# On the market, and in a narrow passage of the castle.
+	var hiding: Array[bool] = []
+	for place: Vector3 in [Vector3(312, 8.8, -30), Vector3(391.25, 18.21, -103.88)]:
+		_player.global_position = place
+		_turn_camera(2.5, -0.6)
+		await _wait(0.5)
+		hiding.append(_player.get_viewport().use_occlusion_culling)
+	check(hiding == [true, false], "what is behind a wall isn't drawn, but from a camera in the wall itself everything is")
 
 
 func _open_windows(open: bool) -> void:

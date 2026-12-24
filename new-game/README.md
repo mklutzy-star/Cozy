@@ -1,6 +1,6 @@
 # New Game (placeholder name)
 
-An open-world detective game for Android tablets, made in Godot 4.8. So far there is one island, a walled harbour town made mostly of plain blocks, a market with 23 stalls, a furnished church with its four houses, a guildhall, an inn, a watch house and four shops round the market, a harbour office, a great warehouse and a fish hall on the quay, the capital's castle with its furnished rooms, training yard and walls, the detective's own house, and a detective to explore them with, who can fight with eight weapons of the time.
+An open-world detective game for Android tablets, made in Godot 4.8. So far there is one island, a walled harbour town made mostly of plain blocks, a market with 23 stalls, a furnished church with its four houses, a guildhall, a furnished inn, a watch house and four shops round the market, a harbour office, a great warehouse and a fish hall on the quay, the capital's castle with its furnished rooms, training yard and walls, the detective's own house, and a detective to explore them with, who can fight with eight weapons of the time.
 
 To play, import `project.godot` from this folder in the Godot 4.8 Android editor, then press Play. The game opens with a menu that shows the church. Tap Play there, and a bar fills while the island and the town load.
 
@@ -25,7 +25,7 @@ To get any item for testing, tap Debug at the top left.
 - The island's shape is in `island/island_builder.gd`. After changing it, open `tools/rebuild_island.gd` and choose File > Run.
 - The detective's model is `character/source/detective.glb`, made from a drawing by Jullien's friend. After changing it, run `tools/rebuild_detective.gd` the same way. `character/source/detective.py` models it in Blender.
 - The town is built from `town/town-plan.json` by `town/town_builder.gd`. After changing the plan, run `tools/rebuild_town.gd`, then `tools/rebuild_island.gd` so that the streets on the ground match. Place names are stand-ins.
-- The furniture is listed in `town/church-grounds/interiors/furnishings.json` and `town/castle/interiors/furnishings.json`: what each piece is, where it stands, what is written about it and who uses it. To move or cut one, change its line there.
+- The furniture is listed in three files `furnishings.json`, in `town/church-grounds/interiors/`, `town/castle/interiors/` and `town/market-buildings/interiors/` (the inn): what each piece is, where it stands, what is written about it and who uses it. To move or cut one, change its line there.
 - These rebuilds replace the saved `.scn` file, so add new places and objects to `main.tscn` instead.
 - The menu is `menu/menu.tscn`, and the game itself is `main.tscn`. To go straight into the game, open `main.tscn` and choose Run Current Scene. The church on the menu is a picture, `menu/church.jpg`. After the church has changed, open `tools/take_menu_picture.tscn` and run that scene alone to take it again.
 - The guildhall, inn, watch house, draper, goldsmith, apothecary and bakery are made by the scripts in `town-plan/light-gap-fix/source/` in the shared folder. The harbour office, great warehouse and fish hall are made by those in `town-plan/harbour-6-7-8/source/`, and the castle's five buildings by those in `interior-design/castle/mended-castle/source/model/`.

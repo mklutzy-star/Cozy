@@ -31,7 +31,8 @@
 		"feather": {"weighs": 300, "burns": 3, "catches": 1, "flame": 0.12, "feeds": 3, "chips": "fluff", "gives": 1},
 		"powder": {"weighs": 900, "burns": 1, "catches": 0.2, "flame": 0.4, "feeds": 1, "chips": "fluff, cloud as soot, sand as soot", "gives": 1, "about": "Gunpowder, loose or in cartridges. Any flame sets all of it off at once. Water spoils it."},
 		"coal": {"weighs": 800, "burns": 240, "catches": 30, "flame": 0.3, "feeds": 60, "chips": "crumbs, stone as soot", "hard": 1, "about": "A candle can't light it, and once it is lit it burns for a long time."},
-		"bone": {"weighs": 1900, "chips": "crumbs, stone as sand", "hard": 1, "about": "Also horn, antler, ivory and shell. It chars but doesn't burn."}
+		"bone": {"weighs": 1900, "chips": "crumbs, stone as sand", "hard": 1, "about": "Also horn, antler, ivory and shell. It chars but doesn't burn."},
+		"spirits": {"weighs": 900, "burns": 8, "catches": 0.3, "flame": 0.2, "feeds": 5, "chips": "splash", "gives": 1, "about": "Gin, rum and brandy. Any flame lights it at once. It burns blue and low, and water thins it until it won't light."}
 	},
 	"state": {
 		"wet": {"about": "Water, rain or mud has been on it. Only a hotter fire lights it."},

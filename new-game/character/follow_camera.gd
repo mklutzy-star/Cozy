@@ -29,6 +29,7 @@ var _since_look := 0.0
 var _distance := 3.6
 var _ball := SphereShape3D.new()
 var _shake := 0.0
+var _was_in_wall := false
 
 @onready var camera: Camera3D = $Camera
 
@@ -46,6 +47,11 @@ func _physics_process(delta: float) -> void:
 	_distance = minf(_room_behind(_lift), _distance + GROW_SPEED * delta)
 	camera.position = Vector3(0, sin(_lift), cos(_lift)) * _distance
 	camera.h_offset = minf(camera.h_offset + delta * 2.0, _room_beside())
+	# What is behind a wall isn't drawn. From inside a wall that would be the whole room, so there
+	# everything is. What is on the screen lies between this step and the one before.
+	var in_wall := _is_in_wall(camera.get_camera_transform().origin)
+	get_viewport().use_occlusion_culling = not in_wall and not _was_in_wall
+	_was_in_wall = in_wall
 	_shake = move_toward(_shake, 0.0, delta * 0.25)
 	camera.v_offset = randf_range(-1.0, 1.0) * _shake * 0.35
 	camera.rotation.z = randf_range(-1.0, 1.0) * _shake * 0.12
@@ -176,6 +182,11 @@ func _sees_only_the_room(at: Vector3, detective: Vector3) -> bool:
 		if way_out and _ray(way_out.position + way * 0.05, detective):
 			return false
 	return true
+
+
+## Panels and battlements stand a little out of what is solid, so it needs both.
+func _is_in_wall(at: Vector3) -> bool:
+	return not _ray(global_position, at).is_empty() or BehindWalls.between(global_position, at)
 
 
 ## How far right the camera can sit without going into a wall.

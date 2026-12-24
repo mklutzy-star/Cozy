@@ -7,11 +7,12 @@ extends Node3D
 ## an open door is plain from there, and nothing at all beyond the second distance.
 const ROOMS_SEEN_FROM := 38.0
 const PLAINLY_SEEN_FROM := 110.0
-## The paints of beams, posts and rails.
+## The paints of beams, posts and rails. They melt away in front of the camera, and hide nothing.
 const THIN := ["timber", "iron", "gold", "seawood", "whitewood"]
 
 
 func _ready() -> void:
+	BehindWalls.fit(self, THIN)
 	for part: MeshInstance3D in find_children("*_inside", "MeshInstance3D", true, false):
 		var reach := part.get_aabb().get_longest_axis_size() / 2.0
 		part.visibility_range_end = ROOMS_SEEN_FROM + reach
