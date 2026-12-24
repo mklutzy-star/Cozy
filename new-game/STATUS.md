@@ -147,6 +147,6 @@ Put files in their own folder in the project's shared files, use the measurement
 
 A new building costs the tablet one draw for each paint on it, and one more for each paint on its doors and windows. Shadows no longer count, because `town/in_one.gd` casts them in one go. So use as few paints as the look allows.
 
-The model of a building: set `meshes/force_disable_compression=true` in its `.import` file. Otherwise Godot rounds off where the corners are, and tiny dots of daylight show where two walls meet. The church grounds, the castle and the detective's house keep a few of these dots even so, because some of their walls don't meet in the model itself.
+The model of a building: set `meshes/force_disable_compression=true` in its `.import` file. Otherwise Godot rounds off where the corners are, and tiny dots of daylight show where two walls meet. The church grounds, the castle's outer walls and towers and the detective's house can show a few of these dots even so, because some of their walls don't meet in the model itself. The castle's five buildings and the seven round the market were made again without such gaps.
 
 Pictures for a model: set `mipmaps/generate=true` and `detect_3d/compress_to=0` in the `.import` file. Otherwise Godot's editor recompresses them the first time it draws them, which tints the greys.
