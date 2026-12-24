@@ -24,6 +24,9 @@
 [ext_resource type="PackedScene" path="res://town/market-buildings/goldsmiths-house.glb" id="24_goldsmith"]
 [ext_resource type="PackedScene" path="res://town/market-buildings/apothecarys-house.glb" id="25_apothecary"]
 [ext_resource type="PackedScene" path="res://town/market-buildings/bakery.glb" id="26_bakery"]
+[ext_resource type="PackedScene" path="res://town/harbour-buildings/harbour-office.glb" id="29_office"]
+[ext_resource type="PackedScene" path="res://town/harbour-buildings/great-warehouse.glb" id="30_warehouse"]
+[ext_resource type="PackedScene" path="res://town/harbour-buildings/fish-hall.glb" id="31_fish"]
 [ext_resource type="Script" path="res://debug/debug_menu.gd" id="15_debug"]
 [ext_resource type="Script" path="res://town/church-grounds/tower_clock.gd" id="16_clock"]
 [ext_resource type="Script" path="res://island/murk.gd" id="18_murk"]
@@ -116,6 +119,18 @@ script = ExtResource("13_grounds")
 
 [node name="Bakery" parent="." instance=ExtResource("26_bakery")]
 position = Vector3(332.75, 0, -44.04)
+script = ExtResource("13_grounds")
+
+[node name="HarbourOffice" parent="." instance=ExtResource("29_office")]
+position = Vector3(337, 0, 81.5)
+script = ExtResource("13_grounds")
+
+[node name="GreatWarehouse" parent="." instance=ExtResource("30_warehouse")]
+position = Vector3(236, 0, 76.5)
+script = ExtResource("13_grounds")
+
+[node name="FishHall" parent="." instance=ExtResource("31_fish")]
+position = Vector3(261, 0, 80.5)
 script = ExtResource("13_grounds")
 
 [node name="Matter" type="Node3D" parent="."]
