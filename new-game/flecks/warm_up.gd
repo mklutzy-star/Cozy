@@ -62,7 +62,11 @@ func _ready_the_squares() -> void:
 		share = 0.5 + 0.45 * (n + 1) / names.size()
 		await get_tree().process_frame
 	for what in BOTH_WAYS:
-		add_child(Flecks.burst(what, (get_parent() as Node3D).to_global(FAR_OFF)))
+		var squares := Flecks.burst(what, (get_parent() as Node3D).to_global(FAR_OFF))
+		add_child(squares)
+		# What stands behind a wall isn't drawn, but these have to be.
+		for part: GeometryInstance3D in squares.find_children("*", "GeometryInstance3D", true, false):
+			part.ignore_occlusion_culling = true
 	for n in 3:
 		await get_tree().process_frame
 
@@ -80,5 +84,6 @@ func _add_dot(part: GeometryInstance3D, skin: ShaderMaterial) -> void:
 	else:
 		part.mesh = dot
 	part.material_override = skin
+	part.ignore_occlusion_culling = true
 	part.custom_aabb = AABB(Vector3.ONE * -0.5, Vector3.ONE)
 	add_child(part)

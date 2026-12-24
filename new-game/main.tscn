@@ -4,6 +4,7 @@
 [ext_resource type="Shader" path="res://island/sky.gdshader" id="2_sky"]
 [ext_resource type="PackedScene" path="res://character/player.tscn" id="3_player"]
 [ext_resource type="PackedScene" path="res://town/town.scn" id="4_town"]
+[ext_resource type="Script" path="res://town/town.gd" id="32_blocks"]
 [ext_resource type="Script" path="res://matter/matter.gd" id="5_matter"]
 [ext_resource type="Script" path="res://market/market.gd" id="6_market"]
 [ext_resource type="Script" path="res://market/day/market_day.gd" id="27_day"]
@@ -77,6 +78,7 @@ directional_shadow_max_distance = 70.0
 [node name="Island" parent="." instance=ExtResource("1_island")]
 
 [node name="Town" parent="." instance=ExtResource("4_town")]
+script = ExtResource("32_blocks")
 
 [node name="ChurchGrounds" parent="." instance=ExtResource("12_church")]
 position = Vector3(252, 0, -129)

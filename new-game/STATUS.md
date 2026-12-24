@@ -122,7 +122,7 @@ The game's name, every place name, and the late Victorian period (the 1890s). Th
 | Detective's house model | `town/detectives-house/` |
 | Doors, windows and glass | `town/doors_and_windows.gd`, `town/glass.gdshader` |
 | How a building's shadow and its far rooms are drawn in one go | `town/in_one.gd` |
-| What stands behind a wall, and so isn't drawn | `town/behind_walls.gd` |
+| What stands behind a wall, and so isn't drawn | `town/behind_walls.gd`, and `town/town.gd` for the plain blocks |
 | Castle model, which shares the church's textures | `town/castle/` |
 | Rules | `CLAUDE.md` |
 | Research and sources | `docs/research/` |
@@ -148,7 +148,7 @@ Take a thing out of the world with `Matter.current.remove(thing)`, never with `q
 
 Put files in their own folder in the project's shared files, use the measurements above, and message the main game thread with the path and what it is for.
 
-A new building costs the tablet one draw for each paint on it, and one more for each paint on its doors and windows. Shadows no longer count, because `town/in_one.gd` casts them in one go. So use as few paints as the look allows. What stands behind a wall, a floor or a roof of a finished building isn't drawn, and `town/behind_walls.gd` sees to that by itself. Glass, doors and the paints in `THIN` hide nothing.
+A new building costs the tablet one draw for each paint on it, and one more for each paint on its doors and windows. Shadows no longer count, because `town/in_one.gd` casts them in one go. So use as few paints as the look allows. What stands behind a wall, a floor or a roof of a finished building or behind a plain block isn't drawn, and `town/behind_walls.gd` sees to that by itself. Glass, doors and the paints in `THIN` hide nothing. To try the game with everything drawn, take the lines with `BehindWalls.fit` out of `church_grounds.gd` and `town.gd`.
 
 The model of a building: set `meshes/force_disable_compression=true` in its `.import` file. Otherwise Godot rounds off where the corners are, and tiny dots of daylight show where two walls meet. The church grounds, the castle's outer walls and towers and the detective's house can show a few of these dots even so, because some of their walls don't meet in the model itself. The castle's five buildings, the seven round the market and the three on the quay are made without such gaps.
 
