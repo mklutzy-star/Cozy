@@ -58,6 +58,8 @@ class Leaf:
 var leaves: Array[Leaf] = []
 ## Everyone who could reach one of them is inside this box.
 var _around := AABB()
+## Every window, open or shut, for the camera.
+var _panes := _for_the_camera()
 var _materials: Array[ShaderMaterial] = []
 var _glass: Array[ShaderMaterial] = []
 ## Whoever last used one, so that it doesn't shut on them.
@@ -239,6 +241,14 @@ func _read(notes: Array, building: String) -> void:
 		_block(leaf)
 		add_child(leaf.blocker)
 		leaves.append(leaf)
+		if leaf.kind == "window":
+			# The camera doesn't climb out of an open one.
+			var pane := CollisionShape3D.new()
+			pane.shape = leaf.box
+			pane.transform = leaf.blocker.transform
+			pane.set_meta("tags", leaf.tags)
+			_panes.add_child(pane)
+	add_child(_panes)
 
 
 ## Swaps the materials of the parts that turn for ones that can turn them.
@@ -283,12 +293,17 @@ func _stop_the_camera(glass: MeshInstance3D) -> void:
 	var solid := CollisionShape3D.new()
 	solid.shape = shape
 	solid.set_meta("tags", ["glass"])
+	var panes := _for_the_camera()
+	panes.add_child(solid)
+	glass.add_child(panes)
+
+
+static func _for_the_camera() -> StaticBody3D:
 	var panes := StaticBody3D.new()
 	panes.name = "Panes"
 	panes.collision_layer = Matter.PANES
 	panes.collision_mask = 0
-	panes.add_child(solid)
-	glass.add_child(panes)
+	return panes
 
 
 func _show_turns() -> void:

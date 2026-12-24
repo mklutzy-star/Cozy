@@ -7,6 +7,8 @@ extends Node3D
 ## an open door is plain from there, and nothing at all beyond the second distance.
 const ROOMS_SEEN_FROM := 38.0
 const PLAINLY_SEEN_FROM := 110.0
+## The paints of beams, posts and rails.
+const THIN := ["timber", "iron", "gold", "seawood", "whitewood"]
 
 
 func _ready() -> void:
@@ -30,7 +32,7 @@ func _clear_the_view() -> void:
 	for part: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		for surface in part.mesh.get_surface_count():
 			var material := part.mesh.surface_get_material(surface) as BaseMaterial3D
-			if material and material.resource_name in ["timber", "iron", "gold"]:
+			if material and material.resource_name in THIN:
 				material.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
 				material.distance_fade_min_distance = 0.5
 				material.distance_fade_max_distance = 1.3

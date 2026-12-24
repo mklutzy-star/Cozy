@@ -72,7 +72,7 @@ The game's name, every place name, and the late Victorian period (the 1890s). Th
 
 - One unit is one metre. East is +X, south is +Z, up is +Y, and the sea is at 0. The land runs from (-256, -256) to (768, 256).
 - The detective is about 1.7 m tall, walks at 2.4 m/s and runs at 6.5 m/s. They can't climb steps or jump, and can wade to 0.9 m deep.
-- The camera sits 3.6 m behind them, and closer in a small room. Shut doors, shut windows and the glass beside them that never opens keep it in the room. It finds that glass by itself, in the parts of a building that end in `_glass`.
+- The camera sits 3.6 m behind them, and closer in a small room. Shut doors, windows (also open ones) and glass that never opens keep it in the room. It finds that glass by itself, in the parts of a building that end in `_glass`. Beams, posts and rails right in front of it melt away. Their paints are in `THIN` in `church_grounds.gd`.
 - Plan rotations are clockwise seen from above. Godot's are the other way round.
 
 ## Where things are

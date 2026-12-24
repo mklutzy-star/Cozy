@@ -104,26 +104,40 @@ func _camera() -> void:
 	for part: MeshInstance3D in _town.find_children("*_glass", "MeshInstance3D", true, false):
 		glass.append(part.global_transform * part.mesh.get_faces())
 		around.append((part.global_transform * part.get_aabb()).grow(4.0))
-	var tried := 0
-	var outside: Array[String] = []
-	for body in Furnishings.all:
-		for piece in body.pieces:
-			var spot: Dictionary = body.spot(piece, 0) if piece.facts.spots else {}
-			if spot.get("pose", "") != "stand":
-				continue
-			_player.global_position = spot.at
-			for quarter in 4:
-				_turn_camera(quarter * PI / 2.0 + 0.2, -0.16)
-				arm.force_update_transform()
-				var lift := arm._best_lift()
-				var eye := arm.global_transform * (Vector3(0, sin(lift), cos(lift)) * arm._room_behind(lift))
-				tried += 1
-				for n in glass.size():
-					if around[n].has_point(spot.at as Vector3) and _is_through(glass[n], arm.global_position, eye):
-						outside.append(piece.id)
+	for open: bool in [false, true]:
+		_open_windows(open)
+		await _wait(1.0)
+		var tried := 0
+		var outside: Array[String] = []
+		for body in Furnishings.all:
+			for piece in body.pieces:
+				var spot: Dictionary = body.spot(piece, 0) if piece.facts.spots else {}
+				if spot.get("pose", "") != "stand":
+					continue
+				_player.global_position = spot.at
+				for quarter in 4:
+					_turn_camera(quarter * PI / 2.0 + 0.2, -0.16)
+					arm.force_update_transform()
+					var lift := arm._best_lift()
+					# As far as this into the window's frame it may go.
+					var eye := arm.global_transform * (Vector3(0, sin(lift), cos(lift)) * (arm._room_behind(lift) - 0.1))
+					tried += 1
+					for n in glass.size():
+						if around[n].has_point(spot.at as Vector3) and _is_through(glass[n], arm.global_position, eye):
+							outside.append(piece.id)
+		check(tried > 2000 and outside.is_empty(), "the camera stays in the room with the windows %s (%d tried, outside by %s)" % ["open" if open else "shut", tried, outside.slice(0, 5)])
+	_open_windows(false)
+	await _wait(1.0)
 	arm.set_physics_process(true)
 	_player.set_physics_process(true)
-	check(tried > 2000 and outside.is_empty(), "the camera stays in the room, whichever way they look (%d tried, outside by %s)" % [tried, outside.slice(0, 5)])
+
+
+func _open_windows(open: bool) -> void:
+	for body in DoorsAndWindows.all:
+		for leaf in body.leaves:
+			if leaf.kind == "window":
+				leaf.is_open = open
+		body.set_physics_process(true)
 
 
 func _is_through(faces: PackedVector3Array, from: Vector3, to: Vector3) -> bool:

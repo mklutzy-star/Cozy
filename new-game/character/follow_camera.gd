@@ -94,7 +94,7 @@ func _room_behind(lift: float) -> float:
 	return _up_to_glass(from, way, _into_wall(from, way, gone))
 
 
-## Windows hold it back, also beside the post between two panes, and so do shut doors.
+## Windows hold it back, also open ones and the post between two of them, and so do shut doors.
 func _up_to_glass(from: Vector3, way: Vector3, gone: float) -> float:
 	var aside := way.cross(Vector3.UP).normalized() * BALL
 	for side: Vector3 in [Vector3.ZERO, aside, -aside]:
@@ -162,6 +162,9 @@ func _into_wall(from: Vector3, way: Vector3, gone: float) -> float:
 ## Beside a window it would look through the glass from outside.
 func _sees_only_the_room(at: Vector3, detective: Vector3) -> bool:
 	at += global_basis.x * shoulder
+	# Looking over the shoulder, it can be out on the other side already.
+	if _ray(at, detective) or _pane(at, detective):
+		return false
 	for turn: float in [0.0, -0.4, 0.4, -0.85, 0.85]:
 		var way := -global_basis.z.rotated(global_basis.y, turn)
 		var seen := _ray(at, at + way * 6.0)
